@@ -114,10 +114,16 @@ def test_rank_mapping_requires_rank_enum(rank: object) -> None:
     "text, canonical",
     [
         pytest.param("43 3,5,3", "33345", id="unordered-and-separated"),
+        pytest.param("3，4", "34", id="fullwidth-comma"),
+        pytest.param("3、4", "34", id="ideographic-comma"),
+        pytest.param("3，10、bj rj,\tA", "3TAXD", id="mixed-token-separators"),
         pytest.param("tjqkaxd", "TJQKAXD", id="lowercase"),
         pytest.param("10,T,10,t", "TTTT", id="ten-alias"),
         pytest.param("bj,rJ", "XD", id="english-jokers"),
         pytest.param("大王小王", "XD", id="chinese-jokers"),
+        pytest.param("10bjrJ", "TXD", id="adjacent-english-aliases"),
+        pytest.param("小王10j", "TJX", id="adjacent-mixed-aliases"),
+        pytest.param("BJ10a", "TAX", id="adjacent-aliases-and-rank"),
         pytest.param("dX", "XD", id="short-jokers"),
         pytest.param("3\t4\n5\r6\u30007", "34567", id="all-whitespace"),
         pytest.param("2ADXTJQK9876543", "3456789TJQKA2XD", id="rank-order"),
@@ -134,7 +140,7 @@ def test_parse_normalizes_supported_notation(text: str, canonical: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["PASS", "pass", "pAsS", "过", "不出", " , pass, \n"],
+    ["PASS", "pass", "pAsS", "过", "不出", " , pass, \n", "，pass、", "、不出，"],
     ids=[
         "canonical",
         "lowercase",
@@ -142,6 +148,8 @@ def test_parse_normalizes_supported_notation(text: str, canonical: str) -> None:
         "chinese-pass",
         "chinese-skip",
         "spaced",
+        "chinese-separators",
+        "chinese-alias-with-separators",
     ],
 )
 def test_pass_has_empty_counts(text: str) -> None:
@@ -155,12 +163,14 @@ def test_pass_has_empty_counts(text: str) -> None:
         pytest.param("", id="empty"),
         pytest.param(" \t\n", id="whitespace-only"),
         pytest.param(", ,", id="separators-only"),
+        pytest.param("， 、\t", id="chinese-separators-only"),
         pytest.param("0", id="zero"),
         pytest.param("1", id="incomplete-ten"),
         pytest.param("B", id="incomplete-english-joker"),
         pytest.param("小", id="incomplete-chinese-joker"),
         pytest.param("3!", id="punctuation"),
-        pytest.param("3，4", id="unsupported-fullwidth-comma"),
+        pytest.param("3；4", id="unsupported-semicolon"),
+        pytest.param("3\u200b4", id="unsupported-zero-width-space"),
         pytest.param("三", id="unsupported-rank-alias"),
         pytest.param("33333", id="too-many-normal-cards"),
         pytest.param("XX", id="duplicate-small-joker"),
@@ -168,11 +178,74 @@ def test_pass_has_empty_counts(text: str) -> None:
         pytest.param("PASS3", id="pass-and-card"),
         pytest.param("过3", id="chinese-pass-and-card"),
         pytest.param("PASSPASS", id="repeated-pass"),
+        pytest.param("3，PASS", id="card-and-separated-pass"),
+        pytest.param("不出、3", id="separated-pass-and-card"),
+        pytest.param("PASS,过", id="mixed-pass-aliases"),
+        pytest.param("3333，3", id="normal-limit-across-separators"),
+        pytest.param("小王，BJ", id="small-joker-limit-across-separators"),
+        pytest.param("大王、RJ", id="big-joker-limit-across-separators"),
     ],
 )
 def test_parse_rejects_invalid_input(text: str) -> None:
     with pytest.raises(ParseError):
         parse(text)
+
+
+@pytest.mark.parametrize(
+    "separator",
+    [",", "，", "、", " ", "\t", "\n", "\r", "\v", "\f", "\u3000", "\u00a0"],
+    ids=[
+        "ascii-comma",
+        "fullwidth-comma",
+        "ideographic-comma",
+        "space",
+        "tab",
+        "newline",
+        "carriage-return",
+        "vertical-tab",
+        "form-feed",
+        "fullwidth-space",
+        "nonbreaking-space",
+    ],
+)
+def test_separators_preserve_complete_tokens(separator: str) -> None:
+    text = separator * 2 + separator.join(("3", "10", "bj", "RJ", "a", "2", "4"))
+    counts = parse(text + separator)
+    assert counts == _expected_counts("34TA2XD")
+    assert to_text(counts) == "34TA2XD"
+
+
+@pytest.mark.parametrize(
+    "separator",
+    [",", "，", "、", " ", "\t", "\n", "\u3000"],
+    ids=[
+        "ascii-comma",
+        "fullwidth-comma",
+        "ideographic-comma",
+        "space",
+        "tab",
+        "newline",
+        "fullwidth-space",
+    ],
+)
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param(("1", "0"), id="ten"),
+        pytest.param(("B", "J"), id="small-english-joker"),
+        pytest.param(("R", "J"), id="big-english-joker"),
+        pytest.param(("小", "王"), id="small-chinese-joker"),
+        pytest.param(("大", "王"), id="big-chinese-joker"),
+        pytest.param(("P", "A", "S", "S"), id="pass-characters"),
+        pytest.param(("PA", "SS"), id="pass-fragments"),
+        pytest.param(("不", "出"), id="chinese-pass"),
+    ],
+)
+def test_separators_cannot_split_aliases(
+    separator: str, parts: tuple[str, ...]
+) -> None:
+    with pytest.raises(ParseError):
+        parse(separator.join(parts))
 
 
 @pytest.mark.parametrize(
@@ -215,9 +288,13 @@ def test_to_text_rejects_invalid_counts(counts: object) -> None:
     ),
     small_joker=st.integers(min_value=0, max_value=1),
     big_joker=st.integers(min_value=0, max_value=1),
+    separator=st.sampled_from((",", "，", "、", " ", "\t", "\u3000")),
 )
 def test_valid_counts_round_trip(
-    normal_counts: list[int], small_joker: int, big_joker: int
+    normal_counts: list[int], small_joker: int, big_joker: int, separator: str
 ) -> None:
     counts: CountVec = (*normal_counts, small_joker, big_joker)
-    assert parse(to_text(counts)) == counts
+    canonical = to_text(counts)
+    assert parse(canonical) == counts
+    if counts != EMPTY_COUNTS:
+        assert parse(separator.join(canonical)) == counts

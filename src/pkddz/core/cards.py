@@ -86,15 +86,15 @@ def parse(text: str) -> CountVec:
     """解析排序无关的牌面文本，容错规则见 05 接口契约 §1。
 
     Args:
-        text: 牌面串或 PASS；忽略空白、英文逗号及大小写，接受 10、
-            小王/BJ、大王/RJ，以及 过/不出 等别名。
+        text: 牌面串或 PASS；完整牌面/别名之间可用空白、,、，、顿号分隔，
+            不区分大小写，接受 10、小王/BJ、大王/RJ 和 过/不出 等别名。
 
     Returns:
         长度 15 的不可变计数向量；PASS 对应全零向量。
         此处只校验牌面及物理张数，牌型合法性由 classify 判断。
 
     Raises:
-        ParseError: 输入为空、存在未知字符或超过该点数的物理张数。
+        ParseError: 输入为空、存在未知字符、别名被拆开或超出物理张数。
     """
     normalized = _normalize(text)
     if normalized in _PASS_ALIASES:
@@ -126,10 +126,19 @@ def to_text(vec: CountVec) -> str:
 
 
 def _normalize(text: str) -> str:
-    normalized = "".join(text.split()).replace(",", "").upper()
+    for separator in ",，、":
+        text = text.replace(separator, " ")
+    return "".join(_normalize_segment(segment) for segment in text.upper().split())
+
+
+def _normalize_segment(text: str) -> str:
+    if text in _PASS_ALIASES:
+        return text
     for alias, symbol in _CARD_ALIASES:
-        normalized = normalized.replace(alias, symbol)
-    return normalized
+        text = text.replace(alias, symbol)
+    # Q-003 B：先校验每段的完整别名，避免跨分隔符把 1 0 等片段重新拼成牌。
+    _parse_counts(text)
+    return text
 
 
 def _parse_counts(text: str) -> CountVec:

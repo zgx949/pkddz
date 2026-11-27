@@ -1,30 +1,27 @@
-# T-01 验收摘要
+# T-01 解析契约 v0.2 验收摘要
 
-日期：2026-11-27。既有牌面编码、ID↔点数、CountVec、parse/to_text 功能基线通过。
-Q-002、Q-003 仍待主人接口裁决，T-01 审核尚未全部关闭。
+日期：2026-11-27。主人已批准 Q-002/Q-003 均 B，规范、解析与测试同步完成。
 
-- 原始代码：`main@8f50d3f`，为既有提交；本 worker 复用实现及 147 项专项测试。
-- 文档提交：`7e5ddc0` 记录复验，`012cff9` 处理审核；两者均未改实现。
-- 本轮起点：`guoxiang/t01-cards@012cff9`；仅精简本报告，保留提交历史。
+- 修订基线：`main@18d9ba2`；原分支从 `dd7e60e` 快进，完整保留 T-02。
+- 原始代码归因：`8f50d3f` 为既有实现；`7e5ddc0`、`012cff9`、`dd7e60e` 仅文档提交。
+- `docs/05-interfaces.md` 升 v0.2，仅改版本及 §1 解析约定，§2 起逐字不变。
+- 裁决原话“按照架构师的说法来做”及落实内容见 `docs/QUESTIONS.md` Q-002/Q-003。
 
-| 完整检查命令 | 本轮实际结果（退出码均为 0） |
+接受 `3，4`、`3、4`、`10，BJ、RJ`，三种标点及既有空白可混用、重复或置于首尾。
+拒绝 `1 0`、`B,J`、`P A S S`、`小 王` 等拆开别名，抛 `ParseError`。
+保留大小写、完整别名、相邻 `10BJRJ`、物理张数、未知字符及 PASS 独占动作校验。
+实现按分隔符分段，每段先校验完整别名再组合；公开签名及依赖不变。
+
+| 完整检查命令 | 修订分支结果（退出码均为 0） |
 |---|---|
-| `uv run ruff format --check` | `27 files already formatted` |
+| `uv run ruff format --check` | `33 files already formatted` |
 | `uv run ruff check` | `All checks passed!` |
-| `uv run mypy src` | `Success: no issues found in 13 source files` |
-| `uv run pytest` | `189 passed in 0.21s` |
+| `uv run mypy src` | `Success: no issues found in 15 source files` |
+| `uv run pytest` | `535 passed in 0.49s` |
 
-按项目默认配置执行全量检查，默认排除 live、slow、perf；本轮未新增测试。
+新增 83 项回归；T-01 专项 230 项，标准库 trace 实测 `cards.py` 行覆盖率 100%。
+全量包含 T-02；按项目默认配置排除 live、slow、perf，Q-001/Q-004/Q-005 原文保留。
+`docs/PROGRESS.md` 追加实质修订行“T-01 解析契约 v0.2 修订（Q-002/Q-003）”。
+原始 T-01/T-02 记录保留，历史文档复验重复行未恢复；本次无新增待裁决接口问题。
 
-- 进度去重：`012cff9` 仅删除 `7e5ddc0` 新增的复验行；原始完成记录保留于 `docs/PROGRESS.md:9`，未追加重复行。
-- Q-002：逗号是否包括 `，`、`、`；现状拒绝，推荐接受，待裁决。
-- Q-003：别名内部能否插分隔符；现状会拼接，倾向完整 token 边界，待裁决。
-
-详细复现、选项及影响见 `docs/QUESTIONS.md`；授权推进 T-02 不代表接受接口建议。
-
-格式文件数：`ruff format --check --verbose` 的输入与 main 文件树核对，差异仅为本报告。
-main 为 26 个，分支为 27 个；`docs/reports/t01-acceptance.md` 是已跟踪的正式 Markdown。
-该文件未被忽略、不是临时产物，故保留；无需清理或提交临时文件。
-
-`src/`、`tests/`、配置及 `docs/05-interfaces.md` 均未改动，进度表仍与 main 一致。
-本轮仅精简报告并作本地文档提交；四项检查通过，未修改解析行为或开展 T-02。
+本表为修订分支实测结果；快进合入本地 main 后的四项复验结果随交付消息报告。
