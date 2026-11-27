@@ -14,6 +14,8 @@ from pkddz.core.cards import (
     rank_to_card_ids,
     to_text,
 )
+from pkddz.core.patterns import Move, PatternKind
+from pkddz.core.rules_config import RulesConfig
 
 __all__ = [
     "DECK_SIZE",
@@ -22,8 +24,11 @@ __all__ = [
     "RANK_SYMBOLS",
     "CardId",
     "CountVec",
+    "Move",
     "ParseError",
+    "PatternKind",
     "Rank",
+    "RulesConfig",
     "card_id_to_rank",
     "parse",
     "rank_to_card_ids",
