@@ -14,7 +14,7 @@ from pkddz.core.cards import (
     rank_to_card_ids,
     to_text,
 )
-from pkddz.core.patterns import Move, PatternKind
+from pkddz.core.patterns import Move, PatternKind, classify
 from pkddz.core.rules_config import RulesConfig
 
 __all__ = [
@@ -30,6 +30,7 @@ __all__ = [
     "Rank",
     "RulesConfig",
     "card_id_to_rank",
+    "classify",
     "parse",
     "rank_to_card_ids",
     "to_text",

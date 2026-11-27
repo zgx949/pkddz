@@ -13,7 +13,7 @@ class RulesConfig:
         plane_wings_allow_bomb_cards: 飞机翅膀能否含同点四张，默认禁止。
         allow_four_with_two: 是否允许四带二单、四带二对，默认允许。
         allow_rocket_as_pair_kicker: 王炸能否充当对子带牌，默认禁止。
-            开启后的适用边界仍待 Q-005 裁决。
+            Q-005：作用于三带二、飞机带对、四带二对。
     """
 
     version: str = "r1"

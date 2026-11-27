@@ -1,8 +1,4 @@
-"""core 层的牌型数据与已确定的识别步骤，不涉及压制关系。
-
-当前为 T-02 阶段实现：Q-005 尚未裁决，暂不提供完整 classify 接口。
-内部识别步骤只覆盖无需带牌规则的牌型及普通三带牌；候选选择落实 Q-004。
-"""
+"""core 层的纯牌型识别：执行 FR-RULE-01/03 及 Q-004/005 裁决。"""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -66,8 +62,34 @@ class Move:
         return to_text(self.cards)
 
 
+def classify(vec: CountVec, cfg: RulesConfig) -> Move | None:
+    """识别计数向量，按 Q-004 返回唯一且确定的牌型。
+
+    Args:
+        vec: T-01 的 CountVec；全零向量表示 PASS。
+        cfg: FR-RULE-03 的地方规则开关，默认值由 RulesConfig 定义。
+
+    Returns:
+        合法牌型的不可变 Move；物理计数无效或不符合任何牌型时返回 None。
+        不校验手牌归属或压制关系。连续主牌段取最大点数索引；多解飞机
+        优先裸飞机、带单、带对，同型优先较长主牌段、较大主点数。
+    """
+    try:
+        to_text(vec)
+    except ValueError:
+        return None
+    plain = _classify_plain(vec)
+    if plain is not None:
+        return plain
+    for classifier in (_classify_triple, _classify_four, _classify_winged_plane):
+        move = classifier(vec, cfg)
+        if move is not None:
+            return move
+    return None
+
+
 def _classify_plain(vec: CountVec) -> Move | None:
-    """识别有效 CountVec 中无需带牌的牌型；None 不代表完整牌型判定。"""
+    """识别有效 CountVec 中无需带牌的牌型，裸飞机优先于带翅膀解释。"""
     ranks = tuple(rank for rank, count in enumerate(vec) if count)
     if not ranks:
         return Move(PatternKind.PASS, _PASS_MAIN_RANK, 1, vec)
@@ -78,17 +100,14 @@ def _classify_plain(vec: CountVec) -> Move | None:
     return _classify_run(vec, ranks)
 
 
-def _same_rank_move(vec: CountVec, rank: int) -> Move | None:
+def _same_rank_move(vec: CountVec, rank: int) -> Move:
     kinds = {
         1: PatternKind.SINGLE,
         _PAIR_SIZE: PatternKind.PAIR,
         _TRIPLE_SIZE: PatternKind.TRIPLE,
         _BOMB_SIZE: PatternKind.BOMB,
     }
-    kind = kinds.get(vec[rank])
-    if kind is None:
-        return None
-    return Move(kind, rank, 1, vec)
+    return Move(kinds[vec[rank]], rank, 1, vec)
 
 
 def _classify_run(vec: CountVec, ranks: tuple[int, ...]) -> Move | None:
@@ -110,7 +129,7 @@ def _classify_run(vec: CountVec, ranks: tuple[int, ...]) -> Move | None:
 
 
 def _classify_triple_with_ordinary_kicker(vec: CountVec) -> Move | None:
-    """识别三张加一张或普通同点对子；不裁决王炸作对子开关的适用范围。"""
+    """识别三张加一张或普通同点对子。"""
     ranks = tuple(rank for rank, count in enumerate(vec) if count)
     if len(ranks) != _PAIR_SIZE:
         return None
@@ -128,31 +147,87 @@ def _classify_triple_with_ordinary_kicker(vec: CountVec) -> Move | None:
     return Move(kind, main[0], 1, vec)
 
 
-def _classify_four_with_distinct_kickers(
-    vec: CountVec, cfg: RulesConfig
-) -> Move | None:
-    """只识别带两个异点单张或普通异点对子的四带二步骤。"""
-    if not cfg.allow_four_with_two:
+def _classify_triple(vec: CountVec, cfg: RulesConfig) -> Move | None:
+    ordinary = _classify_triple_with_ordinary_kicker(vec)
+    if ordinary is not None:
+        return ordinary
+    if not cfg.allow_rocket_as_pair_kicker or sum(vec) != _TRIPLE_SIZE + _PAIR_SIZE:
         return None
-    ranks = tuple(rank for rank, count in enumerate(vec) if count)
-    main = tuple(rank for rank in ranks if vec[rank] == _BOMB_SIZE)
-    if len(main) != 1 or len(ranks) != _TRIPLE_SIZE:
+    triples = tuple(rank for rank, count in enumerate(vec) if count == _TRIPLE_SIZE)
+    if len(triples) == 1 and vec[Rank.SMALL_JOKER :] == (1, 1):
+        return Move(PatternKind.TRIPLE_WITH_PAIR, triples[0], 1, vec)
+    return None
+
+
+def _classify_four(vec: CountVec, cfg: RulesConfig) -> Move | None:
+    if not cfg.allow_four_with_two or sum(vec) not in (
+        _BOMB_SIZE + _PAIR_SIZE,
+        _BOMB_SIZE + _PAIR_SIZE * _PAIR_SIZE,
+    ):
         return None
-    kickers = tuple(vec[rank] for rank in ranks if rank != main[0])
-    kinds: dict[tuple[int, ...], PatternKind] = {
-        (1, 1): PatternKind.FOUR_WITH_TWO_SINGLES,
-        (_PAIR_SIZE, _PAIR_SIZE): PatternKind.FOUR_WITH_TWO_PAIRS,
-    }
-    kind = kinds.get(kickers)
-    if kind is None:
-        return None
-    return Move(kind, main[0], 1, vec)
+    mains = tuple(rank for rank, count in enumerate(vec) if count == _BOMB_SIZE)
+    for main in mains:
+        remainder = (*vec[:main], 0, *vec[main + 1 :])
+        kind = _four_kicker_kind(remainder, cfg)
+        if kind is not None:
+            return Move(kind, main, 1, vec)
+    return None
+
+
+def _four_kicker_kind(remainder: CountVec, cfg: RulesConfig) -> PatternKind | None:
+    # Q-005：四带二单可带一对；四带二对的两对必须异点。
+    if sum(remainder) == _PAIR_SIZE:
+        return PatternKind.FOUR_WITH_TWO_SINGLES
+    if _is_pair_kickers(remainder, cfg):
+        return PatternKind.FOUR_WITH_TWO_PAIRS
+    return None
+
+
+def _is_pair_kickers(vec: CountVec, cfg: RulesConfig) -> bool:
+    # Q-005：即使允许炸弹翅膀，也不能将四张同点牌拆成两对。
+    regular_pairs = all(count in (0, _PAIR_SIZE) for count in vec[: Rank.SMALL_JOKER])
+    jokers = vec[Rank.SMALL_JOKER :]
+    allowed_jokers = jokers == (0, 0) or (
+        cfg.allow_rocket_as_pair_kicker and jokers == (1, 1)
+    )
+    return regular_pairs and allowed_jokers
+
+
+def _classify_winged_plane(vec: CountVec, cfg: RulesConfig) -> Move | None:
+    singles = _plane_kind_candidates(vec, cfg, PatternKind.PLANE_WITH_SINGLES)
+    pairs = _plane_kind_candidates(vec, cfg, PatternKind.PLANE_WITH_PAIRS)
+    return _preferred_plane((*singles, *pairs))
+
+
+def _plane_kind_candidates(
+    vec: CountVec, cfg: RulesConfig, kind: PatternKind
+) -> list[Move]:
+    cards_per_group = {
+        PatternKind.PLANE_WITH_SINGLES: _TRIPLE_SIZE + 1,
+        PatternKind.PLANE_WITH_PAIRS: _TRIPLE_SIZE + _PAIR_SIZE,
+    }[kind]
+    total = sum(vec)
+    if total % cards_per_group:
+        return []
+    length = total // cards_per_group
+    return [
+        Move(kind, main_rank, length, vec)
+        for main_rank, remainder in _plane_remainders(vec, length, cfg)
+        if _is_plane_wings(remainder, kind, cfg)
+    ]
+
+
+def _is_plane_wings(vec: CountVec, kind: PatternKind, cfg: RulesConfig) -> bool:
+    if kind == PatternKind.PLANE_WITH_PAIRS:
+        return _is_pair_kickers(vec, cfg)
+    # FR-RULE-03 / Q-005：单翅膀可同点，四张同点翅膀由配置控制。
+    return cfg.plane_wings_allow_bomb_cards or _BOMB_SIZE not in vec
 
 
 def _plane_remainders(
     vec: CountVec, length: int, cfg: RulesConfig
 ) -> list[tuple[int, CountVec]]:
-    """枚举飞机主牌段及剩余牌，不判断尚待 Q-005 裁决的翅膀形状。"""
+    """枚举飞机主牌段及剩余牌，翅膀规则由调用方判断。"""
     if not _MIN_PLANE_LENGTH <= length <= int(Rank.ACE) + 1:
         return []
     candidates = []
@@ -179,7 +254,7 @@ def _subtract_plane_body(
 
 
 def _preferred_plane(candidates: Iterable[Move]) -> Move | None:
-    """仅选择已确认合法的飞机候选；不判断任何 Q-005 带牌边界。"""
+    """按 Q-004 的优先级选择已确认合法的飞机候选。"""
     return min(candidates, key=_plane_priority, default=None)
 
 

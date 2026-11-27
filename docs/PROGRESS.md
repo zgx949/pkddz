@@ -7,3 +7,4 @@
 | T-00 工程骨架 | 2026-11-27 | pyproject.toml, src/pkddz/**/__init__.py, cli.py, README.md, .gitignore, tests/test_layering.py | 10 | 首次 `uv sync` 网络超时，需 `UV_HTTP_TIMEOUT=300` |
 | 编码规范落地 | 2026-11-27 | docs/06-coding-standards.md, pyproject.toml（ruff 严格配置）, tests/code_rules_checker.py, tests/test_code_rules.py, tests/test_layering.py（去双层循环） | 42 | D415/D403 因中文标点关闭；三目表达式全面禁止，如需放开须经架构师裁决 |
 | T-01 牌面与编码 | 2026-11-27 | src/pkddz/core/cards.py, src/pkddz/core/__init__.py, tests/core/test_cards.py, docs/PROGRESS.md | 新增 147；全量 189 | 无；格式、ruff、mypy、pytest 全通过，cards.py 行覆盖率 100% |
+| T-02 牌型识别 | 2026-11-27 | src/pkddz/core/{patterns,rules_config,__init__}.py, tests/core/test_patterns*.py, tests/core/test_rules_config.py, docs/QUESTIONS.md, docs/PROGRESS.md | 新增 263；全量 452；表驱动 ≥80 | T-02 无遗留；四项检查通过，patterns.py 行覆盖率 99%；Q-004/Q-005 A 已执行，Q-002/Q-003 B 待独立 T-01 修订 |

@@ -1,4 +1,4 @@
-"""测试已确定的带牌步骤，不把 Q-005 待裁决形状认定为合法或非法。"""
+"""覆盖四带二的公开入口与飞机主牌提取的守恒性质。"""
 
 from dataclasses import replace
 
@@ -6,9 +6,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pkddz.core import CountVec, Move, PatternKind, Rank, RulesConfig, parse
+from pkddz.core import CountVec, Move, PatternKind, Rank, RulesConfig, classify, parse
 from pkddz.core.patterns import (
-    _classify_four_with_distinct_kickers,
+    _classify_four,
     _plane_remainders,
 )
 
@@ -45,16 +45,14 @@ def test_four_with_distinct_kickers_obeys_enable_switch(
 ) -> None:
     cards = parse(text)
     cfg = RulesConfig()
-    assert _classify_four_with_distinct_kickers(cards, cfg) == Move(
-        kind, main_rank, 1, cards
-    )
+    assert classify(cards, cfg) == Move(kind, main_rank, 1, cards)
     disabled = replace(cfg, allow_four_with_two=False)
-    assert _classify_four_with_distinct_kickers(cards, disabled) is None
+    assert classify(cards, disabled) is None
 
 
 @pytest.mark.parametrize("text", ["3333", "33334", "3333445", "33344456", "333444"])
 def test_distinct_four_step_requires_its_exact_shape(text: str) -> None:
-    assert _classify_four_with_distinct_kickers(parse(text), RulesConfig()) is None
+    assert _classify_four(parse(text), RulesConfig()) is None
 
 
 @pytest.mark.parametrize(

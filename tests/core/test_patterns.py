@@ -1,7 +1,4 @@
-"""T-02 已确定部分：无带牌牌型、普通三带牌及 Q-004 的选择规则。
-
-这里直接测试内部步骤，不将阶段步骤包装成完整 classify 或裁决 Q-005。
-"""
+"""覆盖无带牌、普通三带牌的公开入口及 Q-004 选择规则。"""
 
 from dataclasses import FrozenInstanceError
 from itertools import permutations
@@ -10,7 +7,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pkddz.core import RANK_SYMBOLS, Move, PatternKind, Rank, parse
+from pkddz.core import (
+    RANK_SYMBOLS,
+    Move,
+    PatternKind,
+    Rank,
+    RulesConfig,
+    classify,
+    parse,
+)
 from pkddz.core.patterns import (
     _classify_plain,
     _classify_triple_with_ordinary_kicker,
@@ -108,6 +113,7 @@ def test_plain_same_rank_and_special_moves(
 ) -> None:
     cards = parse(text)
     assert _classify_plain(cards) == Move(kind, main_rank, length, cards)
+    assert classify(cards, RulesConfig()) == Move(kind, main_rank, length, cards)
 
 
 @pytest.mark.parametrize(
@@ -120,6 +126,7 @@ def test_runs_use_highest_rank_index_and_contract_length(
     move = _classify_plain(cards)
     assert move == Move(kind, main_rank, length, cards)
     assert move.text == text
+    assert classify(cards, RulesConfig()) == move
 
 
 @pytest.mark.parametrize(
@@ -150,17 +157,12 @@ def test_runs_use_highest_rank_index_and_contract_length(
         "AAA222",
         "3334445556",
         "33334444",
-        "33344456",
-        "3334445566",
-        "333344",
         "33334",
-        "33344",
         "333XD",
     ],
 )
-def test_plain_step_requires_an_exact_unattached_shape(text: str) -> None:
-    # None 仅说明不属于无带牌族，不替代尚未完成的 classify。
-    assert _classify_plain(parse(text)) is None
+def test_rejects_invalid_patterns(text: str) -> None:
+    assert classify(parse(text), RulesConfig()) is None
 
 
 @pytest.mark.parametrize(
@@ -199,6 +201,7 @@ def test_triple_with_single_or_ordinary_pair(
     assert _classify_triple_with_ordinary_kicker(cards) == Move(
         kind, main_rank, 1, cards
     )
+    assert classify(cards, RulesConfig()) == Move(kind, main_rank, 1, cards)
 
 
 @pytest.mark.parametrize("text", ["33", "333", "3333", "333444", "33345", "34567"])
@@ -222,7 +225,7 @@ def test_move_text_reuses_count_vector_validation() -> None:
 
 
 def _plane(text: str, kind: PatternKind, main_rank: int, length: int) -> Move:
-    # 采用已确定合法、来自不同输入的候选，只测试选择策略。
+    # 来自不同输入的合法候选，隔离验证选择策略的各层优先级。
     return Move(kind, main_rank, length, parse(text))
 
 
