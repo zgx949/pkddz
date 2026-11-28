@@ -2,8 +2,15 @@
 
 import httpx2
 
-from pkddz.agents.sdk_json import arguments
+from pkddz.agents.agent_messages import safe_json
+from pkddz.agents.sdk_json import SDKError, arguments
 from pkddz.store import JsonObject
+
+_HTTP_OK = 200
+
+
+class UnsafeSDKResponseError(SDKError):
+    """原始成功响应若会被凭据策略改动，禁止 SDK 先解码/警告输出秘密。"""
 
 
 class SDKCapture:
@@ -14,6 +21,7 @@ class SDKCapture:
         self.response: JsonObject = {}
         self.is_invalid = False
         self.owner: object | None = None
+        self.key: str | None = None
 
     def claim(self, owner: object) -> None:
         """一个响应槽只属于一个会话，不允许跨席共享绑定。"""
@@ -30,6 +38,16 @@ class SDKCapture:
         except (ValueError, TypeError):
             self.is_invalid = True
             self.response = {"unparsed_response": response.text}
+        if response.status_code == _HTTP_OK and self.key is not None:
+            self._require_safe()
+
+    def _require_safe(self) -> None:
+        secrets: tuple[str, ...] = ()
+        if self.key is not None:
+            secrets = (self.key,)
+        if safe_json(self.response, secrets) != self.response:
+            self.is_invalid = True
+            raise UnsafeSDKResponseError("SDK 原始响应不满足安全审计凭据策略")
 
     def output(self, model: JsonObject) -> JsonObject:
         """SDK 模型仍用官方 JSON 序列化，附原始 JSON 防止未知字段丢失。"""

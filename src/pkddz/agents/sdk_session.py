@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from pkddz.agents.agent_cost import add_cost
-from pkddz.agents.agent_messages import model_object
+from pkddz.agents.agent_messages import model_object, safe_json
 from pkddz.agents.agent_types import ProviderRequest, ProviderResponse, ToolInvocation
 from pkddz.agents.sdk_config import SDKConfig, credential, validate_config
 from pkddz.agents.sdk_json import (
@@ -86,6 +86,9 @@ class SDKSession:
         blocks: list[JsonObject],
     ) -> ProviderResponse:
         """保存原生元数据；未知费用使会话 fail-closed，不再进行后续调用。"""
+        if safe_json(list(blocks), (self.key,)) != blocks:
+            response = self.invalid(response.raw)
+            blocks = []
         self.is_incomplete = response.usage is None
         if response.usage is not None:
             self.cost = add_cost(self.cost, self.config.price.cost(response.usage))
@@ -104,6 +107,8 @@ class SDKSession:
         reply = self.replies.get(index)
         if reply is None:
             raise SDKError("缺少本会话原生续聊元数据")
+        if safe_json(list(reply.blocks), (self.key,)) != list(reply.blocks):
+            raise SDKError("原生续聊内容不满足安全审计凭据策略")
         expected = deepcopy(reply.normalized)
         original = objects(expected.get("tool_calls"))
         calls = objects(message.get("tool_calls", []))
@@ -126,7 +131,7 @@ class SDKSession:
 
     def require_safe(self, raw: JsonObject) -> None:
         """拒绝含凭证的模型输出，避免原生签名映射重注入秘密。"""
-        if raw.get("_sdk_invalid") or self.key in dumps(raw):
+        if raw.get("_sdk_invalid") or self.raw(raw) != raw:
             raise ValueError("供应商输出包含凭证")
 
 

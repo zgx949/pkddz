@@ -5,16 +5,16 @@ from typing import Literal
 
 import openai
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolUnionParam
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from pkddz.agents.agent_types import (
-    ProviderFailure,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
     ToolInvocation,
 )
 from pkddz.agents.schema_export import export_openai_tools
+from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
 from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import (
@@ -25,6 +25,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import openai_messages, tool_call
+from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import openai_usage
 from pkddz.store import JsonObject
@@ -52,6 +53,14 @@ class OpenAIProvider:
         _params(self.session.config.params)
         self.http = http
         http.capture.claim(self)
+        http.protect(
+            SDKTarget(
+                "api.openai.com",
+                "/v1/chat/completions",
+                (("authorization", f"Bearer {self.session.key}"),),
+            ),
+            self.session.key,
+        )
         self.client = openai.AsyncOpenAI(
             api_key=self.session.key,
             admin_api_key="",
@@ -67,6 +76,8 @@ class OpenAIProvider:
         """执行一次 HTTP；平台错误可退款，坏响应在 T20 执行工具前停止。"""
         self.session.begin(request)
         self.http.capture.response = {}
+        self.http.capture.is_invalid = False
+        self.http.guard.error = None
         try:
             raw = await self._request(request)
             response = self._response(raw)
@@ -75,12 +86,7 @@ class OpenAIProvider:
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
-        messages = TypeAdapter(list[ChatCompletionMessageParam]).validate_python(
-            openai_messages(request.messages)
-        )
-        tools = TypeAdapter(list[ChatCompletionToolUnionParam]).validate_python(
-            list(request.tools)
-        )
+        messages, tools = _inputs(request)
         effort, maximum = _params(request.params)
         error: SDKError | RetryableProviderError
         try:
@@ -100,11 +106,20 @@ class OpenAIProvider:
                     )
                 )
             )
+        except UnsafeSDKResponseError:
+            return self.http.capture.invalid()
         except openai.APIConnectionError:
-            error = RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
+            if self.http.capture.is_invalid:
+                return self.http.capture.invalid()
+            error = self.http.network_failure()
         except openai.APIStatusError as caught:
             error = status_error(caught.status_code)
-        except (openai.APIResponseValidationError, ValueError, ValidationError):
+        except (
+            openai.APIResponseValidationError,
+            ValueError,
+            AttributeError,
+            TypeError,
+        ):
             return self.http.capture.invalid()
         raise error
 
@@ -161,6 +176,18 @@ class OpenAIProvider:
 
 def _tool_name(tool: JsonObject) -> str:
     return str(finite_object(tool["function"])["name"])
+
+
+def _inputs(
+    request: ProviderRequest,
+) -> tuple[list[ChatCompletionMessageParam], list[ChatCompletionToolUnionParam]]:
+    messages = TypeAdapter(list[ChatCompletionMessageParam]).validate_python(
+        openai_messages(request.messages)
+    )
+    tools = TypeAdapter(list[ChatCompletionToolUnionParam]).validate_python(
+        list(request.tools)
+    )
+    return messages, tools
 
 
 def _params(params: JsonObject) -> tuple[_Effort, int]:

@@ -1,8 +1,10 @@
 import pytest
 import sdk_contract
 import sdk_edge_contract
+import sdk_fix_contract
 import sdk_fixtures
 import sdk_integration
+from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
 
@@ -72,3 +74,31 @@ test_echoed_secret = (
 test_unpriced_tier = (
     sdk_edge_contract.test_unpriced_service_dimension_marks_cost_incomplete
 )
+
+
+@pytest.mark.parametrize("case", billing_cases("gemini"))
+async def test_fix_raw_billing(adapter, case, tmp_path):
+    await sdk_fix_contract.check_billing(adapter, case, tmp_path)
+
+
+async def test_fix_native_secret(adapter, tmp_path, caplog):
+    await sdk_fix_contract.check_native_secret(adapter, tmp_path, caplog)
+
+
+async def test_fix_factory_headers(adapter, monkeypatch, caplog):
+    await sdk_fix_contract.check_factory_headers(adapter, monkeypatch, caplog)
+
+
+@pytest.mark.parametrize(
+    "attack", ["host", "scheme", "port", "query", "path", "userinfo"]
+)
+async def test_fix_wrong_target(adapter, attack):
+    await sdk_fix_contract.check_wrong_target(adapter, attack)
+
+
+async def test_fix_sdk_wrong_target(adapter):
+    await sdk_fix_contract.check_sdk_wrong_target(adapter)
+
+
+async def test_fix_secret_before_decode(adapter, caplog):
+    await sdk_fix_contract.check_secret_before_sdk_decode(adapter, caplog)

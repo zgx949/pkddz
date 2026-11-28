@@ -5,8 +5,11 @@ from typing import Self
 
 import httpx2
 
+from pkddz.agents.agent_types import ProviderFailure, RetryableProviderError
 from pkddz.agents.sdk_capture import SDKCapture
 from pkddz.agents.sdk_config import SDKConfig
+from pkddz.agents.sdk_json import SDKError
+from pkddz.agents.sdk_request_guard import SDKRequestGuard, SDKTarget
 
 
 @dataclass(frozen=True)
@@ -20,6 +23,7 @@ class SDKHTTP:
     client: httpx2.AsyncClient
     owned: bool
     capture: SDKCapture = field(default_factory=SDKCapture)
+    guard: SDKRequestGuard = field(default_factory=SDKRequestGuard)
 
     def __post_init__(self) -> None:
         """独占一个绑定；只附加自己的响应 hook，关闭时移除。"""
@@ -28,6 +32,18 @@ class SDKHTTP:
         if any(_capture_hook(hook) for hook in self.client.event_hooks["response"]):
             raise ValueError("HTTP client 已绑定另一个 SDK 会话")
         self.client.event_hooks["response"].append(self.capture.receive)
+
+    def protect(self, target: SDKTarget, key: str) -> None:
+        """正式与离线构造共用同一个实例发送门，保留 SDK body 序列化。"""
+        self.guard.target = target
+        self.capture.key = key
+        self.client.event_hooks["request"].append(self.guard.send)
+
+    def network_failure(self) -> SDKError | RetryableProviderError:
+        """SDK 包装本地拒绝时仍保持配置归责，不冒充网络退款。"""
+        if self.guard.error is not None:
+            return self.guard.error
+        return RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
 
     @classmethod
     def live(cls) -> Self:
@@ -50,6 +66,9 @@ class SDKHTTP:
         hooks = self.client.event_hooks["response"]
         if self.capture.receive in hooks:
             hooks.remove(self.capture.receive)
+        request_hooks = self.client.event_hooks["request"]
+        if self.guard.send in request_hooks:
+            request_hooks.remove(self.guard.send)
         if self.owned:
             await self.client.aclose()
 

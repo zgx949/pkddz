@@ -1,27 +1,47 @@
-"""agents 层官方 usage 归一；无法用三栏 TokenPrice 表达时明确未知。"""
+"""agents 层按 raw 官方字段归一 usage；未表达价格维度明确费用不完整。"""
 
 from pkddz.agents.agent_cost import Usage
 from pkddz.agents.sdk_json import finite_object
+from pkddz.agents.sdk_usage_fields import (
+    category,
+    count,
+    detail_object,
+    optional_count,
+    text_breakdown,
+    zero_fields,
+    zero_object,
+)
 from pkddz.store import JsonObject
 
 
-def count(value: object) -> int:
-    """实际计费计数必须显式为非负整数，缺失不等于零。"""
-    if type(value) is not int or value < 0:
-        raise ValueError("缺少有效 token 计数")
-    return value
-
-
 def openai_usage(raw: JsonObject) -> Usage | None:
-    """推理/预测 token 已包含 completion_tokens，不重复相加。"""
+    """推理/预测已在 completion 总数内；可选分项严格校验但不二加。"""
     usage = finite_object(raw.get("usage"))
-    prompt = finite_object(usage.get("prompt_tokens_details"))
-    output = usage.get("completion_tokens_details")
-    if _has_charge(
-        prompt, ("audio_tokens", "image_tokens", "cache_write_tokens")
-    ) or raw.get("service_tier") not in (None, "default"):
+    prompt = detail_object(
+        usage.get("prompt_tokens_details"),
+        (
+            "audio_tokens",
+            "cache_write_tokens",
+            "cached_tokens",
+            "image_tokens",
+            "text_tokens",
+        ),
+    )
+    output = detail_object(
+        usage.get("completion_tokens_details"),
+        (
+            "accepted_prediction_tokens",
+            "audio_tokens",
+            "reasoning_tokens",
+            "rejected_prediction_tokens",
+            "text_tokens",
+        ),
+    )
+    if not category(raw, "service_tier", ("default",)):
         return None
-    if isinstance(output, dict) and _has_charge(output, ("audio_tokens",)):
+    if not zero_fields(
+        prompt, ("audio_tokens", "image_tokens", "cache_write_tokens")
+    ) or not zero_fields(output, ("audio_tokens",)):
         return None
     result = Usage(
         count(usage.get("prompt_tokens")),
@@ -34,37 +54,72 @@ def openai_usage(raw: JsonObject) -> Usage | None:
 
 
 def anthropic_usage(raw: JsonObject) -> Usage | None:
-    """input_tokens 不含缓存读取/写入；缓存写入价格当前接口无法表达。"""
+    """缓存读取加入输入；显式 speed/tier/工具/写缓存分项不能被默认为普通费用。"""
     usage = finite_object(raw.get("usage"))
-    if count(usage.get("cache_creation_input_tokens")) != 0:
-        return None
-    if usage.get("service_tier") not in (None, "standard"):
-        return None
-    if usage.get("server_tool_use") or usage.get("speed") == "fast":
+    if not _anthropic_dimensions(usage):
         return None
     cached = count(usage.get("cache_read_input_tokens"))
-    return Usage(
+    result = Usage(
         count(usage.get("input_tokens")) + cached,
         count(usage.get("output_tokens")),
         cached,
     )
+    details = usage.get("output_tokens_details")
+    if (
+        details is not None
+        and count(finite_object(details).get("thinking_tokens")) > result.output_tokens
+    ):
+        return None
+    return result
+
+
+def _anthropic_dimensions(usage: JsonObject) -> bool:
+    if count(usage.get("cache_creation_input_tokens")) != 0:
+        return False
+    categories = (
+        category(usage, "service_tier", ("standard",))
+        and category(usage, "speed", ("standard",))
+        and category(usage, "inference_geo", ("global",))
+    )
+    server = zero_object(
+        usage, "server_tool_use", ("web_fetch_requests", "web_search_requests")
+    )
+    creation = zero_object(
+        usage,
+        "cache_creation",
+        ("ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens"),
+    )
+    return categories and server and creation
 
 
 def gemini_usage(raw: JsonObject) -> Usage | None:
-    """prompt 包含 cached；候选与 thoughts 相加，每项仅计费一次。"""
+    """按 Developer 原始 serviceTier/四类模态分项检查，绝不依赖 SDK coerce。"""
     usage = finite_object(raw.get("usageMetadata"))
-    if usage.get("trafficType") not in (None, "ON_DEMAND"):
+    if not category(
+        usage, "serviceTier", ("standard", "unspecified"), nullable=False
+    ) or not category(usage, "trafficType", ("ON_DEMAND",)):
         return None
-    if usage.get("toolUsePromptTokenCount", 0) != 0:
+    if optional_count(usage, "toolUsePromptTokenCount", nullable=False) != 0:
         return None
     prompt = count(usage.get("promptTokenCount"))
-    output = count(usage.get("candidatesTokenCount")) + count(
-        usage.get("thoughtsTokenCount")
+    candidates = count(usage.get("candidatesTokenCount"))
+    thoughts = count(usage.get("thoughtsTokenCount"))
+    result = Usage(
+        prompt, candidates + thoughts, count(usage.get("cachedContentTokenCount"))
     )
-    if count(usage.get("totalTokenCount")) != prompt + output:
+    if count(
+        usage.get("totalTokenCount")
+    ) != prompt + candidates + thoughts or not _gemini_breakdowns(usage, result):
         return None
-    return Usage(prompt, output, count(usage.get("cachedContentTokenCount")))
+    return result
 
 
-def _has_charge(value: JsonObject, fields: tuple[str, ...]) -> bool:
-    return any(value.get(field, 0) not in (None, 0) for field in fields)
+def _gemini_breakdowns(usage: JsonObject, result: Usage) -> bool:
+    return (
+        text_breakdown(usage, "promptTokensDetails", result.input_tokens)
+        and text_breakdown(usage, "cacheTokensDetails", result.cached_input_tokens)
+        and text_breakdown(
+            usage, "candidatesTokensDetails", count(usage.get("candidatesTokenCount"))
+        )
+        and text_breakdown(usage, "toolUsePromptTokensDetails", 0)
+    )

@@ -4,17 +4,18 @@ import json
 from typing import cast
 
 import anthropic
+from anthropic._constants import ANTHROPIC_API_VERSION
 from anthropic.types import MessageParam, ThinkingConfigParam, ToolParam
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from pkddz.agents.agent_types import (
-    ProviderFailure,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
     ToolInvocation,
 )
 from pkddz.agents.schema_export import export_anthropic_tools
+from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
 from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import (
@@ -25,6 +26,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import block_messages, tool_call
+from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import anthropic_usage
 from pkddz.store import JsonObject
@@ -48,6 +50,17 @@ class AnthropicProvider:
         _params(self.session.config.params)
         self.http = http
         http.capture.claim(self)
+        http.protect(
+            SDKTarget(
+                "api.anthropic.com",
+                "/v1/messages",
+                (
+                    ("x-api-key", self.session.key),
+                    ("anthropic-version", ANTHROPIC_API_VERSION),
+                ),
+            ),
+            self.session.key,
+        )
         self.client = anthropic.AsyncAnthropic(
             api_key=self.session.key,
             webhook_key="",
@@ -60,6 +73,8 @@ class AnthropicProvider:
         """保留完整响应及 signed blocks；坏输出不会进入工具执行。"""
         self.session.begin(request)
         self.http.capture.response = {}
+        self.http.capture.is_invalid = False
+        self.http.guard.error = None
         try:
             raw = await self._request(request)
             response = self._response(raw)
@@ -95,11 +110,20 @@ class AnthropicProvider:
                     )
                 )
             )
+        except UnsafeSDKResponseError:
+            return self.http.capture.invalid()
         except anthropic.APIConnectionError:
-            error = RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
+            if self.http.capture.is_invalid:
+                return self.http.capture.invalid()
+            error = self.http.network_failure()
         except anthropic.APIStatusError as caught:
             error = status_error(caught.status_code, anthropic=True)
-        except (anthropic.APIResponseValidationError, ValueError, ValidationError):
+        except (
+            anthropic.APIResponseValidationError,
+            ValueError,
+            AttributeError,
+            TypeError,
+        ):
             return self.http.capture.invalid()
         raise error
 

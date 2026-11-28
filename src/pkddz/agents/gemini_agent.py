@@ -8,13 +8,13 @@ from google.genai import errors, types
 from pydantic import ValidationError
 
 from pkddz.agents.agent_types import (
-    ProviderFailure,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
     ToolInvocation,
 )
 from pkddz.agents.schema_export import export_gemini_tools
+from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
 from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import (
@@ -25,6 +25,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import block_messages, tool_call
+from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import gemini_usage
 from pkddz.store import JsonObject
@@ -46,6 +47,14 @@ class GeminiProvider:
         _params(self.session.config.params)
         self.http = http
         http.capture.claim(self)
+        http.protect(
+            SDKTarget(
+                "generativelanguage.googleapis.com",
+                f"/v1beta/models/{self.session.config.identity.model_id.removeprefix('models/')}:generateContent",
+                (("x-goog-api-key", self.session.key),),
+            ),
+            self.session.key,
+        )
         options = types.HttpOptions(
             base_url="https://generativelanguage.googleapis.com",
             api_version="v1beta",
@@ -60,6 +69,8 @@ class GeminiProvider:
         """一次 SDK 尝试只允许一次 HTTP，包括关闭默认自动续生成。"""
         self.session.begin(request)
         self.http.capture.response = {}
+        self.http.capture.is_invalid = False
+        self.http.guard.error = None
         try:
             raw = await self._request(request)
             response, blocks = self._response(request, raw)
@@ -99,11 +110,13 @@ class GeminiProvider:
                     )
                 )
             )
+        except UnsafeSDKResponseError:
+            return self.http.capture.invalid()
         except errors.APIError as caught:
             error = status_error(caught.code)
         except httpx2.TransportError:
-            error = RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
-        except (ValueError, ValidationError):
+            error = self.http.network_failure()
+        except (ValueError, ValidationError, AttributeError, TypeError):
             return self.http.capture.invalid()
         raise error
 
