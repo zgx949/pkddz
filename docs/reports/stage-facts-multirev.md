@@ -173,3 +173,21 @@ wrapper 拒绝已存在证据目录，校验当前 src/tests/web 相对代码 SH
 `final-provenance.json` 逐项核验原独立审查列出的444保护对象，并额外核验所有本轮非白名单tracked文件、`src/pkddz/show/overrides.py`、`tests/show/test_overrides_multirev.py` 与精确1ce的blob/工作字节相等。作者delta仅三个生产文件、一个stage测试和本报告；生成三产物零diff。Python源码、tests及配置整树均与1ce等价，故按最新裁定诚实复用 **1ce独立457项**（13.825s，exit0）和 **a3作者3869 passed /62 deselected**（98.203s，exit0）；本轮不重复show/server或无关全仓，复用原argv/log/hash在 `reused-python.json`。规则/分层42项是本轮必要静态检查，单独记账。
 
 本轮无GUI/探锁/唤醒/等解锁/服务端口/生产烟验、push/PR/helper/cleanup/真实供应商/付费/live/slow/perf。仍待 `ctx_80cd6ca92641` 同一事项41审查者在新精确SHA复核原两条、相关前端及轻量生产build烟验（同pair t800、原生pending双包、controls0、stage WS上行0、HMR0），不重跑全6场景或原生前台100ms/FPS/OBS。作者自测不宣布独立关闭；之后才交Gemini整卡终审与唯一main租约，当前不启动G1/G3/serve/运行时/媒体，不宣称M5。
+
+## 8. 整卡终审与唯一租约下的串行合入核验登记（2026-11-29）
+
+上文各阶段SHA、原断言、失败与“待审”表述均保留为对应历史记录。本节追加其后已发生的独立审查、架构终审和授权事实，不预先声称尚未执行的merge或合后验证已完成。
+
+同一事项41独立审查者在 `/tmp/stage-facts-rereview-077dc56/review.md`（任务 `task_2b6f6dbcccdc` / `ctx_ff5b3610f86f`）对精确 `077dc56e3e11a4a4d50a118098640fed4034db1d` 亲跑原2/2、独立邻界15/15、相关前端309、规则/分层42、类型/构建/生成/报告格式/diff及唯一一次轻量真实生产build双页烟验，明确独立关闭 F2-P3/D1-P3，无新可操作阻塞。烟验实际为真实产品 t800 同pair挂起与原生pending两包，controls0、所有stage WS上行0、HMR0；业务烟验exit0/1.382s，外层含启动清退3.495s。其测试装配、静音媒体、headless1920/DPR1与非生产G1/G3边界仍按原报告，不升级为原生前台100ms/FPS/OBS或真实模型验收。
+
+Gemini整卡终审 `/Users/lefthand/.orca/bots/bot/gemini-stage-facts-final-ruling.md`（响应 `msg_56f3f19bf004`，答 `msg_cbefecabc96e`）只读审查源码及上述报告，认可 F1/G2/F2/D1闭环并批准精确077排队串行本地ff-only；**Gemini未亲跑上述测试或烟验**。协调者随后在本任务 `task_723e14c7d3c1` / `ctx_55b1b3fd20ae` 正式授予作者唯一main合入租约及本报告/PROGRESS唯一事项41行写权，不授其它卡或后序权限。
+
+本轮起始实际main为 clean 的 `3bd656bd0a367afe2951ef9565b1d6daf3ad9dcc`，作者为 clean 的原审077；正常 `git rebase 3bd656bd0a367afe2951ef9565b1d6daf3ad9dcc` 返回up-to-date，range-diff三笔均等，原审SHA未变。七份批准代码/测试逐 mode/path/blob与077全同。本次事实提交只追加本节及PROGRESS唯一事项41行，既有PROGRESS字节前缀及既有T卡/里程碑保持；没有新公开根/barrel/路由，apply_overrides已公开、StagePage已挂载。
+
+实际premerge-main相对3bd无任何差异，尤其web/show/server无变化；七批准blob与077相同，满足Gemini直接复用条件。因此本轮不新开GUI、不探锁/唤醒/等待解锁、不重跑六场景或无关默认全仓：诚实复用**独立077轻量真实build双页烟验**、**独立1ce完整G2/真实双页矩阵**和**作者a3的3869/62**，精确原argv/exit/耗时/源码等价及日志hash另列新证据的 `reused-evidence.json`，不把历史耗时算成本轮亲跑。原F1旧缺陷判据exit1、F2一过一败、D1格式exit1和全部装配/工具/作者clock计数失败继续封存，不染绿。
+
+新证据只写 `/tmp/stage-facts-main-ctx_55b1b3fd20ae/`。在**最终含本节与PROGRESS且clean的同一精确tip**上，分支和ff-only后的main各自执行相关前端309、typecheck、build、gen:types只读三产物、锁内Prettier3.10.1本报告检查，以及 `pytest tests/show tests/server tests/test_code_rules.py tests/test_layering.py`、ruff format/check、mypy、diffcheck；Python数量按实际记录，不沿用旧数量替代。每条真实argv/cwd/exit/wall、前后完整HEAD/parent/clean及保护、生成三文件/冻结wire hash、进度旧前缀/唯一行核验存于 `commands.jsonl` 和双侧provenance。两侧验证归作者本次亲跑，与独立审查及Gemini只读认可分列。
+
+最终分支/实际已合main完整SHA、merge stdout、双侧检查结果、旧四树23,211/34,886/29,984/22,381及新审23,635条材料保全、保护对象与授权PROGRESS例外、明确租约释放，以仓外 **`/tmp/stage-facts-main-ctx_55b1b3fd20ae/receipt.md`** 收口。本节不自引用未知的最终提交SHA，不为记录合后终态再制造额外提交；全部门槛通过后才向协调者报告释放唯一main及本报告/PROGRESS写权。
+
+本任务不push/PR/helper/cleanup/读取用户凭据/调用真实供应商/付费/live/slow/perf，不改中央02/03/04/05/06/QUESTIONS、依赖锁/配置或任何业务/测试代码，不自行授权T21或启动G1/G3/serve/生产运行时/Control/postcommit/媒体/T32，不宣称M5/AC12/3D/OBS/真实模型完成。协调者收到实际合入与释放回执后再登记事项41完成并串行安排后续。
