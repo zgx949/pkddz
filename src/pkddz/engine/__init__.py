@@ -43,6 +43,14 @@ from pkddz.engine.events import (
     TurnSuspendedPayload,
     WireMove,
 )
+from pkddz.engine.game import GameEngine
+from pkddz.engine.game_context import (
+    ExecutionContext,
+    GameBoundaryError,
+    Presentation,
+    SubmissionResult,
+    ToolCall,
+)
 from pkddz.engine.observation import (
     ObservationError,
     build_observation,
@@ -67,9 +75,12 @@ __all__ = [
     "DealtPayload",
     "Event",
     "EventRulesConfig",
+    "ExecutionContext",
     "FoldError",
+    "GameBoundaryError",
     "GameCreated",
     "GameCreatedPayload",
+    "GameEngine",
     "GameFinished",
     "GameFinishedPayload",
     "GameForfeited",
@@ -79,8 +90,11 @@ __all__ = [
     "MillisecondClock",
     "ObservationError",
     "OffTurnQueries",
+    "Presentation",
     "Reservation",
     "Seat",
+    "SubmissionResult",
+    "ToolCall",
     "ToolCalled",
     "ToolCalledPayload",
     "TurnBudget",
