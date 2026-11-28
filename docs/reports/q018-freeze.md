@@ -44,3 +44,10 @@ Q-019/Q-020 的协调者正式请求 ID 待后续通知，不指定未来版本�
 - Q-019/Q-020 新批准为 Gemini `msg_eeacda60113e`（答 `msg_d603d01541b7`）；v0.6 权威 Schema
   须另任务准备、精确核对及另授合入。本任务只完成 v0.5，不放行未合类型或未审业务。
   本轮精确记录 tip、实际快进、分支/main 复验及租约释放在发生后随 worker_done 给出。
+
+记录提交 `c92b8f1ede9cffa2f08896460db7c092f4e03d95` 的分支已实际完成四项：format 174
+文件、ruff 通过、mypy 58 源文件、pytest 2390 passed / 62 deselected / 0 skipped（32.52s），
+全部 exit 0；保护范围/3 份 JSON/22 项序列化与 diff 检查均 exit 0。唯一新增进度为
+`docs/PROGRESS.md:35`，原前 34 行逐字保留；默认 perf60/slow2 本轮未跑。
+本次只补上述已发生结果；最终记录提交及其分支/精确 ff-only 后 main 复验在发生后随
+worker_done 给出，不预写未来检查或自引用 SHA。
