@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 from base_fixtures import Clock, Harness, response, submit
 
-from pkddz.agents.agent_clock import ProviderClock
+from pkddz.agents.agent_clock import ProviderClock, TurnRuntime
 from pkddz.agents.agent_types import AgentIdentity, RetryPolicy, ToolInvocation
 from pkddz.agents.base import TurnOutcome
 from pkddz.engine import BudgetClockError, CallKind, Seat
@@ -22,14 +22,17 @@ def test_invalid_raw_clock_rejected(value):
 
 def test_raw_clock_cannot_go_backward_or_reenter():
     raw = Clock()
-    clock = ProviderClock(raw)
-    clock.begin()
-    with pytest.raises(RuntimeError, match="并行"):
-        clock.begin()
+    runtime = TurnRuntime(1, raw)
+    clock, budget = runtime.clock, runtime.budget
+    budget.begin_timing("one")
+    with pytest.raises(ValueError, match="计时"):
+        budget.begin_timing("two")
     raw.now = 20
-    assert clock() == 0
-    clock.finish(platform_failure=True)
-    assert clock() == 0
+    assert clock() == 20
+    assert budget.snapshot().time_left_ms == 119980
+    budget.finish_timing("one", platform_failure=True)
+    assert clock() == 20
+    assert budget.snapshot().time_left_ms == 120000
     raw.now = 10
     with pytest.raises(BudgetClockError):
         clock()

@@ -1,11 +1,13 @@
 """agents 层对真实 SQLite 调用日志的完整脱敏写入与精确费用审计。"""
 
+import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 
 from pkddz.agents.agent_cost import TokenPrice, Usage, add_cost
+from pkddz.agents.agent_errors import error_graph
 from pkddz.agents.agent_messages import safe_json
 from pkddz.agents.agent_types import (
     AgentIdentity,
@@ -13,7 +15,7 @@ from pkddz.agents.agent_types import (
     ProviderResponse,
     RetryableProviderError,
 )
-from pkddz.store import JsonObject, LlmCall, append_llm_call
+from pkddz.store import JsonObject, LlmCall, append_llm_call, read_llm_calls
 
 
 @dataclass(frozen=True)
@@ -59,22 +61,71 @@ class CallAudit:
         """不读秘密或当前价格；仅使用已注入的值。"""
         self.config = config
         self.known_cost_usd = Decimal(0)
-        self.cost_complete = True
+        self._usage_complete = True
+        self._pending: dict[str, tuple[int, AttemptRecord]] = {}
+        self._prepared: dict[str, LlmCall] = {}
+        self._completed: set[str] = set()
+
+    @property
+    def cost_complete(self) -> bool:
+        """待审计支出或未知 usage 都使费用保证不完整，不能当已知零。"""
+        return self._usage_complete and not self._pending
 
     def append(self, turn_id: int, record: AttemptRecord) -> None:
-        """每次真正执行恰写一条；SQLite/脱敏失败响亮向上传播。"""
+        """先保留待审计事实，再查证/写入；写入后异常可核验恢复且不二计。"""
+        attempt = record.request.attempt_id
+        if attempt in self._completed:
+            return
+        turn_id, record = self._pending.setdefault(attempt, (turn_id, record))
+        if attempt not in self._prepared:
+            self._prepared[attempt] = self._prepare_call(turn_id, record)
+        call = self._prepared[attempt]
+        self._write_once(call, attempt)
+        self._settle(call)
+        self._completed.add(attempt)
+        del self._pending[attempt]
+        del self._prepared[attempt]
+
+    def retry_pending(self) -> None:
+        """SQL 修复后仅补写/核验内存待审计事实，不重新调用供应商。"""
+        for turn_id, record in tuple(self._pending.values()):
+            self.append(turn_id, record)
+
+    def _settle(self, call: LlmCall) -> None:
+        # 按已经冻结并核对的审计事实累计，不能在恢复时重读可变异常属性。
+        if not isinstance(call.response, dict):
+            raise RuntimeError("缺少审计费用事实")
+        accounting = call.response.get("accounting")
+        if not isinstance(accounting, dict):
+            raise RuntimeError("缺少审计费用完整性事实")
+        exact = accounting.get("exact_cost_usd")
+        if isinstance(exact, str):
+            self.known_cost_usd = add_cost(self.known_cost_usd, Decimal(exact))
+        else:
+            self._usage_complete = False
+
+    def _prepare_call(self, turn_id: int, record: AttemptRecord) -> LlmCall:
         usage = _usage(record)
         exact = None
-        cost = Decimal(0)
         if usage is not None:
-            cost = self.config.price.cost(usage)
-            exact = str(cost)
+            exact = str(self.config.price.cost(usage))
         response = _response(record)
+        response["error"] = error_graph(record.error, self.config.secrets)
         response["accounting"] = self._accounting(exact)
-        call = self._call(turn_id, record, usage, response)
-        append_llm_call(self.config.connection, call, secrets=self.config.secrets)
-        self.known_cost_usd = add_cost(self.known_cost_usd, cost)
-        self.cost_complete = self.cost_complete and exact is not None
+        return self._call(turn_id, record, usage, response)
+
+    def _write_once(self, call: LlmCall, attempt: str) -> None:
+        matches = [
+            candidate
+            for candidate in read_llm_calls(self.config.connection, call.game_id)
+            if _same_attempt(candidate, attempt)
+        ]
+        if not matches:
+            append_llm_call(self.config.connection, call, secrets=self.config.secrets)
+            return
+        expected = call.model_dump(exclude={"id"})
+        if len(matches) != 1 or matches[0].model_dump(exclude={"id"}) != expected:
+            raise RuntimeError("审计 attempt 存在冲突，须外部对账")
 
     def _accounting(self, exact: str | None) -> JsonObject:
         price = self.config.price
@@ -112,7 +163,7 @@ class CallAudit:
             output_tokens=tokens.output_tokens,
             cost_usd=float(cost),
             latency_ms=record.latency_ms,
-            error=_error(record, usage),
+            error=_error(record, usage, self.config.secrets),
             ts=record.ts,
         )
 
@@ -130,11 +181,12 @@ def _request(request: ProviderRequest) -> JsonObject:
 
 def _response(record: AttemptRecord) -> JsonObject:
     response = record.response
-    if response is None:
-        return {"output": None, "usage": None}
     usage = None
-    if response.usage is not None:
-        usage = asdict(response.usage)
+    known = _usage(record)
+    if known is not None:
+        usage = asdict(known)
+    if response is None:
+        return {"output": None, "usage": usage}
     return {
         "text": response.text,
         "tool_calls": [asdict(call) for call in response.calls],
@@ -151,10 +203,16 @@ def _usage(record: AttemptRecord) -> Usage | None:
     return None
 
 
-def _error(record: AttemptRecord, usage: Usage | None) -> str | None:
+def _error(
+    record: AttemptRecord, usage: Usage | None, secrets: tuple[str, ...]
+) -> str | None:
     message = None
     if record.error is not None:
-        message = f"{type(record.error).__name__}: {record.error}"
+        message = json.dumps(error_graph(record.error, secrets), ensure_ascii=False)
     if usage is None:
         message = f"UNACCOUNTED_USAGE; {message}"
     return message
+
+
+def _same_attempt(call: LlmCall, attempt: str) -> bool:
+    return isinstance(call.request, dict) and call.request.get("attempt_id") == attempt

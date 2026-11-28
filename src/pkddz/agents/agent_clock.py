@@ -8,20 +8,12 @@ from pkddz.engine import Budget, BudgetClockError, MillisecondClock, TurnBudget
 
 
 class ProviderClock:
-    """单 asyncio 下延迟结算供应商耗时，失败段排除、成功段一次计入。
-
-    因供应商生成不是玩家工具，不虚扣查询配额充当计时预留。
-    进行中的生成时间暂挂，外部 snapshot 只见已结算时间；成功返回后
-    连同生成耗时检查超时，await 本身另有真实超时守卫。失败不倒退
-    T11 已采样的单调时间。实例不能跨线程、不能并行生成。
-    """
+    """始终返回真实单调毫秒；归责退款由真实 T11 跟踪区间结算。"""
 
     def __init__(self, clock: MillisecondClock) -> None:
         """绑定原始时钟；所有采样验证单调非负整数。"""
         self._clock = clock
         self._last = 0
-        self._excluded = 0
-        self._pending: int | None = None
         self.raw()
 
     def raw(self) -> int:
@@ -33,26 +25,8 @@ class ProviderClock:
         return value
 
     def __call__(self) -> int:
-        """返回 T11 计费时钟；pending 期间保持生成起点。"""
-        current = self.raw()
-        if self._pending is not None:
-            current = self._pending
-        return current - self._excluded
-
-    def begin(self) -> None:
-        """开始一次串行供应商尝试；重入报错。"""
-        if self._pending is not None:
-            raise RuntimeError("不能并行调用同座位供应商")
-        self._pending = self.raw()
-
-    def finish(self, *, platform_failure: bool) -> None:
-        """明确平台失败排除本段；成功、玩家故障和未知均累计时间。"""
-        if self._pending is None:
-            raise RuntimeError("没有进行中的供应商尝试")
-        duration = self.raw() - self._pending
-        if platform_failure:
-            self._excluded += duration
-        self._pending = None
+        """实时预算采样不冻结、不减去已失败区间的原始时钟。"""
+        return self.raw()
 
 
 class TurnRuntime:

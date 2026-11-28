@@ -12,7 +12,13 @@ from pydantic import JsonValue
 from pkddz.agents.agent_calls import ModelSettings, ProviderBindings, ProviderCalls
 from pkddz.agents.agent_clock import TurnRuntime
 from pkddz.agents.agent_cost import PricingError
-from pkddz.agents.agent_execution import QueuedTool, ToolExecution, queue_tool
+from pkddz.agents.agent_errors import safe_boundary, safe_exception
+from pkddz.agents.agent_execution import (
+    QueuedTool,
+    ToolExecution,
+    UnsafeToolInputError,
+    queue_tool,
+)
 from pkddz.agents.agent_logging import AuditConfig, CallAudit
 from pkddz.agents.agent_messages import model_object
 from pkddz.agents.agent_retry import RetryRunner
@@ -78,6 +84,7 @@ class _Turn:
         self.text_count = 0
         self.outcome: TurnOutcome | None = None
         self.accounting_error: PricingError | None = None
+        self.input_error: UnsafeToolInputError | None = None
 
 
 class BaseAgent:
@@ -123,7 +130,9 @@ class BaseAgent:
             raise RuntimeError("同座位驱动不可重入")
         async with self._lock:
             turn = self._activate(runtime, observation, policy)
-            return await self._run_guarded(turn)
+            return await safe_boundary(
+                lambda: self._run_guarded(turn), self.audit.config.secrets
+            )
 
     async def resume(self) -> None:
         """仅由可信人工恢复入口调用；持久状态恢复后再恢复 T11 时钟。"""
@@ -131,8 +140,16 @@ class BaseAgent:
             raise RuntimeError("不能在驱动执行中恢复，或尚无回合")
         if self._turn.accounting_error is not None:
             raise self._turn.accounting_error
+        if self._turn.input_error is not None:
+            raise self._turn.input_error
         async with self._lock:
-            await self._turn.retry.resume()
+            await safe_boundary(self._resume, self.audit.config.secrets)
+
+    async def _resume(self) -> None:
+        self.audit.retry_pending()
+        if self._turn is None:
+            raise RuntimeError("尚无回合")
+        await self._turn.retry.resume()
 
     def _activate(
         self, runtime: TurnRuntime, observation: JsonObject, policy: DriverPolicy
@@ -173,7 +190,7 @@ class BaseAgent:
             turn.outcome = TurnOutcome.FORFEITED
             return turn.outcome
         except ProviderSuspended as error:
-            self.suspension_error = error
+            self.suspension_error = safe_exception(error, self.audit.config.secrets)
             return TurnOutcome.SUSPENDED
         except BaseException:
             await turn.retry.pause("unconfirmed_execution", cause="manual")
@@ -214,6 +231,7 @@ class BaseAgent:
         if response.usage is None:
             turn.accounting_error = PricingError("供应商未提供 usage，费用不完整")
             raise turn.accounting_error
+        queued = self._queue_response(turn, response)
         self._messages.append(
             model_object(
                 {
@@ -224,12 +242,26 @@ class BaseAgent:
                 self.audit.config.secrets,
             )
         )
-        turn.pending.extend(
-            queue_tool(call, turn.runtime.turn_id, self._bindings.new_id)
-            for call in response.calls
-        )
+        turn.pending.extend(queued)
         if not response.calls:
             self._no_tool(turn)
+
+    def _queue_response(
+        self, turn: _Turn, response: ProviderResponse
+    ) -> tuple[QueuedTool, ...]:
+        try:
+            return tuple(
+                queue_tool(
+                    call,
+                    turn.runtime.turn_id,
+                    self._bindings.new_id,
+                    secrets=self.audit.config.secrets,
+                )
+                for call in response.calls
+            )
+        except UnsafeToolInputError as error:
+            turn.input_error = error
+            raise
 
     def _no_tool(self, turn: _Turn) -> None:
         # 03 §6：无工具响应占用一次查询机会；仅提醒一次，不替玩家出牌。

@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from pkddz.agents.agent_clock import await_player_deadline
-from pkddz.agents.agent_messages import object_copy
+from pkddz.agents.agent_messages import object_copy, safe_json
 from pkddz.agents.agent_retry import RetryRunner
 from pkddz.agents.agent_types import (
     AgentFault,
@@ -16,6 +16,7 @@ from pkddz.agents.agent_types import (
     UncertainExecutionError,
 )
 from pkddz.engine import BudgetExhaustedError, CallKind, CallOutcome, CallStatus
+from pkddz.store import JsonObject
 
 
 @dataclass(frozen=True)
@@ -27,10 +28,25 @@ class QueuedTool:
     kind: CallKind
 
 
+class UnsafeToolInputError(ValueError):
+    """敏感结构性ID或参数不能交给工具，拒绝而非占位替换制造身份碰撞。"""
+
+
 def queue_tool(
-    call: ToolInvocation, turn_id: int, new_id: Callable[[], str]
+    call: ToolInvocation,
+    turn_id: int,
+    new_id: Callable[[], str],
+    *,
+    secrets: tuple[str, ...] = (),
 ) -> QueuedTool:
     """只为提交补缺失 ID；不新增任何对外字段。"""
+    raw: JsonObject = {
+        "id": call.call_id,
+        "name": call.name,
+        "arguments": call.arguments,
+    }
+    if safe_json(raw, secrets) != raw:
+        raise UnsafeToolInputError("工具结构性ID或参数包含凭证，拒绝执行")
     arguments = object_copy(deepcopy(call.arguments))
     kind = CallKind.QUERY
     logical = f"query:{new_id()}"

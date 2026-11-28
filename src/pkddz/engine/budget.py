@@ -67,15 +67,7 @@ def _milliseconds(value: int) -> None:
 
 @dataclass(frozen=True)
 class BudgetClock:
-    """不可变比赛时钟采样，保存累计运行时间及上次单调时间。
-
-    Args:
-        sampled_ms: 注入的单调时钟上次读数，不是 UTC 时间。
-        elapsed_ms: 已累计的比赛时间，可由持久化事实恢复。
-
-    Raises:
-        BudgetClockError: 任一字段不是非负整数。
-    """
+    """不可变单调采样与累计时间；非负整数校验失败抛 BudgetClockError。"""
 
     sampled_ms: int
     elapsed_ms: int = 0
@@ -172,6 +164,7 @@ class TurnBudget:
         self._replays: dict[str, str] = {}
         self._committed: dict[str, str] = {}
         self._request_kinds: dict[str, CallKind] = {}
+        self._timings: dict[str, tuple[int, bool | None]] = {}
 
     def _sample(self) -> BudgetClock:
         if self._is_suspended:
@@ -262,6 +255,42 @@ class TurnBudget:
     def _require_no_pending(self) -> None:
         if any(c.status == CallStatus.RESERVED for c in self._calls.values()):
             raise BudgetError("须先结算当前串行调用")
+        if any(outcome is None for _start, outcome in self._timings.values()):
+            raise BudgetError("须先结算当前计时区间")
+
+    def begin_timing(self, attempt_id: str) -> None:
+        """开始无工具配额的有限计时区间；快照实时计时，禁止重叠执行。
+
+        同ID不重开终态；只接受本账户记录的区间，不接受任意退款毫秒数。
+        """
+        self._require_running()
+        if not isinstance(attempt_id, str) or not attempt_id:
+            raise BudgetError("计时 attempt_id 须为非空字符串")
+        if attempt_id in self._timings:
+            return
+        self._require_no_pending()
+        self._time = self._sample()
+        self._timings[attempt_id] = (self._time.elapsed_ms, None)
+
+    def finish_timing(self, attempt_id: str, *, platform_failure: bool) -> None:
+        """幂等结算已跟踪区间；明确平台失败退运行时间，其他归责照计。
+
+        退款仅改变累计应计时间，不倒退原始单调采样；暂停仅允许失败退款。
+        """
+        if attempt_id not in self._timings or type(platform_failure) is not bool:
+            raise BudgetError("不存在的区间或无效归责")
+        started, outcome = self._timings[attempt_id]
+        if outcome is not None:
+            if outcome != platform_failure:
+                raise BudgetError("不能改写计时结算")
+            return
+        if not platform_failure:
+            self._require_running()
+        sampled = self._sample()
+        if platform_failure:
+            sampled = replace(sampled, elapsed_ms=started)
+        self._time = sampled
+        self._timings[attempt_id] = (started, platform_failure)
 
     def commit(
         self, call_id: str, outcome: CallOutcome = CallOutcome.UNKNOWN, *, reason: str

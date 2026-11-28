@@ -1,5 +1,6 @@
 """agents 层单次供应商尝试：超时守卫、时间归责和真实持久日志。"""
 
+import asyncio
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
@@ -43,31 +44,69 @@ class ProviderCalls:
         """每次构造固定一个回合，逻辑请求由 complete 的调用者提供。"""
         self.bindings = bindings
         self.runtime = runtime
+        self._pending: AttemptRecord | None = None
 
     async def complete(
         self, request_id: str, messages: tuple[JsonObject, ...]
     ) -> ProviderResponse:
-        """执行一个实际 attempt，未知异常累计时间且原样传播。"""
-        request = self._request(request_id, messages)
+        """先保留真实响应/异常与attempt；审计失败后继续此事实，不再请求模型。"""
+        if self._pending is None:
+            await self._start(self._request(request_id, messages))
+        record = self._pending
+        if record is None:
+            raise RuntimeError("没有待完成供应商事实")
+        self._audit()
+        self._pending = None
+        if record.error is not None:
+            raise record.error
+        if record.response is None:
+            raise RuntimeError("供应商尝试没有结果")
+        return record.response
+
+    async def _start(self, request: ProviderRequest) -> None:
+        try:
+            await self._capture(request)
+        finally:
+            self._audit()
+
+    def _audit(self) -> None:
+        record = self._pending
+        if record is None:
+            return
+        try:
+            self.bindings.audit.append(self.runtime.turn_id, record)
+        finally:
+            if isinstance(record.error, asyncio.CancelledError):
+                self._pending = None
+                raise record.error
+        if record.error is not None:
+            self._pending = None
+
+    async def _capture(self, request: ProviderRequest) -> None:
         clock = self.runtime.clock
         left = self.runtime.budget.snapshot().time_left_ms
         if left == 0:
             raise AgentFault("timeout")
         started, ts = clock.raw(), self.bindings.audit.config.timestamp()
-        clock.begin()
+        self.runtime.budget.begin_timing(request.attempt_id)
         try:
             response = await self._guarded(deepcopy(request), left)
         except BaseException as error:
-            clock.finish(platform_failure=isinstance(error, RetryableProviderError))
-            if isinstance(error, RetryableProviderError):
-                self.runtime.budget.suspend()
-            self._log(
-                request, AttemptRecord(request, None, clock.raw() - started, ts, error)
+            self._pending = AttemptRecord(
+                request, None, clock.raw() - started, ts, error
             )
+            self._finish(request.attempt_id, error)
             raise
-        clock.finish(platform_failure=False)
-        self._log(request, AttemptRecord(request, response, clock.raw() - started, ts))
-        return response
+        self._pending = AttemptRecord(
+            request, deepcopy(response), clock.raw() - started, ts
+        )
+        self._finish(request.attempt_id, None)
+
+    def _finish(self, attempt: str, error: BaseException | None) -> None:
+        is_platform = isinstance(error, RetryableProviderError)
+        self.runtime.budget.finish_timing(attempt, platform_failure=is_platform)
+        if is_platform:
+            self.runtime.budget.suspend()
 
     async def _guarded(
         self, request: ProviderRequest, remaining_ms: int
@@ -92,8 +131,3 @@ class ProviderCalls:
                 for tool in bindings.settings.tools
             ),
         )
-
-    def _log(self, request: ProviderRequest, record: AttemptRecord) -> None:
-        if record.request is not request:
-            raise RuntimeError("审计请求错配")
-        self.bindings.audit.append(self.runtime.turn_id, record)
