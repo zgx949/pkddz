@@ -1,5 +1,7 @@
 # Q-019 / Q-020 v0.6 文档与权威 Schema 准备（2026-11-28）
 
+下列为原审 `a582f0d7d6a068d7e8b4fb5a6bf9abc259279e60` 的准备记录；本轮合入衔接在末尾。
+
 - 分支 `guoxiang/central-q017-freeze`；起始分支/main 均干净，基线
   `cf967a78d0498b2911400c05acee109156cb96f2`；精确交付 SHA 随 worker_done，避免自引用。
 - 唯一批准来源：Gemini `msg_eeacda60113e`（答 `msg_d603d01541b7`），逐条完整读取；
@@ -23,3 +25,18 @@
 62 deselected / 0 skipped（27.23s）；正常 commit/rebase 后精确 tip 及实际复验随 worker_done。
 本轮 perf60/slow2 未跑；仅分支准备，待独立 Schema/文档精确复核及另授 main 租约。
 不合 main/push/PR/清理/派 worker；T-28 须等机器文件实际落 main 才放行最终确定性生成。
+
+## v0.6 精确复核通过后的唯一租约
+
+- 独立 `q019-q020-review-a582f0d/review.md` 完整四文件复核无阻塞，协调者已读并正式授权。
+  独立实跑1345结构例/75真实fold前缀/13856 seek、作者原865/37/20203各自单列，不冒称互跑。
+  Gemini 仍为只读字段/机器源批准；未认可 T-24/T-25/T-28 未合业务。
+- 分支与 main 开始均干净，实际 main `cf967a78d0498b2911400c05acee109156cb96f2`；
+  rebase 无改动，重放 tip 仍为原审 a582f0d7，单笔 range-diff 为 `=`，四文档 blob 相同。
+  05 blob 为 `21ee09e9e9366a61c66b8c3451006d04d3bb7cda`，Schema blob 为
+  `137892d7982033e800436e959c24f28a7af4bbed`，上述 Schema SHA256 原样保持。
+- I1 属后续 T-28 消费注意：真实 RefereeView 的 JsonValue 别名导出可能为空 Schema，
+  应按真实注解及权威递归 JsonValue 解析、避免重名且不用 any；本轮不改冻结 Schema/模型。
+- 额外仅 Q-020 合入事实衔接、唯一非 T PROGRESS 行及本报告；业务/配置/依赖与所有既有进度
+  继承 main。Q-021/v0.7 另任务、Q-022 内部事项后续登记，本轮不实施，不 push/PR/清理/派工。
+  本轮最终精确记录 tip、快进/main 实际复验及唯一租约释放在发生后随 worker_done 给出。
