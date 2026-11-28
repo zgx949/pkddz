@@ -1,1 +1,41 @@
 """SQLite 持久化与 JSONL 导出。"""
+
+from pkddz.store.calls import append_llm_call, read_llm_calls
+from pkddz.store.db import SCHEMA_VERSION, migrate, open_database, transaction
+from pkddz.store.games import create_game, list_games, read_game, update_game_cache
+from pkddz.store.models import (
+    ActionRequest,
+    GameCache,
+    GameRecord,
+    JsonObject,
+    LlmCall,
+    SchemaVersionError,
+    StoreError,
+)
+from pkddz.store.redact import REDACTED, redact
+from pkddz.store.repo import append_events, read_action_request, read_events
+
+__all__ = [
+    "REDACTED",
+    "SCHEMA_VERSION",
+    "ActionRequest",
+    "GameCache",
+    "GameRecord",
+    "JsonObject",
+    "LlmCall",
+    "SchemaVersionError",
+    "StoreError",
+    "append_events",
+    "append_llm_call",
+    "create_game",
+    "list_games",
+    "migrate",
+    "open_database",
+    "read_action_request",
+    "read_events",
+    "read_game",
+    "read_llm_calls",
+    "redact",
+    "transaction",
+    "update_game_cache",
+]
