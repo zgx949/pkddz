@@ -20,7 +20,10 @@ const validators = {
 };
 
 export class DirectorError extends Error {
-  constructor(public readonly code: string) {
+  constructor(
+    public readonly code: string,
+    public readonly publication: "unpublished" | "uncertain" | null = null,
+  ) {
     super(code);
   }
 }

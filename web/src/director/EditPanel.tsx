@@ -49,6 +49,7 @@ export function EditPanel({
     controller.add(edits[op]);
   };
   const exportFile = () => {
+    if (!state.documentKnown) return;
     const document = state.dirty
       ? state.draft
       : (state.savedFile ?? state.draft);
@@ -73,7 +74,12 @@ export function EditPanel({
         </span>
       </div>
       <div className="editor-content">
-        {!state.editable && state.timeline && (
+        {state.publication && (
+          <div className="notice-banner" role="status">
+            发布结果待核查，当前只读；请使用“重新载入时间轴”取得真实版本后恢复，禁止再次盲目保存。
+          </div>
+        )}
+        {!state.documentKnown && !state.publication && state.timeline && (
           <div className="notice-banner">
             <p>
               当前 rev
@@ -81,11 +87,16 @@ export function EditPanel({
             </p>
             <button
               onClick={() => controller.replaceEmpty()}
-              disabled={state.saving}
+              disabled={state.saving || !!state.publication}
             >
               以空覆盖开始完整替换
             </button>
           </div>
+        )}
+        {state.recoveryFile && !state.publication && (
+          <button onClick={() => controller.restoreRecovery()}>
+            将保留草稿显式载入为完整替换
+          </button>
         )}
         <fieldset disabled={!state.editable || state.saving}>
           <legend>编辑草稿 · 保存后重编译</legend>
@@ -203,7 +214,7 @@ export function EditPanel({
               </span>
               <button
                 aria-label={`删除编辑 ${index + 1}`}
-                disabled={state.saving}
+                disabled={state.saving || !!state.publication}
                 onClick={() => controller.remove(index)}
               >
                 删除
@@ -215,13 +226,21 @@ export function EditPanel({
           <button
             className="primary"
             disabled={
-              !state.dirty || !state.editable || state.saving || state.busy
+              !state.dirty ||
+              !state.editable ||
+              !state.documentKnown ||
+              !!state.publication ||
+              state.saving ||
+              state.busy
             }
             onClick={() => void controller.save()}
           >
             {state.saving ? "正在保存并核对…" : "保存覆盖并重新载入"}
           </button>
-          <button disabled={!state.draft} onClick={exportFile}>
+          <button
+            disabled={!state.draft || !state.documentKnown}
+            onClick={exportFile}
+          >
             {state.savedFile && !state.dirty
               ? "导出已保存覆盖"
               : "导出覆盖文件"}
@@ -237,7 +256,7 @@ export function EditPanel({
             <input
               type="file"
               accept="application/json,.json"
-              disabled={!state.timeline || state.saving}
+              disabled={!state.timeline || state.saving || !!state.publication}
               onChange={(event) => {
                 const chosen = event.target.files?.[0];
                 if (chosen)
@@ -262,13 +281,15 @@ export function EditPanel({
           </label>
           {fileError && <p role="alert">{fileError}</p>}
           <button
-            disabled={!state.timeline || state.saving || !file}
+            disabled={
+              !state.timeline || state.saving || !!state.publication || !file
+            }
             onClick={() => controller.importFile(file)}
           >
             载入覆盖文件草稿
           </button>
           <button
-            disabled={!state.draft}
+            disabled={!state.draft || !state.documentKnown}
             onClick={() =>
               setFile(
                 JSON.stringify(

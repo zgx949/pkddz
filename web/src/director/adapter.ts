@@ -1,9 +1,9 @@
+import { refereeRequest } from "./http";
 /** Narrow referee IO. Credentials stay inside this adapter's memory. */
 import type { Event, OverrideFile, Timeline, WsMessage } from "../shared/types";
 import {
   decodeEvents,
   decodeMessage,
-  decodeOverrides,
   decodeTimeline,
   DirectorError,
 } from "./contracts";
@@ -74,42 +74,11 @@ export function createNetworkAdapter(options: NetworkOptions): DirectorAdapter {
   ) {
     throw new DirectorError("服务地址须为 HTTP 或 HTTPS origin");
   }
-  const request = async (
-    path: string,
-    signal: AbortSignal,
-    document?: OverrideFile,
-  ): Promise<unknown> => {
-    const response = await (options.fetch ?? fetch)(new URL(path, origin), {
-      method: document ? "PUT" : "GET",
-      signal,
-      cache: "no-store",
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        ...(document ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(document ? { body: JSON.stringify(decodeOverrides(document)) } : {}),
-    });
-    if (!response.ok) {
-      if (response.status === 409)
-        throw new DirectorError("版本冲突：请重新载入并核对覆盖文件");
-      if (response.status === 503) {
-        const body: unknown = await response.json().catch(() => null);
-        if (
-          body &&
-          typeof body === "object" &&
-          "detail" in body &&
-          body.detail === "Override publication outcome uncertain"
-        ) {
-          throw new DirectorError(
-            "发布结果不确定：停止重试，请由本机管理员核查",
-          );
-        }
-        throw new DirectorError("服务暂不可用，尚未确认保存");
-      }
-      throw new DirectorError(`请求未完成（HTTP ${response.status}）`);
-    }
-    return response.json();
-  };
+  const request = refereeRequest({
+    origin,
+    token: options.token,
+    fetch: options.fetch ?? fetch,
+  });
   const path = (game: string, resource: string) =>
     `/referee/games/${encodeURIComponent(game)}/${resource}`;
   return {
@@ -156,11 +125,12 @@ export function createNetworkAdapter(options: NetworkOptions): DirectorAdapter {
       if (
         !result ||
         typeof result !== "object" ||
+        Object.keys(result).length !== 1 ||
         !("rev" in result) ||
         !Number.isSafeInteger(result.rev) ||
         result.rev !== document.base_rev + 1
       )
-        throw new DirectorError("保存响应版本无效，尚未确认保存");
+        throw new DirectorError("保存响应版本无效，尚未确认保存", "uncertain");
       return result.rev as number;
     },
     connect(handlers) {

@@ -16,7 +16,13 @@ export function appendEdit(
   state: DirectorSnapshot,
   edit: OverrideEdit,
 ): Partial<DirectorSnapshot> {
-  if (!state.editable || !state.draft || state.saving)
+  if (
+    !state.editable ||
+    !state.documentKnown ||
+    !state.draft ||
+    state.saving ||
+    state.publication
+  )
     throw new DirectorError("请先载入完整覆盖文件");
   target(state, edit);
   return {
@@ -34,7 +40,8 @@ export function importOverride(
   state: DirectorSnapshot,
   text: string,
 ): Partial<DirectorSnapshot> {
-  if (!state.timeline || state.saving) throw new DirectorError("请先载入对局");
+  if (!state.timeline || state.saving || state.publication)
+    throw new DirectorError("请先载入对局并核查发布状态");
   const document = decodeOverrides(JSON.parse(text));
   if (![state.timeline.rev, state.timeline.rev - 1].includes(document.base_rev))
     throw new DirectorError("覆盖文件版本不匹配");
@@ -42,6 +49,7 @@ export function importOverride(
   return {
     draft: { ...document, base_rev: state.timeline.rev },
     editable: true,
+    documentKnown: true,
     dirty: true,
     error: "",
     notice: "完整覆盖文件已载入草稿，请核对后保存",
@@ -52,7 +60,8 @@ export function removeEdit(
   state: DirectorSnapshot,
   index: number,
 ): Partial<DirectorSnapshot> {
-  if (!state.draft || state.saving) return {};
+  if (!state.draft || state.saving || !state.editable || state.publication)
+    return {};
   return {
     draft: {
       ...state.draft,
@@ -73,11 +82,13 @@ export function draftAfterReload(
     return {
       draft: { ...own, base_rev: timeline.rev },
       editable: true,
+      documentKnown: true,
       dirty: false,
       notice: "已重新载入本页发布覆盖",
     };
   return {
     editable: false,
+    documentKnown: false,
     dirty: false,
     draft: { base_rev: timeline.rev, edits: [] },
     savedFile: null,

@@ -29,6 +29,9 @@ export interface DirectorSnapshot {
   savedFile: OverrideFile | null;
   dirty: boolean;
   editable: boolean;
+  documentKnown: boolean;
+  publication: { document: OverrideFile; confirmedRev: number | null } | null;
+  recoveryFile: OverrideFile | null;
 }
 export const initial = (): DirectorSnapshot => ({
   connection: "disconnected",
@@ -51,6 +54,9 @@ export const initial = (): DirectorSnapshot => ({
   savedFile: null,
   dirty: false,
   editable: false,
+  documentKnown: false,
+  publication: null,
+  recoveryFile: null,
 });
 export function freeze<Value>(value: Value): Value {
   if (value && typeof value === "object") {
