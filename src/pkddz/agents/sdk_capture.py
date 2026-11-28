@@ -4,6 +4,7 @@ import httpx2
 
 from pkddz.agents.agent_messages import safe_json
 from pkddz.agents.sdk_json import SDKError, arguments
+from pkddz.agents.sdk_request_guard import SDKRequestGuard
 from pkddz.store import JsonObject
 
 _HTTP_OK = 200
@@ -16,12 +17,13 @@ class UnsafeSDKResponseError(SDKError):
 class SDKCapture:
     """实例独占可变响应槽；不记录请求头，不输出日志或构造后台任务。"""
 
-    def __init__(self) -> None:
+    def __init__(self, guard: SDKRequestGuard) -> None:
         """每个绑定独立，下一次 attempt 前清空。"""
         self.response: JsonObject = {}
         self.is_invalid = False
         self.owner: object | None = None
         self.key: str | None = None
+        self.guard = guard
 
     def claim(self, owner: object) -> None:
         """一个响应槽只属于一个会话，不允许跨席共享绑定。"""
@@ -31,7 +33,11 @@ class SDKCapture:
 
     async def receive(self, response: httpx2.Response) -> None:
         """提前读取响应体；解析失败仍以有限 JSON 文本保存原始输出。"""
-        await response.aread()
+        try:
+            await response.aread()
+        except httpx2.TransportError as error:
+            self.guard.record_transport_error(error)
+            raise
         self.is_invalid = False
         try:
             self.response = arguments(response.text)

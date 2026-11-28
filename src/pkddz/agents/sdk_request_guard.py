@@ -25,11 +25,36 @@ class SDKRequestGuard:
         self.target: SDKTarget | None = None
         self.error: SDKError | None = None
         self.pending: dict[httpx2.Request, _Snapshot] = {}
+        self.has_network_failure = False
 
     def reset(self) -> None:
         """每次官方 attempt 独立；不允许失败 hook 留下的旧快照被复用。"""
         self.pending.clear()
         self.error = None
+        self.has_network_failure = False
+
+    def record_transport_error(self, error: httpx2.TransportError) -> None:
+        """仅由 inner IO/响应流读取边界调用；本地协议/配置错误不获网络归责。"""
+        if isinstance(
+            error,
+            (
+                httpx2.NetworkError,
+                httpx2.TimeoutException,
+                httpx2.RemoteProtocolError,
+                httpx2.ProxyError,
+            ),
+        ):
+            self.has_network_failure = True
+
+    def require_structure(self, request: httpx2.Request) -> None:
+        """先验 HTTPX 公开字段类型，防本地损坏先抛 AttributeError 而失去归责。"""
+        if not (
+            isinstance(getattr(request, "headers", None), httpx2.Headers)
+            and isinstance(getattr(request, "url", None), httpx2.URL)
+            and isinstance(getattr(request, "stream", None), httpx2.AsyncByteStream)
+            and isinstance(getattr(request, "method", None), str)
+        ):
+            self.reject()
 
     def reject(self) -> NoReturn:
         """固定无秘密异常；SDK 包装后仍由 network_failure 识别为本地拒绝。"""
@@ -38,6 +63,7 @@ class SDKRequestGuard:
 
     async def send(self, request: httpx2.Request) -> None:
         """保持官方序列化 body；只发送固定协议头与受控 SDKConfig 凭据。"""
+        self.require_structure(request)
         target = self.target
         if target is None or not _matches(request, target):
             self.reject()
@@ -60,6 +86,7 @@ class SDKRequestGuard:
 
     async def verify(self, request: httpx2.Request, client: httpx2.AsyncClient) -> None:
         """所有 hook 之后逐值核对；不修复被篡改的 body、签名或头。"""
+        self.require_structure(request)
         expected = self.pending.get(request)
         if expected is None:
             self.reject()

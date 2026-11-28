@@ -115,7 +115,7 @@ class GeminiProvider:
             return self.http.capture.invalid()
         except errors.APIError as caught:
             error = status_error(caught.code)
-        except httpx2.TransportError:
+        except (httpx2.TransportError, RuntimeError):
             error = self.http.network_failure()
         except (ValueError, ValidationError, AttributeError, TypeError):
             return self.http.capture.invalid()

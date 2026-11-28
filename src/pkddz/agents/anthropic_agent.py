@@ -113,7 +113,7 @@ class AnthropicProvider:
             )
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
-        except anthropic.APIConnectionError:
+        except (anthropic.APIConnectionError, RuntimeError):
             if self.http.capture.is_invalid:
                 return self.http.capture.invalid()
             error = self.http.network_failure()

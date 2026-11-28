@@ -109,7 +109,7 @@ class OpenAIProvider:
             )
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
-        except openai.APIConnectionError:
+        except (openai.APIConnectionError, RuntimeError):
             if self.http.capture.is_invalid:
                 return self.http.capture.invalid()
             error = self.http.network_failure()

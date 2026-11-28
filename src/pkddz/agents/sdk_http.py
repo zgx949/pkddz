@@ -33,8 +33,8 @@ class SDKHTTP:
         if not isinstance(transport, httpx2.AsyncBaseTransport):
             raise ValueError("SDK HTTP 只接受 AsyncBaseTransport，不接受裸客户端")
         self.owned = owned
-        self.capture = SDKCapture()
         self.guard = SDKRequestGuard()
+        self.capture = SDKCapture(self.guard)
         self.transport = SDKGuardedTransport(transport, self.guard, owned=owned)
         hooks = {}
         if event_hooks is not None:
@@ -55,10 +55,13 @@ class SDKHTTP:
         self.client.event_hooks["request"].append(self.guard.send)
 
     def network_failure(self) -> SDKError | RetryableProviderError:
-        """SDK 包装本地拒绝时仍保持配置归责，不冒充网络退款。"""
+        """SDK 可把任意本地异常包装为连接错误；仅可信 IO 槽允许网络退款。"""
         if self.guard.error is not None:
             return self.guard.error
-        return RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
+        if self.guard.has_network_failure:
+            return RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
+        self.guard.error = SDKError("SDK 本地请求或未确认网络来源的错误")
+        return self.guard.error
 
     @classmethod
     def from_transport(
