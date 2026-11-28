@@ -5,11 +5,13 @@ import json
 from oracle.adapter import Position, counts, recheck
 
 
-def verified_official(position: Position, claimed: dict, candidates: set) -> dict:
+def verified_official(
+    position: Position, claimed: dict, candidates: set, *, defect_probe: bool = False
+) -> dict:
     """返回重执行且与声明一致的候选；矛盾证据绝不进入解释器。"""
     if not candidates:
         return {"raw": [], "generated": [], "previous": []}
-    fresh = recheck(position, candidates)
+    fresh = recheck(position, candidates, defect_probe=defect_probe)
     if not _same_previous(position, claimed, fresh):
         return {"raw": fresh["raw"], "generated": [], "previous": []}
     claimed_actions = _provenance(claimed)
@@ -18,7 +20,14 @@ def verified_official(position: Position, claimed: dict, candidates: set) -> dic
         for item in fresh["generated"]
         if _authentic(item, claimed_actions, claimed, fresh)
     ]
-    return {"raw": fresh["raw"], "generated": generated, "previous": fresh["previous"]}
+    result = {
+        "raw": fresh["raw"],
+        "generated": generated,
+        "previous": fresh["previous"],
+    }
+    if defect_probe:
+        result.update(detector=fresh["detector"], ud001=fresh["ud001"])
+    return result
 
 
 def _same_previous(position: Position, claimed: dict, fresh: dict) -> bool:

@@ -1,6 +1,6 @@
 {
   "upstream_commit": "718a5c920bf3361e34178a38f3b80458e176b351",
-  "status": "unexplained_pending_ruling",
+  "status": "approved_limited_UPSTREAM_DEFECT_UD-001",
   "audit": {
     "hand": "666777888AAA",
     "previous": "333999TTTJJJ",
@@ -10,10 +10,84 @@
     "project_only": [],
     "configuration": [],
     "canonical": [],
-    "evidence": [],
-    "unexplained": [
-      "666777888AAA"
+    "evidence": [
+      {
+        "reason": "UPSTREAM_DEFECT",
+        "defect_id": "UD-001",
+        "upstream_commit": "718a5c920bf3361e34178a38f3b80458e176b351",
+        "source": "douzero/env/move_selector.py:filter_type_11_serial_3_1",
+        "action": "666777888AAA",
+        "raw_reexecuted": true,
+        "searched_body_ranges_per_action": 66,
+        "legal_decomposition_count": 1,
+        "previous_decomposition_count": 1,
+        "decompositions": [
+          {
+            "kind": "plane_with_singles",
+            "main_rank": 5,
+            "length": 3,
+            "body": "666777888",
+            "wings": "AAA",
+            "comparisons": [
+              {
+                "previous_body": "999TTTJJJ",
+                "can_beat": false,
+                "rank_rule_can_beat": false
+              }
+            ]
+          }
+        ],
+        "previous_decompositions": [
+          {
+            "kind": "plane_with_singles",
+            "main_rank": 8,
+            "length": 3,
+            "body": "999TTTJJJ",
+            "wings": "333"
+          }
+        ],
+        "all_legal_decompositions_nonbeating": true,
+        "native_counterfactuals": [
+          {
+            "cards": [
+              6,
+              6,
+              6,
+              7,
+              7,
+              7,
+              8,
+              8,
+              8,
+              14,
+              14,
+              14
+            ],
+            "body": [
+              6,
+              6,
+              6,
+              7,
+              7,
+              7,
+              8,
+              8,
+              8
+            ],
+            "wings": [
+              14,
+              14,
+              14
+            ],
+            "wrong_rank": 14,
+            "previous_rank": 11,
+            "with_wing": true,
+            "without_wing": false
+          }
+        ]
+      }
     ],
+    "unexplained": [],
     "actual_actions": 1,
     "oracle_actions": 2,
     "project_action_set": [
@@ -22,6 +96,9 @@
     "oracle_action_set": [
       "666777888AAA",
       "PASS"
+    ],
+    "upstream_defect": [
+      "666777888AAA"
     ]
   },
   "official_variants": [
@@ -150,5 +227,18 @@
       11
     ],
     "description": "A is only a wing; no competing legal body or Q004 priority change."
+  },
+  "authorization": "Q-013 owner item11 e249: 批准限定UD-001; e250 resumes",
+  "comparison_summary": {
+    "seed": 20261128,
+    "original_positions": 10044,
+    "additional_positions": 1,
+    "total_positions": 10045,
+    "actual_actions": 119992,
+    "oracle_actions": 119996,
+    "configuration": 2,
+    "canonical": 1,
+    "upstream_defect": 1,
+    "unexplained": 0
   }
 }

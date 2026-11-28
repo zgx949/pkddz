@@ -5,10 +5,10 @@ from collections import Counter
 
 import pytest
 
-from oracle.adapter import counts, evaluate
+from oracle.adapter import Position, counts, evaluate
 from oracle.audit import compare_position, coverage
 from oracle.boundaries import boundary_positions
-from oracle.samples import RANDOM_POSITIONS, SEED, random_positions
+from oracle.samples import RANDOM_POSITIONS, SEED, cards, random_positions
 
 pytestmark = pytest.mark.oracle
 
@@ -44,7 +44,24 @@ def test_ten_thousand_seeded_positions_and_boundaries(tmp_path):
     assert report["coverage"]["lead"] >= 5000
     assert report["coverage"]["response"] >= 5000
     assert set(report["coverage"]["generated_families"]) == set(range(1, 15))
+    assert report["action_totals"]["configuration"] == 2
+    assert report["action_totals"]["canonical"] == 1
+    assert report["action_totals"].get("upstream_defect", 0) == 0
     assert not report["unexplained"], f"{artifact}: {report['unexplained'][:3]}"
+
+
+def test_additional_selector_case_is_counted_separately():
+    position = Position(cards("666777888AAA"), cards("333999TTTJJJ"))
+    audit = compare_position(position, evaluate([position])[0])
+    totals = _action_totals([audit])
+    assert totals == {
+        "actual": 1,
+        "oracle": 2,
+        "configuration": 0,
+        "canonical": 0,
+        "upstream_defect": 1,
+        "unexplained": 0,
+    }
 
 
 def _report(positions, official, comparisons):
@@ -70,6 +87,8 @@ def _minimal_order(item):
 def _action_totals(comparisons):
     total = Counter()
     for item in comparisons:
+        if item.get("upstream_defect"):
+            total["upstream_defect"] += len(item["upstream_defect"])
         total.update(
             {
                 "actual": item["actual_actions"],

@@ -6,6 +6,7 @@ from itertools import chain
 from oracle.adapter import Position, counts
 from oracle.canonical import canonical_differences
 from oracle.configuration import configuration_differences
+from oracle.upstream_defects import upstream_differences
 from pkddz.core import RulesConfig, classify, legal_moves, to_text
 
 DEFAULT = RulesConfig()
@@ -28,23 +29,32 @@ def audit_actions(position: Position, official: dict, actual: set) -> dict:
     raw = {counts(action) for action in official["raw"]}
     configuration = configuration_differences(position, official, raw - actual)
     canonical = canonical_differences(position, official, raw - actual)
+    remaining = {
+        action
+        for action in raw - actual
+        if to_text(action) not in configuration and to_text(action) not in canonical
+    }
+    defects = upstream_differences(position, official, remaining)
     extra = {to_text(action) for action in raw - actual}
-    unexplained = extra - configuration.keys() - canonical.keys()
+    unexplained = extra - configuration.keys() - canonical.keys() - defects.keys()
     unexplained.update(to_text(action) for action in actual - raw)
-    return {
+    result = {
         "hand": to_text(counts(position.hand)),
         "previous": to_text(counts(position.previous)),
         "oracle_only": sorted(to_text(action) for action in raw - actual),
         "project_only": sorted(to_text(action) for action in actual - raw),
         "configuration": sorted(configuration),
         "canonical": sorted(canonical),
-        "evidence": [*configuration.values(), *canonical.values()],
+        "evidence": [*configuration.values(), *canonical.values(), *defects.values()],
         "unexplained": sorted(unexplained),
         "actual_actions": len(actual),
         "oracle_actions": len(raw),
         "project_action_set": sorted(to_text(action) for action in actual),
         "oracle_action_set": sorted(to_text(action) for action in raw),
     }
+    if defects:
+        result["upstream_defect"] = sorted(defects)
+    return result
 
 
 def coverage(positions: list[Position], results: list[dict]) -> dict:

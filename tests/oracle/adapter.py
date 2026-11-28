@@ -41,7 +41,7 @@ def _request(position: Position) -> str:
     return json.dumps([position.hand, position.previous]) + "\n"
 
 
-def recheck(position: Position, candidates: set) -> dict:
+def recheck(position: Position, candidates: set, *, defect_probe: bool = False) -> dict:
     """只对差异候选另启固定上游，重新执行 detector/selector 及原始 GameEnv。"""
     verify_snapshot(ROOT / "vendor")
     request = {
@@ -49,6 +49,8 @@ def recheck(position: Position, candidates: set) -> dict:
         "previous": position.previous,
         "candidates": [_cards(action) for action in candidates],
     }
+    if defect_probe:
+        request["defect_probe"] = True
     return json.loads(asyncio.run(_run_official(json.dumps(request) + "\n")))
 
 

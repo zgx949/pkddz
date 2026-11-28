@@ -128,7 +128,7 @@ def _recheck(case):
     selected = [item for item in generated if tuple(item[0]) in candidates]
     for _, variants in selected:
         _recheck_selectors(variants, previous, rival)
-    return {
+    result = {
         "raw": sorted(
             {tuple(sorted(action)) for action in _official_actions(hand, previous)}
         ),
@@ -136,6 +136,47 @@ def _recheck(case):
         "previous": _generated(previous),
         "detector": rival,
     }
+    if case.get("defect_probe", False):
+        result["ud001"] = _ud001_probes(selected, previous)
+    return result
+
+
+def _ud001_probes(selected, previous):
+    probes = []
+    for action, variants in selected:
+        probes.extend(_probe_variants(action, variants, previous))
+    return probes
+
+
+def _probe_variants(action, variants, previous):
+    probes = [
+        _wing_probe(action, variant, previous)
+        for variant in variants
+        if variant[0] == 11 and variant[4]["accepted"] is True
+    ]
+    return [probe for probe in probes if probe is not None]
+
+
+def _wing_probe(action, variant, previous):
+    proof = variant[4]
+    wrong_rank = _count_three_max(action)
+    if not previous or wrong_rank in proof["body"]:
+        return None
+    stripped = [rank for rank in action if rank != wrong_rank]
+    selector = move_selector.filter_type_11_serial_3_1
+    return {
+        "cards": action,
+        "body": proof["body"],
+        "wings": proof["wings"],
+        "wrong_rank": wrong_rank,
+        "previous_rank": _count_three_max(previous),
+        "with_wing": bool(selector([list(action)], list(previous))),
+        "without_wing": bool(selector([stripped], list(previous))),
+    }
+
+
+def _count_three_max(action):
+    return max(rank for rank, count in Counter(action).items() if count == 3)
 
 
 def _recheck_selectors(variants, previous, rival):
