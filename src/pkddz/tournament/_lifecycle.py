@@ -170,7 +170,30 @@ def load_game(connection: sqlite3.Connection, plan: ScheduledGame) -> GameState 
         record.seat_map,
     ):
         raise ConfigError("建局事件与元数据身份不符")
+    _repair_cache(connection, record, state)
     return state
+
+
+def _repair_cache(
+    connection: sqlite3.Connection, record: GameRecord, state: GameState
+) -> None:
+    result = None
+    finished_at = None
+    if state.result is not None:
+        result = state.result.payload.model_dump(mode="json")
+        finished_at = state.result.ts
+    cache = GameCache.model_validate(
+        {
+            "status": state.status.value,
+            "result": result,
+            "started_at": state.created.ts,
+            "finished_at": finished_at,
+        }
+    )
+    current = record.model_dump(include=set(GameCache.model_fields))
+    if current != cache.model_dump():
+        # 缓存不是事实来源；恢复时修正缓存，避免已完成局在统计层仍显示 PLAYING。
+        update_game_cache(connection, record.id, cache)
 
 
 def _validate_record(record: GameRecord, expected: GameRecord) -> None:

@@ -343,6 +343,7 @@ async def test_recovery_reads_events_not_terminal_cache(tmp_path):
         connection.commit()
         assert load_game(connection, plan).status == GameStatus.FINISHED
         assert (await run_track(connection, track)).skipped == 12
+        checked_games(connection, 12)
 
 
 @pytest.mark.parametrize("complete", [True, False])
