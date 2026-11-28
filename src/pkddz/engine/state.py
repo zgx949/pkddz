@@ -131,6 +131,9 @@ def _validate_header(state: GameState, event: Event) -> None:
         raise FoldError("事件 seq 断号、重复或乱序")
     if state.status in (GameStatus.FINISHED, GameStatus.FORFEITED):
         raise FoldError("终局后不能追加事件")
+    # FR-RULE-09：最后一手已定胜负，只允许补记正常终局的分数和统计。
+    if _winner(state) is not None and not isinstance(event, GameFinished):
+        raise FoldError("已有选手出完牌，只能追加 GameFinished")
 
 
 def _transition(state: GameState, event: Event) -> GameState:
