@@ -26,7 +26,7 @@ async def test_six_operations_independent_absolute_expectations():
         {"event_seq": 3, "op": "add_marker", "label": "神来之笔"},
     )
     result = await apply_overrides(events, seats(), provider, overrides)
-    timeline = result.timeline
+    timeline = result
     # think=2500; speech=400+3301 => event 3 ends 6201; pause ends 10201.
     assert timeline.rev == 2
     assert timeline.duration_ms == 21999
@@ -62,9 +62,7 @@ async def test_assignment_last_wins_pauses_add_and_both_sides_have_distinct_ids(
         {"event_seq": 3, "op": "set_camera", "preset": "wide"},
         {"event_seq": 3, "op": "set_camera", "preset": "top"},
     )
-    timeline = (
-        await apply_overrides(game(), seats(), FakeProvider([]), overrides)
-    ).timeline
+    timeline = await apply_overrides(game(), seats(), FakeProvider([]), overrides)
     pauses = [item for item in timeline.clips if item.track == "pause"]
     assert [(item.start_ms, item.duration_ms) for item in pauses] == [
         (7, 30),
@@ -78,9 +76,7 @@ async def test_assignment_last_wins_pauses_add_and_both_sides_have_distinct_ids(
 
 async def test_slowmo_stretches_visuals_but_does_not_change_pcm_duration():
     overrides = edits({"event_seq": 3, "op": "slowmo", "rate": 0.3})
-    timeline = (
-        await apply_overrides(game(), seats(), FakeProvider([]), overrides)
-    ).timeline
+    timeline = await apply_overrides(game(), seats(), FakeProvider([]), overrides)
     # 1000/0.3 rounds once to 3333; 200/0.3 rounds once to 667.
     assert find(timeline, 3, "anim:0").duration_ms == 2000
     assert find(timeline, 3, "audio:0").duration_ms == 41
@@ -99,9 +95,9 @@ async def test_empty_taunt_edit_uses_system_announcement_and_is_replayable():
     second = await apply_overrides(events, seats(), provider, overrides)
     base = await compile_timeline(events, seats(), provider)
     assert first == second
-    assert first.timeline.clips == base.timeline.clips
-    assert first.timeline.duration_ms == 13598
-    assert find(first.timeline, 3, "subtitle").payload["text"] == "三"
+    assert first.clips == base.clips
+    assert first.duration_ms == 13598
+    assert find(first, 3, "subtitle").payload["text"] == "三"
     assert event_hash(events) == before
 
 

@@ -32,12 +32,12 @@ async def test_local_pcm_offsets_and_media_envelope_binding(tmp_path):
         },
     )
     result = await compile_timeline(game(), seats(), provider)
-    assert result.timeline.duration_ms == 13598
-    assert find(result.timeline, 3, "audio:0").start_ms == 1000
-    assert find(result.timeline, 3, "audio:0").duration_ms == 41
-    assert find(result.timeline, 5, "audio:1").start_ms == 4398
-    assert find(result.timeline, 7, "audio:2").start_ms == 8598
-    assert_bound_file(result.timeline, tmp_path / "cache")
+    assert result.duration_ms == 13598
+    assert find(result, 3, "audio:0").start_ms == 1000
+    assert find(result, 3, "audio:0").duration_ms == 41
+    assert find(result, 5, "audio:1").start_ms == 4398
+    assert find(result, 7, "audio:2").start_ms == 8598
+    assert_bound_file(result, tmp_path / "cache")
     assert await compile_timeline(game(), seats(), provider) == result
 
 

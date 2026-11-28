@@ -1,11 +1,11 @@
-"""show 内部的不可变时间轴值与尚待冻结的牌桌快照。"""
+"""show 内部时间轴值与 05 v0.4 已冻结的牌桌快照。"""
 
 from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from pkddz.engine import Seat
+from pkddz.engine import Seat, WireMove
 
 type Camera = Literal["wide", "top", "closeup_0", "closeup_1", "closeup_2"]
 type Track = Literal[
@@ -76,11 +76,11 @@ class Timeline(ValueModel):
 
 @dataclass(frozen=True)
 class OverlaySnapshot:
-    """内部牌桌值；Q017 冻结之前不映射为猜测的 wire payload。"""
+    """05 v0.4 八字段快照的内部不可变表示。"""
 
     hands: tuple[str, ...]
     cards_left: tuple[int, ...]
-    last_move: tuple[int, str, str] | None
+    last_move: tuple[Seat, WireMove] | None
     scores: tuple[int, int, int]
     turn_id: int | None
     seat: int | None

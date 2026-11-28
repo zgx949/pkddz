@@ -3,9 +3,9 @@
 from collections.abc import Sequence
 
 from pkddz.engine import ActionPlayed, Event, TurnStarted
-from pkddz.show._models import SeatPresentation, TimelineError
+from pkddz.show._models import SeatPresentation, Timeline, TimelineError
 from pkddz.show._plan import Overrides, TauntEdit, ThinkEdit, event_plans
-from pkddz.show.timeline import Compilation, CompileRequest, compile_request
+from pkddz.show.timeline import CompileRequest, compile_request
 from pkddz.tts import TTSProvider
 
 
@@ -14,7 +14,7 @@ async def apply_overrides(
     seats: Sequence[SeatPresentation],
     provider: TTSProvider,
     overrides: Overrides,
-) -> Compilation:
+) -> Timeline:
     """在 rev=1 基础事件上应用一次覆盖文件，返回 rev=2 的独立结果。
 
     错误目标/过期 base_rev 先拒绝再合成语音；相同覆盖重放不会累加。

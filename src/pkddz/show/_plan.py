@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from math import floor, log1p
 from typing import Annotated, Literal
 
-from pydantic import Field, StrictBool, StrictInt, TypeAdapter
+from pydantic import Field, StrictBool, StrictFloat, StrictInt
 
 from pkddz.show._models import Camera, TimelineError, ValueModel
 
@@ -44,7 +44,7 @@ class SlowmoEdit(ValueModel):
 
     event_seq: Milliseconds
     op: Literal["slowmo"]
-    rate: Annotated[float, Field(gt=0, le=1)]
+    rate: Annotated[StrictFloat, Field(gt=0, le=1)]
 
 
 class ThinkEdit(ValueModel):
@@ -74,9 +74,6 @@ class Overrides(ValueModel):
 
     base_rev: Annotated[StrictInt, Field(ge=1)]
     edits: tuple[Edit, ...]
-
-
-OVERRIDES_ADAPTER = TypeAdapter(Overrides)
 
 
 class EventPlan(ValueModel):

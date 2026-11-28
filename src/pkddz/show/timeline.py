@@ -1,7 +1,7 @@
 """show 叶模块：将已冻结事件编译为与比赛时钟分离的确定性演出。"""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pkddz.engine import (
     ActionPlayed,
@@ -16,33 +16,16 @@ from pkddz.engine import (
 from pkddz.show._models import (
     Clip,
     Marker,
-    OverlaySnapshot,
     SeatPresentation,
     Timeline,
     TimelineError,
 )
+from pkddz.show._overlay import SnapshotPoint, overlay_clips
 from pkddz.show._plan import EventPlan, compress_think
 from pkddz.show._render import RenderInput, clip, render
 from pkddz.show._snapshot import snapshot
 from pkddz.show._speech import resolve_speech
 from pkddz.tts import TTSProvider
-
-
-@dataclass(frozen=True)
-class SnapshotPoint:
-    """事件演出起点的内部快照，wire 映射等待 Q017。"""
-
-    event: Event
-    start_ms: int
-    value: OverlaySnapshot
-
-
-@dataclass(frozen=True)
-class Compilation:
-    """编译中间结果，保留独立快照，尚未添加 overlay wire 片段。"""
-
-    timeline: Timeline
-    snapshots: tuple[SnapshotPoint, ...]
 
 
 @dataclass(frozen=True)
@@ -58,7 +41,7 @@ class CompileRequest:
 
 async def compile_timeline(
     events: Sequence[Event], seats: Sequence[SeatPresentation], provider: TTSProvider
-) -> Compilation:
+) -> Timeline:
     """从 seq=0 的事件前缀生成独立演出；错误事件在调用 TTS 前拒绝。
 
     只使用比赛时钟差计算思考，暂停墙钟不转为演出留白。
@@ -68,8 +51,9 @@ async def compile_timeline(
     return await compile_request(CompileRequest(events, seats, provider, {}))
 
 
-async def compile_request(request: CompileRequest) -> Compilation:
+async def compile_request(request: CompileRequest) -> Timeline:
     """编译基础或覆盖请求；仅供本包覆盖模块使用。"""
+    request = replace(request, events=tuple(request.events), seats=tuple(request.seats))
     state = fold(request.events)
     seats = _validate_seats(state, request.seats)
     _validate_clocks(request.events)
@@ -90,7 +74,8 @@ async def compile_request(request: CompileRequest) -> Compilation:
         markers.extend(_markers(plan, cursor))
         cursor += _duration(local)
         cursor = _pause(clips, event, cursor, plan.after_ms, "after")
-    timeline = Timeline(
+    clips.extend(overlay_clips(points, cursor))
+    return Timeline(
         game_id=state.created.game_id,
         rev=request.rev,
         duration_ms=cursor,
@@ -98,7 +83,6 @@ async def compile_request(request: CompileRequest) -> Compilation:
         clips=tuple(sorted(clips, key=_clip_order)),
         markers=tuple(markers),
     )
-    return Compilation(timeline, tuple(points))
 
 
 def _validate_seats(

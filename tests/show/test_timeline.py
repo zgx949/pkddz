@@ -34,7 +34,7 @@ def test_compression_rejects_invalid_clock(real):
 
 async def test_absolute_track_times_and_real_media_containment():
     compiled = await compile_timeline(game(), seats(), FakeProvider([]))
-    timeline = compiled.timeline
+    timeline = compiled
     assert timeline.duration_ms == 13598
     expected = [
         (2, "anim:0", 0, 800),
@@ -51,14 +51,18 @@ async def test_absolute_track_times_and_real_media_containment():
     assert find(timeline, 5, "anim:1").payload == {"anim": "idle"}
     assert find(timeline, 9, "anim:0").payload == {"anim": "lose"}
     assert find(timeline, 9, "anim:1").payload == {"anim": "win"}
-    assert [item.value.cards_left for item in compiled.snapshots[:4]] == [
-        (),
-        (20, 17, 17),
-        (20, 17, 17),
-        (19, 17, 17),
-    ]
-    assert compiled.snapshots[-1].value.scores == (-2, 1, 1)
-    assert compiled.snapshots[7].value.last_move is None
+    assert find(timeline, 2, "overlay").payload["cards_left"] == {
+        "0": 20,
+        "1": 17,
+        "2": 17,
+    }
+    assert find(timeline, 3, "overlay").payload["cards_left"] == {
+        "0": 19,
+        "1": 17,
+        "2": 17,
+    }
+    assert find(timeline, 9, "overlay").payload["scores"] == [-2, 1, 1]
+    assert find(timeline, 7, "overlay").payload["last_move"] is None
     assert_media(timeline)
 
 
@@ -94,16 +98,12 @@ async def test_determinism_independence_and_voice_mapping():
     second = await compile_timeline(events, tuple(reversed(seats())), provider)
     assert first == second
     assert provider.calls == [("三", "v0"), ("要不起", "v1"), ("要不起", "v2")] * 2
-    find(first.timeline, 3, "subtitle").payload["text"] = "changed"
-    assert find(second.timeline, 3, "subtitle").payload["text"] == "三"
+    find(first, 3, "subtitle").payload["text"] = "changed"
+    assert find(second, 3, "subtitle").payload["text"] == "三"
     assert event_hash(events) == original
-    order = [
-        (item.start_ms, item.event_seq, item.track) for item in second.timeline.clips
-    ]
+    order = [(item.start_ms, item.event_seq, item.track) for item in second.clips]
     assert order == sorted(order)
-    assert len({item.id for item in second.timeline.clips}) == len(
-        second.timeline.clips
-    )
+    assert len({item.id for item in second.clips}) == len(second.clips)
 
 
 def event_hash(events):
@@ -124,10 +124,10 @@ async def test_suspend_resume_ignores_wall_clock_and_no_extra_show_pause():
     append(paused, "TurnResumed", {"turn_id": 1}, 500)
     paused.extend(resequence(events[3:], 2))
     result = await compile_timeline(paused, seats(), FakeProvider([]))
-    assert result.timeline.duration_ms == 13598
-    assert find(result.timeline, 2, "anim:0").duration_ms == 800
-    assert find(result.timeline, 5, "audio:0").start_ms == 1000
-    assert not any(item.track == "pause" for item in result.timeline.clips)
+    assert result.duration_ms == 13598
+    assert find(result, 2, "anim:0").duration_ms == 800
+    assert find(result, 5, "audio:0").start_ms == 1000
+    assert not any(item.track == "pause" for item in result.clips)
 
 
 def resequence(events, delta):
@@ -156,20 +156,20 @@ async def test_empty_and_open_prefix():
     events = initial()
     start(events, 1, 0)
     result = await compile_timeline(events, seats(), provider)
-    assert result.timeline.duration_ms == 800
+    assert result.duration_ms == 800
     assert provider.calls == []
 
 
 async def test_bomb_has_extra_effect_and_extends_event_block():
     result = await compile_timeline(game(bomb=True), seats(), FakeProvider([]))
-    effect = find(result.timeline, 3, "fx")
+    effect = find(result, 3, "fx")
     assert (effect.start_ms, effect.duration_ms, effect.payload) == (
         800,
         1500,
         {"fx": "bomb"},
     )
-    assert find(result.timeline, 4, "anim:1").start_ms == 2300
-    assert result.timeline.duration_ms == 14098
+    assert find(result, 4, "anim:1").start_ms == 2300
+    assert result.duration_ms == 14098
 
 
 async def test_normal_finished_game_has_exact_sum_and_complete_terminal_state():
@@ -177,16 +177,20 @@ async def test_normal_finished_game_has_exact_sum_and_complete_terminal_state():
     result = await compile_timeline(finished_game(), seats(), provider)
     assert len(provider.calls) == 13
     # 13 thoughts*800 + 5 bombs*1500 + 4 passes*1200 + 4 passes*2400 + 2000.
-    assert result.timeline.duration_ms == 34300
-    final = result.snapshots[-1]
+    assert result.duration_ms == 34300
+    final = find(result, 28, "overlay")
     assert final.start_ms == 32300
-    assert final.value.hands == ("", "88889999TTTTJJJJQ", "QQQKKKKAAAA2222XD")
-    assert final.value.cards_left == (0, 17, 17)
-    assert final.value.scores == (2, -1, -1)
-    assert find(result.timeline, 28, "anim:0").payload == {"anim": "win"}
-    assert find(result.timeline, 28, "anim:2").payload == {"anim": "lose"}
-    assert find(result.timeline, 28, "fx").payload == {"fx": "spring"}
-    assert_media(result.timeline)
+    assert final.payload["hands"] == {
+        "0": "",
+        "1": "88889999TTTTJJJJQ",
+        "2": "QQQKKKKAAAA2222XD",
+    }
+    assert final.payload["cards_left"] == {"0": 0, "1": 17, "2": 17}
+    assert final.payload["scores"] == [2, -1, -1]
+    assert find(result, 28, "anim:0").payload == {"anim": "win"}
+    assert find(result, 28, "anim:2").payload == {"anim": "lose"}
+    assert find(result, 28, "fx").payload == {"fx": "spring"}
+    assert_media(result)
 
 
 @pytest.mark.parametrize("index,new_clock", [(3, -1), (5, 999)])
