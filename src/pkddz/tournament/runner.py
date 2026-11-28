@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from pkddz.agents import bots
+from pkddz.agents import BotDriver
 from pkddz.engine import GameStatus
 from pkddz.store import open_database
 from pkddz.tournament._bot import ConfiguredBot, bot_step
@@ -27,7 +27,7 @@ from pkddz.tournament.config import AgentConfig, ConfigError, LoadedTrack, load_
 
 _TERMINAL = frozenset((GameStatus.FINISHED, GameStatus.FORFEITED))
 type StopReason = Literal["cost_cap", "unknown_cost", "game_failed"]
-type Step = Callable[[bots.BotDriver, AgentConfig], Awaitable[None]]
+type Step = Callable[[BotDriver, AgentConfig], Awaitable[None]]
 type CostReader = Callable[[sqlite3.Connection, str], "CostSnapshot"]
 
 

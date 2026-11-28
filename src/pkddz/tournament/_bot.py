@@ -5,7 +5,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from pkddz.agents import bots
+from pkddz.agents import BotClock, BotDriver, Decision, greedy_bot, random_bot
 from pkddz.core import Move
 from pkddz.engine import ExecutionContext, GameState, GameStatus, TurnBudget
 from pkddz.tournament.config import AgentConfig, BudgetConfig, ConfigError
@@ -42,7 +42,7 @@ def _utc() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class ConfiguredBot(bots.BotDriver):
+class ConfiguredBot(BotDriver):
     """真实 BotDriver 仅在创建下一回合时注入赛道预算，恢复走 T12 原路径。"""
 
     def __init__(
@@ -55,7 +55,7 @@ class ConfiguredBot(bots.BotDriver):
         """每局一个真实驱动与时钟，停机时间不消耗回合预算。"""
         self._configured_budget = budget
         self._game_clock = _Clock(elapsed_ms)
-        clock = bots.BotClock(self._game_clock.now, _utc, self._game_clock.wait)
+        clock = BotClock(self._game_clock.now, _utc, self._game_clock.wait)
         super().__init__(connection, game_id, clock)
 
     def begin_capacity_wait(self) -> None:
@@ -84,19 +84,19 @@ class ConfiguredBot(bots.BotDriver):
         )
 
 
-async def bot_step(driver: bots.BotDriver, agent: AgentConfig) -> None:
+async def bot_step(driver: BotDriver, agent: AgentConfig) -> None:
     """选手只接收真实驱动给出的合法动作，不共享局间会话或全知状态。"""
     if agent.provider != "bot":
         raise ConfigError("供应商驱动尚未接入；本入口不执行付费调用")
     if agent.model_id == "greedy":
-        await driver.step(bots.greedy_bot)
+        await driver.step(greedy_bot)
         return
     if agent.model_id != "random":
         raise ConfigError("bot model_id 只支持 random/greedy")
     # 从持久化历史长度恢复有限选择源；不使用跨局 RNG 或隐藏手牌。
     position = len(driver.engine.state.history) + 1
 
-    def policy(moves: tuple[Move, ...]) -> bots.Decision:
-        return bots.random_bot(moves, lambda size: (position * 2654435761) % size)
+    def policy(moves: tuple[Move, ...]) -> Decision:
+        return random_bot(moves, lambda size: (position * 2654435761) % size)
 
     await driver.step(policy)
