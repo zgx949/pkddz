@@ -166,3 +166,59 @@ python3 /tmp/phase2-a-show-media-1f67/rerun.py /tmp/phase2-a-show-media-replay-U
 并另授唯一main租约；中央另一写者仅在A独立通过后补05§4.2的env路由行。
 不写05/QUESTIONS/06/PROGRESS，不自行派中央任务，不自动接未授权B/C的运行时所有权、
 Control/postcommit或serve/静态托管，不宣称M4/M5/AC12/OBS/3D/真实付费完成。
+
+## 事项44：独立认可、源码终审与串行集成登记（2026-11-29）
+
+上文保留原作者精确 `fffbbefbefaed69fb755cd86aaeb8201a63aa8ad` 的完整交付、
+原失败与当时待审状态；本节只追加随后实际发生的审查、授权和集成核验记录。
+本次任务 `task_c46ed69553ea` / `ctx_3dccf07c86d8`，没有修改批准业务或测试对象。
+
+新独立审查 `/tmp/phase2-a-independent-fffbbef/review.md`（任务
+`task_0b76251fb85c` / `ctx_21e17080c010`）对精确fff亲跑原新增98、完整server/show及
+规则分层555、独立82邻界和WAL快照留证补测、11请求生产WavImportProvider/TCP主链、
+独立文件/HTTP/SQL oracle及静态/生成/保护检查，认可冻结A卡范围内无可操作阻塞。
+独立82为唯一用例数，WAL追加1项是受影响用例复测，不能累计成83项。
+其真实录音为11025Hz、24bit、单声道441帧/40ms，两个20ms包络；本机录音/座位/token
+是可信测试装配，不是系统say、真实模型或付费TTS验收。
+
+Gemini `/Users/lefthand/.orca/bots/bot/gemini-phase2-a-final-ruling.md`
+（响应 `msg_65156444d4b9`，答 `msg_f5b1cee73949`）只读源码终审认可精确fff实现与
+两个根导出无阻塞；**Gemini没有亲跑上述测试**。协调者确认无其它main写者后，
+仅在本任务授予首卡A唯一main合入租约、本报告及PROGRESS唯一阶段2A事实行写权。
+事项45中央env路由补录仍由另一写者另获租约处理，本次不混写05。
+
+本轮起始main精确为clean的 `1f67c2eb443e26365e88088b71abe03ddcd650ed`，
+作者精确fff亦clean且基点为其祖先；正常rebase指定main返回up-to-date，原审SHA不变。
+11份批准代码/测试的mode/path/blob均与fff完全相等，server根保原13仅增授权两项为15，
+全部232旧普通根/SDK对象的声明来源身份保留。唯一新事实提交只追加本节及PROGRESS
+唯一事项44/阶段2A行，旧PROGRESS完整字节前缀保留；相对原基线仅原12文件加PROGRESS。
+原487保护对象中PROGRESS仅此追加获授权，其余486逐mode/blob/工作字节保持。
+
+符合Gemini批准的精确等价复用条件：原main仍1f67且11代码/测试对象全等fff。
+本轮**复用而未重跑**独立fff的82邻界、真实WAL留证、生产WavImportProvider/TCP
+及独立oracle，也复用作者fff的默认全仓4602 passed/65 deselected/1 warning
+（exit0、wrapper104.719s）。独立555等历史执行与本次双侧定向555另列，
+所有复用项精确SHA、原argv/cwd/exit/wall、原日志和证据hash及对象等价见新证据
+`reused-evidence.json`。原SDK合成数据warning与3个live占位的非真实验收边界均保留。
+不把历史耗时算成本轮亲跑，也不执行旧目录脚本、环境或写入其缓存。
+
+最终含完整报告与PROGRESS的clean分支tip及精确ff-only后同SHA的main各亲跑：
+`pytest tests/server tests/show tests/test_code_rules.py tests/test_layering.py`，
+ruff format/check、mypy src、本报告锁内Prettier --check、diff --check及保护/根身份。
+本轮选择逐mode/blob及工作字节核对三生成产物和冻结wire与1f67相同，**没有运行gen命令**。
+本次不重复默认全仓、独立攻边、WAL/TCP或GUI；若复用前提不成立或检查失败，保留失败
+并停止，不能擅改已批代码或回退隐藏。分支通过后才再次核main仍1f67/clean/祖先并
+执行ff-only；合后通过才实际释放租约，不在本节预写尚未发生的合入成功。
+
+新证据仅写 `/tmp/phase2-a-approved-main-ctx_3dccf07c86d8/`，独立环境与全部UV/XDG/
+ruff/mypy/npm/hypothesis/TMP缓存、PYTHONDONTWRITEBYTECODE和不读.env设置均记录。
+原事项40全树23,211、作者37,864及独立新审36,953条先后manifest逐字节比对，
+原脚本、输入、manifest和全部历史失败保留；历史symlink/link格式差异不混同内容变化。
+实际最终分支/main完整SHA/tree/父链/双clean、两侧argv/cwd/exit/实测wall、merge stdout、
+保护与明确释放本任务唯一main及报告/PROGRESS权，以新目录 `receipt.md` 收口，
+避免自引用未知最终提交或循环追加事实提交。
+
+本卡不push/PR/helper/旧资源清理、GUI/探锁/唤醒、供应商调用/计费或live/slow/perf；
+不启动未授权B的runtime/Control/postcommit、C的serve/静态托管、媒体播放或T32，
+不宣称M4/M5/AC12/3D/OBS/真实模型完成，不给其它写者授租约。
+首卡A实际合入并释放后，中央单行仍须由协调者另授事项45租约；之后才由协调者另发B设计请求。
