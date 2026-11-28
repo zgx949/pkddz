@@ -62,6 +62,8 @@ asyncio_default_fixture_loop_scope = "function"
 line-length = 88
 target-version = "py312"
 src = ["src", "tests"]
+# Q-010：仅排除固定 SHA 的官方 DouZero 规则快照；自有 oracle 代码仍全检。
+extend-exclude = ["tests/oracle/vendor/douzero"]
 
 [tool.ruff.format]
 quote-style = "double"

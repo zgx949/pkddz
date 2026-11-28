@@ -30,6 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "pkddz"
 SCAN_DIRS = (ROOT / "src", ROOT / "tests")
+# Q-010：与 ruff extend-exclude 保持同一具名第三方目录。
+EXCLUDED_SOURCE_DIRS = (ROOT / "tests" / "oracle" / "vendor" / "douzero",)
 
 MAX_NESTING = 3
 MAX_FUNC_LINES = 40
@@ -336,11 +338,20 @@ def _is_exempt(violation: Violation) -> bool:
     return _exempt_lines(violation.path).get(violation.line) == violation.rule
 
 
+def is_excluded_source(path: Path) -> bool:
+    """仅判断 path 是否位于 Q-010 批准的具名官方快照目录内。"""
+    return any(path.is_relative_to(directory) for directory in EXCLUDED_SOURCE_DIRS)
+
+
 @functools.cache
 def all_results() -> tuple[tuple[Violation, ...], tuple[Violation, ...]]:
     """返回 (违规, 已豁免)。全仓只扫描一次，各测试共享结果。"""
     dirs = (d.rglob("*.py") for d in SCAN_DIRS)
-    files = sorted(itertools.chain.from_iterable(dirs))
+    files = sorted(
+        path
+        for path in itertools.chain.from_iterable(dirs)
+        if not is_excluded_source(path)
+    )
     found = list(itertools.chain.from_iterable(_check_file(p) for p in files))
     found.extend(_cycle_violations())
     real = tuple(v for v in found if not _is_exempt(v))

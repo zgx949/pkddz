@@ -1,0 +1,39 @@
+{
+  "repository": "https://github.com/kwai/DouZero",
+  "commit": "718a5c920bf3361e34178a38f3b80458e176b351",
+  "version": "1.1.0",
+  "license": "Apache-2.0",
+  "header": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/kwai/DouZero\n# Commit: 718a5c920bf3361e34178a38f3b80458e176b351\n# Original source follows unchanged.\n\n",
+  "files": {
+    "douzero/env/game.py": {
+      "sha256": "09e76db9d90eb8dffbb747325fdd5ac86d7fc00873e6c862e3dd3dbadd4d0e96",
+      "url": "https://raw.githubusercontent.com/kwai/DouZero/718a5c920bf3361e34178a38f3b80458e176b351/douzero/env/game.py",
+      "local_sha256": "921ee2c3242775941287796cceb7b6937edb2dc550962490cbffd227bc94ed7c"
+    },
+    "douzero/env/move_generator.py": {
+      "sha256": "157cb79cccc89110b6b6c49700e4860bf09b287b5356811ea7a1f81552649685",
+      "url": "https://raw.githubusercontent.com/kwai/DouZero/718a5c920bf3361e34178a38f3b80458e176b351/douzero/env/move_generator.py",
+      "local_sha256": "7b2a11169b9c0820336cb38f1e76d5d46fdfbfe8a216dd1587b6b227cb88aedd"
+    },
+    "douzero/env/move_detector.py": {
+      "sha256": "d1a264e4084138b870c5dbb31ce723347164047653b872737bd511eb10cc4cfe",
+      "url": "https://raw.githubusercontent.com/kwai/DouZero/718a5c920bf3361e34178a38f3b80458e176b351/douzero/env/move_detector.py",
+      "local_sha256": "902c0df1a2bdbbcb5f188340612e9e41aaac4fd23f096711feb916d01d3da802"
+    },
+    "douzero/env/move_selector.py": {
+      "sha256": "40aa53c9284617a606d89168cc70fc9581ce66f6ced131dcfba3f4cf1df16c38",
+      "url": "https://raw.githubusercontent.com/kwai/DouZero/718a5c920bf3361e34178a38f3b80458e176b351/douzero/env/move_selector.py",
+      "local_sha256": "deb762dbd25944333c83f9001138ae77b216b650523fd65551aeea87b4dee3c6"
+    },
+    "douzero/env/utils.py": {
+      "sha256": "c4dab1343fa9e189c0f66a24363c5fa80f5bc3f1517dc0e45ef419367be5d48c",
+      "url": "https://raw.githubusercontent.com/kwai/DouZero/718a5c920bf3361e34178a38f3b80458e176b351/douzero/env/utils.py",
+      "local_sha256": "f954f71d95870d54d2ab9bb757a8a5a249cc7154917492bce65635f6db86e983"
+    }
+  },
+  "license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "package_initializers": {
+    "douzero/__init__.py": "4b37bac8d4607d3c30689fc37723d55c938e38a4ff2096db9c44caae10303b80",
+    "douzero/env/__init__.py": "a20bb71b1866dfb1c967021da2d7a8f2f97a0aca50060f0c7748f7a930fd0c2a"
+  }
+}
