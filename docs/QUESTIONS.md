@@ -1200,3 +1200,111 @@ main合入者，其合入事实仅收到真实回执后另记。本次不记T-15
 新的恢复分类请求尚未获答，不将审计建议或请求方案登记为裁决，不改上述已批准内部契约；
 仍须作者修复新SHA独立复审、强回归及Gemini终审后另行授权。本轮最终精确tip及其分支/
 ff-only/main实际复验与唯一文档租约释放随交付，不替任何未审业务报完成。
+
+**Q-022 有效终态补充（R1/R2，2026-11-28，追加于原历史之后）：** Gemini
+`msg_4f260aa4ffce`（答 `msg_ff3c6b45a593`）已答复上一阶段待答的恢复分类及重放优先级。
+以下是新增有效裁决，保留以上当时“未答”与实审失败历史；**不批准 ab6713d 源码、不授main
+租约、不关闭R1/R2**，也不新增外部wire字段、事件类型、DB schema或05版本。
+
+**R1：由引擎写入权威内部封套，恢复必须交叉核验。** 脱敏后的
+`reason="[REDACTED]"` / `cards="[REDACTED]"` 仍可通过字符串校验，不能重新校验脱敏输入
+反推失败；仅凭“无ActionRejected＋无action_requests”的通用ok=false也可能误分类。
+在既有 `src/pkddz/engine/game.py` 的 `GameEngine.record_input_failure(call)` 内统一构造
+下述封套，写入现有 `ToolCalled.payload.args: FrozenJson`，只用于内部持久事实：
+
+| 封套字段 | 写入边界 |
+|---|---|
+| `failure_kind` | 固定 `"input_validation"`，由引擎构造，不由玩家声明 |
+| `request_id` | 仅当 call.args中的ID为合法、安全、非空str且长度≤64时写原安全ID，否则写null |
+| `input` | T-17提供的已脱敏safe_args副本，不含秘密原文；玩家参数全部嵌套在此，不平铺到分类顶层 |
+
+顶层request_id继续兼容 `_event_owner`。正常 `GameEngine.submit()` 的 `_submission_tool`
+只白名单写6个正常字段，绝不产生顶层failure_kind封套，玩家无法通过正常提交伪造分类。
+以下分别是安全ID和缺ID的内部封套示例，不是新增工具参数或对外响应：
+
+```json
+{
+  "failure_kind": "input_validation",
+  "request_id": "r1-reason",
+  "input": {
+    "turn_id": 1,
+    "request_id": "r1-reason",
+    "cards": "3",
+    "reason": "[REDACTED]"
+  }
+}
+```
+
+```json
+{
+  "failure_kind": "input_validation",
+  "request_id": null,
+  "input": {"turn_id": 1, "cards": "3", "emotion": "invalid"}
+}
+```
+
+`tool_accounts.restore_input_failures` 重开恢复，仅在全部条件成立时恢复
+`(event.payload.seat, request_id)` 为已确认输入失败终态：
+
+1. 真实事件为ToolCalled，tool为submit_action，且 `event.payload.ok is False`。
+2. args是上述引擎封套映射，failure_kind恰为input_validation，顶层request_id为合法安全
+   非空str、长度≤64；不能用玩家平铺键或任意ok=false代替权威封套。
+3. 交叉核验该 `(game_id, request_id)` 在action_requests不存在，state.events中亦无同ID的
+   ActionPlayed或ActionRejected。若同ID的input_validation事实与上述任一持久动作/拒绝/
+   缓存共存，属于矛盾持久状态，必须抛 **GameBoundaryError fail-closed**，不静默挑边。
+
+无failure_kind的普通 `ToolCalled(submit_action, ok=false)` 绝不猜作参数失败；
+`request_id is None` 的缺ID失败仍正常计入validate_remaining提交次数，但不进入逻辑ID
+重放集。严禁重新对input跑 `SubmitActionArgs.model_validate` 反推失败，严禁恢复秘密原文
+或重开COMMITTED；封套本身也不是外部wire、事件类型或DB schema扩展。
+
+**R2：完成安全校验后的唯一重放优先级。** `tools.py` 的 `_preflight` 和
+`PlayerToolBoundary.prepare` 对submit_action保持既有可信绑定及严格owner保护，依次为：
+
+| 次序 | 唯一处理路径 |
+|---|---|
+| 1 安全身份校验 | 先校验结构性request_id不含敏感信息，否则安全拒绝，不入库、不计费 |
+| 2 T-10业务持久缓存 | read_action_request命中后走engine.submit严格owner核验；本owner原结果加duplicate=True，错席NOT_YOUR_TURN；优先于过期/终局/暂停 |
+| 3 本座已确认输入失败 | 本局 `(session.seat, request_id)` 命中已确认/已恢复_input_failures时，先于实时STALE_TURN/GAME_OVER/NOT_YOUR_TURN/SUSPENDED重放原固定失败 |
+| 4 未缓存新请求 | 仅此时执行实时GAME_OVER → STALE_TURN → NOT_YOUR_TURN → SUSPENDED预检，拒绝新执行 |
+
+第3步独立PlayerSession.dispatch抛已脱敏 **KnownInputFailureError**；T-20桥prepare返回原
+Q-022固定内部ToolResult，response仍为 `ok=false/error=INVALID_TOOL_ARGUMENTS/message=参数无效`，
+outcome=CallOutcome.PLAYER_FAILURE、accepted=False、terminal=False；**零新attempt、零新事件、
+零二次扣费**。若ID属于其他座位的已知失败，只按跨席保护返回NOT_YOUR_TURN或拒绝，绝不
+泄露他席失败信息。原同ID终态不重开，纠正使用新request_id，不改Q-015/Q-016/Q-018边界。
+
+**必须保留的验证与范围：**
+
+| 原反例/邻界 | 必须保留的期望 |
+|---|---|
+| R1原reason/cards秘密输入、脱敏后可过Schema | 保留原独立材料的reason="sk-IndependentRestoreReason"、cards="sk-IndependentRestoreCards"合成输入；真实重开后仍只重放失败，不二扣、不出牌，保留emotion非法枚举正对照 |
+| 无failure_kind的普通ok=false、缺/非法ID | 通用失败不误猜；缺ID仅计次数不入重放集；安全非空≤64与null边界保留 |
+| 封套同ID与ActionPlayed/ActionRejected/action_requests冲突 | 分别保留矛盾持久状态反例，GameBoundaryError fail-closed，不静默选响应 |
+| 跨席猜失败ID | 不泄露已知失败结果，不削弱T-10业务缓存owner核验 |
+| R2同进程及真实重开后turn_id=0、暂停、终局 | 原失败稳定重放、零新attempt/事件/二扣，新request_id可正常纠正 |
+
+上述合成输入来源 `t17-rereview-ab6713d/review.md`，不以只剩非法emotion的较弱用例替换
+reason/cards反例，也不改变已有失败断言来冒称原审已通过。
+
+本补充仅在既有game.py及T-17自身 `src/pkddz/agents/tool_*.py`、tools.py与对应测试/报告
+实现；原四个跨卡既有文件最小授权不扩大。不改base.py、agent_retry.py、BotDriver、budget.py、
+events.py、state.py、store/*、任何__init__.py、05或机器Schema。修复后须提交新精确SHA，
+由原独立复核者闭环上述反例和既有强回归，再报Gemini终审；本登记不等于源码批准或main许可。
+
+## Q-023 [T-16 CLI] 06 §8 单行PLR0913例外
+
+**状态：仅该单行lint例外已批准；T-16 CLI增量代码尚待独立复核及架构终审，无main许可。**
+来源 Gemini `msg_6fe6c961a305`（答 `msg_fb1d42f6cc65`）。原答已只读确认当时cli.py没有
+既有noqa，此项须为该文件唯一一条，严格遵循06 §8“每文件例外≤1、登记并经架构批准”。
+
+唯一准许位置是 `src/pkddz/cli.py` 的 **def stats声明行**一处 `# noqa: PLR0913`，必须附
+原理由：**Typer声明式CLI七选项，立即封装StatsRequest（Q-023）**。函数体必须立即将七个
+声明选项封装为StatsRequest；其余所有业务/辅助函数仍须≤5参数。不能扩到别的函数/文件，
+不能放宽pyproject.toml的ruff配置、增加依赖或改变06标准。本分支只登记例外，不抄写该代码。
+
+本登记按架构要求在原Q-022本轮已合 `132283df1431b72c84b9c9b0eb488c67c9fe62d1` 且释放
+租约后另任务串行追加，T-16作者不写中央文档。补齐16根导出及真实一致性只读CLI的新精确
+SHA仍须定向独立增量复核及架构终审，单行例外批准不替代这些门槛，也不是main合入许可。
+本轮仅分支准备；派工时T-24持唯一main租约，未收到其实际完成回执不登记已合，T-17仍在
+修R1/R2、T-16 CLI仍待独立增量审，不据此报M4/M5完成。
