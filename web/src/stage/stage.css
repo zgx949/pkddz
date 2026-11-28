@@ -1,0 +1,109 @@
+.stage-viewport {
+  background: #070d09;
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+.stage-surface {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage-canvas {
+  width: 1920px;
+  height: 1080px;
+  position: relative;
+  background: radial-gradient(
+    ellipse at 50% 90%,
+    #2c3b25,
+    #142019 60%,
+    #101a14
+  );
+  overflow: hidden;
+}
+.stage-canvas::before {
+  content: "";
+  position: absolute;
+  width: 950px;
+  height: 560px;
+  border: 1px solid #9db97b12;
+  border-radius: 50%;
+  bottom: 160px;
+  left: 485px;
+}
+.stage-wordmark {
+  position: absolute;
+  top: 70px;
+  left: 86px;
+  font-size: 28px;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+  color: #d0dfbd;
+}
+.stage-wordmark span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  font-weight: 400;
+  color: #91a283;
+  margin-top: 12px;
+}
+.stage-edition {
+  position: absolute;
+  right: 86px;
+  top: 78px;
+  font-size: 12px;
+  color: #8c9f7c;
+  letter-spacing: 0.25em;
+}
+.stage-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 285px;
+  text-align: center;
+}
+.stage-orbit {
+  display: block;
+  font-size: 98px;
+  font-weight: 200;
+  color: #adc68e;
+  margin-bottom: 40px;
+}
+.stage-empty .eyebrow {
+  font-size: 12px;
+  color: #8fa47e;
+  letter-spacing: 0.3em;
+}
+.stage-empty h1 {
+  font-size: 48px;
+  letter-spacing: 0.16em;
+  font-weight: 400;
+  margin: 28px 0 22px;
+}
+.stage-empty > p:last-of-type {
+  font-size: 16px;
+  color: #859b77;
+  letter-spacing: 0.12em;
+}
+.stage-divider {
+  display: block;
+  width: 44px;
+  height: 1px;
+  background: #7d9564;
+  margin: 50px auto 0;
+}
+.stage-bottom {
+  position: absolute;
+  bottom: 52px;
+  left: 86px;
+  right: 86px;
+  border-top: 1px solid #647d4c40;
+  padding-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  color: #849b72;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
