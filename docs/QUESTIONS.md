@@ -1031,3 +1031,153 @@ T-25 实际合入出处为 PROGRESS 第37行和 `docs/reports/t25.md`；本轮�
 05 与原审 blob49112099 相同，v0.6机器源字节及hash不变，唯一非T进度为第38行。
 本次只补上述已发生事实；最终记录 tip 及其分支/main 再次实测和租约释放随 worker_done。
 T-24 仍须按新精确 SHA 独立复审与架构终审后另行入队，文档已合不等于其业务合入许可。
+
+## Q-022 [T-17 / item28] 内部可信绑定、全区间执行 scope 与已知参数失败
+
+**状态：内部方案已裁决，探针适配材料仅静态核准；修复源码尚待独立复审和架构终审。**
+前置 Q-021/v0.7 已真实合 main `04a369c309edebead2a4ab2d4d049b6bc267848b`，本次才串行
+追加 Q-022。此为纯内部边界，不升 05、不加外部 wire/事件/DB schema，也不批准原交付
+`b2b8c9de298010283376e8826090827a6202b8ba` 或把尚未审完的新代码记为 T-17 完成/可合入。
+
+**完整来源与有效次序（后答修正前答）：**
+
+| 来源 | 请求/答复 | 本次登记效力 |
+|---|---|---|
+| Gemini 初答 | `msg_e1fbd5ec9935` → `msg_99f9fce9c335` | 可信 engine/连接/局与生命周期、执行 scope、输入失败和安全边界；其中全局所有权/锁方案已由后答撤回 |
+| Gemini 补充 | `msg_222d1953059e` → `msg_1bf96ae6d9fa` | 新增 record_input_failure；tool_called 保持原样；实例 claim 与当前 Task 身份锁替代旧全局方案；原先两处期望适配及最小 binding 支撑 |
+| Gemini 账户见证补充 | `msg_d2b3646f7f7a` → `msg_388d9a8e9c8c` | 新增只读 account/context_account 见证和第四个既有文件最小授权，关闭态不建户、provider 强身份核验 |
+| 协调者终态幂等澄清 | 问 `msg_db030dca6414`，回信 `msg_c81c28b49475` | 审计“同 ID 后续合法执行”建议不覆盖 Q-015；已确证 COMMITTED 只安全重放既有失败，新 ID 才作纠正请求 |
+| 协调者第三处测试语义同步 | `msg_6c2d57c62fe4` | seat extra 原 ValidationError 期望精确改为 ToolInputError，并增强原身份/计费/失败事实断言；不是原 Gemini“两处”之外的任意适配许可 |
+| 独立材料静态审计 | `t17-adaptation-audit/review.md` | 仅核准精确哈希材料的逐行 diff/AST/计数/原材料保存性，不运行修复代码或37项pytest，不关闭F1–F7，不授main租约 |
+
+**已撤回项（历史，不再可选）：** 初答的模块级 WeakKeyDictionary 运行时注册表及
+ContextVar 持锁追踪方案，已被 `msg_1bf96ae6d9fa` 明确撤回；原“三个既有文件/两处适配、
+其余35”的阶段口径亦不是最终完整范围。最终只用下述实例所有权、Task 对象身份锁和
+四文件见证方案，不能把旧全局方案与新实例方案并列为可选实现。
+
+**最终有效内部边界：**
+
+1. **真实 engine / connection / game 与唯一运行时。** GameEngine 只读提供 game_id、
+   connection；PlayerTools 构造必须满足 `connection is engine.connection` 及 game_id 相等，
+   事件内容相等不能替代真实连接身份。GameEngine 实例的 `_tools_owner: object | None`
+   初始为 None，`claim_runtime(owner)` 首次绑定、同 owner 幂等、不同 owner 立即
+   GameBoundaryError。PlayerTools 调用 engine.claim_runtime(self)，随 engine 生命周期回收，
+   保证唯一锁与三席 OffTurnQueries，不允许重复实例重置非本人10次配额；无全局注册表、
+   猴子补丁或跨包私属性读取，不把 owner 写进状态/事件/wire。
+2. **真实账户只读见证与开放回合钉扎。** ExecutionContext 增可选只读
+   `account: TurnBudget | None = None`，非 None 的 __post_init__ 必须校验 TurnBudget 实例，
+   否则 GameBoundaryError；只作内存身份见证，绝不序列化。GameEngine 的
+   `context_account(state: GameState | None = None) -> TurnBudget | None` 取指定 state 或当前
+   state，仅 `target.turn is not None and target.turn_open` 时调用 `_snapshot(target)` 取并
+   校验 account；CREATED/DEALT、PLAYING 关闭间隙、FINISHED/FORFEITED 直接返回 None，
+   绝不为窥探关闭态账户调用 snapshot 建户。
+   PlayerTools.turn_budget() 及桥构造/执行前要求开放回合，None witness 必须 fail-closed，
+   不能用 Budget 数值相等或私有 `_snapshot` 读取替代；强制 `budget_provider(state) is
+   engine.context_account(state)`，并与本开放 `(turn_id, seat)` 已钉扎账户 is 一致，替换或
+   fresh provider 立即拒绝，不能绕过16次查询。新回合按新见证钉扎；关库重建引擎/恢复账户
+   后新 PlayerTools 重新 claim 并核对见证。SUSPENDED 仍开放且时间冻结，沿用原账户；
+   不为免费预检/可信缓存重放破坏 Q-016/Q-018 或在关闭态建下一回合账户。
+3. **生命周期七项固定绑定。** 冻结 LifecycleBinding(game_id, turn_id, seat, engine,
+   connection, lock, budget)，ToolLifecycle 暴露只读 binding。桥构造及每次 prepare、dispatch、
+   fault、suspend、resume 在任何副作用前核对局/回合/席值，以及 engine/真实connection/
+   lock/budget 对象身份 is；同时要求 session.tools.turn_budget() is self.budget，provider/
+   context witness/已钉扎账户一致。错局、错连接、错锁、错账户、旧桥或换账户均 fail-closed，
+   不能只在 prepare 检查而让旧桥生命周期仍生效；本卡不实现 T-22 token 鉴权。
+4. **实例 Task 对象身份重入锁。** PlayerTools 实例持有 asyncio.Lock、只读 lock 属性、
+   `_lock_owner: asyncio.Task[object] | None` 和 `_lock_depth`；acquire_lock 严格比较
+   `_lock_owner is asyncio.current_task()`，无 running task 抛 GameBoundaryError。同一 Task
+   才能嵌套重入并增减深度，深度归零清 owner 并释放锁；子 Task 即便继承上下文也拥有不同
+   Task 对象，必须正常等待，不继承持锁权。该唯一锁串行化 T-20 与独立 dispatch 混合入口。
+5. **T-20 可选全尝试 scope。** PlayerBoundary 可选
+   `execution_scope() -> AbstractAsyncContextManager[None]`；缺钩子用空异步上下文，保持既有
+   T-20 调用兼容。单次尝试把 prepare → 若无结果则 reserve → dispatch → commit/rollback
+   整体置于同 scope。COMMITTED 先查本地 `_results`；本地缺失时在同锁内再调用 prepare，
+   从可信持久 owner 缓存恢复，仍无结果则 UncertainExecutionError，不换新 attempt 盲重试。
+   RetryableProviderError 在 scope 内完成 rollback 后退出锁，RetryRunner 的暂停/退避/恢复
+   等待在锁外，下一尝试重新进入并重跑 prepare；不修改原预算、归责或重试语义。
+6. **safe_json 与安全输入。** 落盘/预检前复用 T-20 safe_json 的凭据键、sk-/AIza 前缀及
+   显式秘密规则；结构性 submit_action request_id 命中秘密规则时提前安全拒绝，不让原标量
+   进 action_requests，也不能用 [REDACTED] 身份破坏 owner 匹配。失败 ToolCalled.args 仅落
+   脱敏副本，不能直写原 dict(args)。ToolInputError 使用固定安全摘要，不回显原输入，
+   不保留携秘密 ValidationError 的 cause/context/notes/异常组等图；沿既有 T-20 安全边界处理。
+7. **已准入 schema 失败仅归责一次。** 身份/回合/幂等安全预检先于完整参数 schema：
+   GAME_OVER/STALE_TURN/NOT_YOUR_TURN 未准入以及可信 owner 重放，仍免费、不落事件。
+   真正当前本人开放回合的 submit_action（如非法 emotion）、四查询（如 extra 字段）schema
+   失败，按唯一 TurnBudget（非本回合则原 OffTurnQueries）记一次 PLAYER_FAILURE 和一条
+   安全 ToolCalled(ok=false)；不写 ActionRejected、不扣规则非法机会、不造 PARSE_ERROR、
+   不写 action_requests 缓存。独立 PlayerSession.dispatch 完成失败事实/计费后抛安全
+   ToolInputError；桥仅捕获明确已知且已安全记录的该错误，返回内部 ToolResult：
+   outcome=CallOutcome.PLAYER_FAILURE、accepted=False、terminal=False，ToolExecution 唯一
+   结算并放入 `_results`，不得二次扣费、进 UNKNOWN、暂停或 resume 死循环。内部 response 为：
+
+```json
+{"ok": false, "error": "INVALID_TOOL_ARGUMENTS", "message": "参数无效"}
+```
+
+   此 JSON 仅供模型对话内部纠正，不是新增05外部query/HTTP/MCP wire，不伪造规则reason_code；
+   未来 T-22 按标准 HTTP400/422 或 MCP -32602 映射。真正未知 CancelledError、未分类IO/DB/
+   内部崩溃继续原 T-20 UNKNOWN＋暂停＋禁止新 attempt 盲重试，不能冒充已知参数失败。
+8. **专用失败提交事实入口。** 原 GameEngine.tool_called 保持无条件拒绝 submit_action。
+   game.py 新增 `async record_input_failure(self, call: ToolCall) -> GameState`，在引擎自身
+   `_lock` 内经真实 load_state/EventBatch/persist/fold 原子处理；必须 _validate_seat、
+   call.tool==submit_action、call.ok is False、PLAYING 开放回合且为 state.next_seat。
+   仅记脱敏 ToolCalled；batch.context.fault 非 None 时走已有 GameForfeited 判负路径。
+   不加 ActionRejected、不写 action_requests、不扣规则非法机会，T-17 禁止私写 store。
+9. **已结算逻辑 ID 的协调者澄清。** msg_c81c28b49475 明确：对已确证唯一 T-11 逻辑 ID
+   （如 submit:<request_id>）COMMITTED 为已知 PLAYER_FAILURE 且 T-20 已有安全内部结果的
+   调用，同 ID 只安全重放既有失败，不再次执行/扣费/commit；纠正用新 request_id/新逻辑请求，
+   按原规则计费。schema 失败不写 action_requests 不代表可重开已结算终态，不允许更换
+   attempt 盲执行、制造新外部 wire 身份或改 Q-015。未证结果仍 fail-closed，不凭此虚构
+   跨重启恢复证据，也不削弱持久 owner 核验。审计“同ID后续合法执行”建议不是新产品要求。
+
+**最终四个跨卡既有文件最小授权（仅归 T-17 作者实施，本次文档 worker 不写代码）：**
+
+| 文件 | 唯一获准追加范围 |
+|---|---|
+| `src/pkddz/engine/game_context.py` | ExecutionContext.account 默认None及 __post_init__ 类型检查 |
+| `src/pkddz/engine/game.py` | 只读game_id/connection、实例claim_runtime/_tools_owner、record_input_failure、只读context_account及关闭态防建户 |
+| `src/pkddz/agents/agent_types.py` | PlayerBoundary 可选execution_scope协议约定 |
+| `src/pkddz/agents/agent_execution.py` | 可选scope全区间临界区及COMMITTED持久owner缓存恢复 |
+
+T-17 自身卡范围照旧；不得外扩到 BotDriver（agents/bots/driver.py）、base.py、agent_retry.py、
+budget.py、events.py、state.py、store/*、任何根 __init__.py、05或机器Schema。
+
+**原证据、获准适配与尚未完成验收：** 原 b2b8c9d 独立预审 **23 passed / 14 failed**
+保留，F1–F7 尚不能报关闭。原材料/输入/旧期望/日志及 SHA-256 不动，只能以有逐行 diff 的
+冻结副本作下述适配，并由原独立审查者审其合法性、在最终新 SHA 独立执行：
+
+| 获准适配 | 攻击输入/身份必须保留 | 新期望及增强事实 |
+|---|---|---|
+| F3 test_sensitive_request_id_cannot_break_owner_replay | 原秘密ID sk-IndependentRequestOnly 不变 | 提前安全 ToolInputError；无 ToolCalled/ActionPlayed/原ID缓存或原标量落SQL，不回显秘密；不能仍要求旧“成功后重放” |
+| F7 test_t20_known_shape_failure_is_not_unknown | 原 get_observation + extra=invalid 不变 | 桥返回上述可纠正PLAYER_FAILURE；唯一reservation/COMMITTED/PLAYER_FAILURE断言保留且可用新ID纠正；独立入口仍ToolInputError、未知异常边界不变 |
+| 第三处 test_session_cross_game_and_seat_extra_rejected | 前三身份断言及 submit 的 seat=2 攻击不变 | 按msg_6c2d57c62fe4只将最后ValidationError精确改为单一ToolInputError，不扩大异常tuple；增强可信LANDLORD、submits_left=1、唯一PLAYER_FAILURE、一条可信席ToolCalled(false)、无ActionRejected及cause/context为空 |
+
+支撑仅补 ExecutionContext(..., account=...) 和只读 LifecycleBinding 七字段直出；binding 从原
+实例字段返回，不能刷新为“正确”账户来洗掉错局、错账户、后替换账户、双库、fresh provider
+或并发攻击。静态审计核准为 **31函数/37实例，28函数/34实例原样＋3个单实例获准适配**；
+原失败12条原样＋2条协议适配、原通过22实例原样＋1条机械适配。原 addendum“其余35”只属
+两处适配时的历史计数；最终口径是 **34 原样 + 3 已批准适配**，不是原字面37全绿。
+
+独立 `t17-adaptation-audit/review.md` 仅静态核对哈希、逐行diff、AST与材料保存性，记录原
+17/17清单、适配4/4项及目录前后不变；未运行修复源码或pytest。两原/两适配锚点为：
+
+| 文件 | 原 SHA-256 | 适配 SHA-256 |
+|---|---|---|
+| probe_support.py | `7206d8b141b43aa23b37f068c4058eca19c55dfd204e6529bbbd5042cfee1401` | `468cbb1aec4233edab4e75da1376b63762e6f04104450fd97a8eda534793ffd2` |
+| test_independent.py | `1d756171e2c01745e5e70293f2f5ad6603c57cd2a74aea2742c42142458e4212` | `801df21bcec02badbef27e71c65c2c16d0a7fa057391b9771ef9808d4edc9135` |
+
+作者“适配37通过”仅为作者自测证据，不是该静态审计独立执行结果，不表示原14失败已独立
+转绿或7问题关闭。审计§5其它邻界建议只供后续源码复审参考，不据此增加未正式批准的产品
+要求；尤其不能用“同ID后续合法执行”覆盖上述协调者澄清与Q-015。
+
+**后续代码回归与复审门槛仍完整保留：** 新精确 SHA 须跑 T-17 专测、最终获准适配37项，
+补测 record_input_failure、子Task隔离、claim_runtime，以及账户见证补充明确的稳定错账户
+但数值相同、正确同账户共享、换回合/关库重建见证重绑、旧桥五动作副作用前拒绝四类邻界。
+强回归 T-10 `tests/engine/test_game*.py`、T-11 `tests/engine/test_budget*.py`、T-12
+`tests/agents/bots`＋`tests/engine/test_recovery.py`、T-20 `tests/agents/test_base*.py` 及全仓四项，
+再交原独立审查者与架构师终审；不能因支撑补account就宣称旧调用方兼容已验。修复触及
+engine blob，原T-12万局仅保留原SHA历史证据，不再声称依赖树逐字节相同。
+
+本轮仅追加本问题及短报告，05仍v0.7、机器源/PROGRESS不动，无main租约；派工时T-15为唯一
+main合入者，其合入事实仅收到真实回执后另记。本次不记T-15已合，不做付费/模型调用，不把
+内部裁决、协调者测试语义同步、材料静态核准、作者自测或未来源码复审混为一项验收。
