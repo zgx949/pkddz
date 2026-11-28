@@ -36,3 +36,10 @@
 - T-25 已合3756279d并明确释放租约，本次正式派工才授Q-021唯一租约；仅加Q-021事实衔接、
   唯一非T进度及本报告，原业务/测试/配置/依赖/导出/进度继承main，不顺带Q-022。
   本轮精确tip、实际ff-only/main检查及租约释放，在发生后随worker_done记录。
+
+已实际 `git merge --ff-only 3e2adf5c9e96315093fcc227938dbe62ca58cd09`，exit0、Fast-forward，
+合前 main3756279d 干净且为已测 tip 祖先；该 tip 分支及合后 main 四项/文档/diff均exit0：
+format195、ruff通过、mypy67、pytest均2479 passed/62 deselected/0 skipped（26.91s/27.06s），
+2JSON/7情形/4备份规则/30边界与保护核验均通过，两处干净。05/机器源与原审字节不变。
+唯一非T进度为 `docs/PROGRESS.md:38`，原前37行保持；本次事实补记仅同一进度行、
+QUESTIONS与本报告，最终精确记录tip及其分支/main复验和租约释放在发生后随worker_done给出。
