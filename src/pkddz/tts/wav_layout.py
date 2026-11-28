@@ -9,6 +9,12 @@ from pkddz.tts.base import InvalidAudioError
 RIFF_HEADER_BYTES = 12
 CHUNK_HEADER_BYTES = 8
 PCM_FORMAT_BYTES = 16
+EXTRA_SIZE_BYTES = 2
+EXTENSIBLE_EXTRA_BYTES = 22
+EXTENSIBLE_FORMAT_BYTES = PCM_FORMAT_BYTES + EXTRA_SIZE_BYTES + EXTENSIBLE_EXTRA_BYTES
+PCM_FORMAT_TAG = 0x0001
+EXTENSIBLE_FORMAT_TAG = 0xFFFE
+PCM_SUBFORMAT = bytes.fromhex("0100000000001000800000aa00389b71")
 BITS_PER_BYTE = 8
 SUPPORTED_BITS = (8, 16, 24, 32)
 REQUIRED_CHUNKS = (b"fmt ", b"data")
@@ -88,7 +94,7 @@ def _frame_size(source: BinaryIO, chunk: _Chunk) -> int:
     if chunk.size < PCM_FORMAT_BYTES:
         raise InvalidAudioError("WAV 的 fmt 块不完整")
     source.seek(chunk.offset)
-    _format, channels, rate, byte_rate, alignment, bits = struct.unpack(
+    format_tag, channels, rate, byte_rate, alignment, bits = struct.unpack(
         "<HHIIHH", _read_exact(source, PCM_FORMAT_BYTES)
     )
     if bits not in SUPPORTED_BITS or channels <= 0 or rate <= 0:
@@ -96,4 +102,31 @@ def _frame_size(source: BinaryIO, chunk: _Chunk) -> int:
     frame_size: int = channels * (bits // BITS_PER_BYTE)
     if alignment != frame_size or byte_rate != rate * frame_size:
         raise InvalidAudioError("WAV 的 PCM 帧对齐或字节率不符")
+    _validate_format(source, chunk, format_tag, bits)
     return frame_size
+
+
+def _validate_format(
+    source: BinaryIO, chunk: _Chunk, format_tag: int, container_bits: int
+) -> None:
+    if format_tag == PCM_FORMAT_TAG:
+        return
+    if format_tag != EXTENSIBLE_FORMAT_TAG:
+        raise InvalidAudioError("只支持普通或扩展整数 PCM WAV")
+    _validate_extensible(source, chunk, container_bits)
+
+
+def _validate_extensible(source: BinaryIO, chunk: _Chunk, container_bits: int) -> None:
+    if chunk.size < EXTENSIBLE_FORMAT_BYTES:
+        raise InvalidAudioError("WAV 的扩展 fmt 头不完整")
+    extra_size, valid_bits, _channel_mask, subformat = struct.unpack(
+        "<HHI16s", _read_exact(source, EXTRA_SIZE_BYTES + EXTENSIBLE_EXTRA_BYTES)
+    )
+    # Microsoft WAVEFORMATEX/EXTENSIBLE：cbSize 不含自身，至少 22，且须实存。
+    actual_extra_size = chunk.size - PCM_FORMAT_BYTES - EXTRA_SIZE_BYTES
+    if extra_size < EXTENSIBLE_EXTRA_BYTES or extra_size != actual_extra_size:
+        raise InvalidAudioError("WAV 的扩展 cbSize 与实际 fmt 长度不符")
+    if valid_bits > container_bits:
+        raise InvalidAudioError("WAV 的有效采样位数超过容器位数")
+    if subformat != PCM_SUBFORMAT:
+        raise InvalidAudioError("只支持扩展 WAV 的整数 PCM 子格式")
