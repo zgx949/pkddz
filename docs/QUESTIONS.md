@@ -271,7 +271,7 @@ CLI：`pkddz dealset create --seed <str> --count <n> [--out-dir <dir>]`，
 
 ## Q-009 [T-13] 确定性发牌单行 S311 豁免
 
-**架构师裁决：2026-11-28，批准。** 来源：`/Users/lefthand/.orca/bots/bot/q009-s311-ruling.md`，
+**架构师裁决：2026-11-28，批准。** 来源：协调者转交架构师对请求msg_e8d48d06737a的裁决，
 由协调者授权中央文档 worker 集中登记。
 
 仅允许 `tournament/dealset.py` 中 `rng = random.Random(seed)` 这一行添加：
@@ -286,3 +286,26 @@ Q-008 要求同种子可复现，`SystemRandom` 不能播种，会破坏契约�
 
 范围仅此发牌一行。未来 token、request_id、player_token 一律用 `secrets`（05 §4.1），
 任何新的 S311 仍需单独申请；不修改 05 或其他安全用途。
+
+## Q-010 [T-06] DouZero 具名快照检查边界
+
+**架构师裁决：2026-11-28，有条件批准。** 来源：架构师对请求消息
+`msg_c9f83ba8d7d3` 的明确裁决，由协调者转交中央文档 worker 登记。
+
+只对 `tests/oracle/vendor/douzero/` 排除 ruff format、ruff lint 和全仓 AST 扫描，
+不能改官方算法以通过自有规则；以下六项限制须全部满足：
+
+1. 精确目录，不用 `vendor/**`，不改后缀/别名绕过。`tests/oracle` 其余适配器、
+   fixtures、自有测试仍全检。
+2. `SOURCE.md` 写上游 URL、固定提交 `718a5c920bf3361e34178a38f3b80458e176b351`、
+   5 文件原始/本地路径对照、每文件 SHA-256、Apache-2.0。`LICENSE` 原文与文件头保留。
+   若确为 import 必需的最小改动，逐处记录并给改后 hash，能不改就不改。
+3. 自有完整性测试读取清单、复算 hash，缺文件/改动必须失败。
+4. 防吞回归：ruff `extend-exclude` 与 AST 排除对 vendor 的内容一致且正好这一具名
+   路径；临时第一方违规样例放 vendor 之外的 `tests/oracle`，必须仍被检出。
+5. `src` 不得 import vendor；vendor 仅供 `tests/oracle`、不进 `mypy src`/运行依赖，
+   不装 torch 或 rlcard。
+6. `pyproject.toml` 与 `tests/code_rules_checker.py` 的精确改动由协调者指定单一
+   worker；不全局放宽，不扩大到整个 `tests/oracle`。
+
+差分出现不可解释项仍保留测试失败并报告，不调整对拍口径；该检查豁免不是行为差异许可。
