@@ -9,7 +9,7 @@ export type WireContracts =
   | OverlayPayload
   | OverrideFile
   | WsMessage;
-export type Event = (
+export type Event =
   | GameCreated
   | Dealt
   | TurnStarted
@@ -19,11 +19,7 @@ export type Event = (
   | TurnSuspended
   | TurnResumed
   | GameFinished
-  | GameForfeited
-) & {
-  type: string;
-  [k: string]: unknown;
-};
+  | GameForfeited;
 export type NonNegative = number;
 export type GameId = string;
 export type DealId = string;
@@ -224,7 +220,7 @@ export interface GameCreated {
   payload: GameCreatedPayload;
   seq: NonNegative;
   ts: Ts;
-  type?: Type;
+  type: Type;
 }
 /**
  * 保存牌组、轮座、选手及规则版本等建局事实。
@@ -260,7 +256,7 @@ export interface Dealt {
   payload: DealtPayload;
   seq: NonNegative;
   ts: Ts1;
-  type?: Type1;
+  type: Type1;
 }
 /**
  * 保存三家手牌及已包含于地主手牌的公开底牌。
@@ -279,7 +275,7 @@ export interface TurnStarted {
   payload: TurnStartedPayload;
   seq: NonNegative;
   ts: Ts2;
-  type?: Type2;
+  type: Type2;
 }
 /**
  * 保存回合首出 / 跟牌条件及预算快照。
@@ -319,7 +315,7 @@ export interface ToolCalled {
   payload: ToolCalledPayload;
   seq: NonNegative;
   ts: Ts3;
-  type?: Type3;
+  type: Type3;
 }
 /**
  * 保存一次工具调用的事实，参数容器递归冻结。
@@ -341,7 +337,7 @@ export interface ActionRejected {
   payload: ActionRejectedPayload;
   seq: NonNegative;
   ts: Ts4;
-  type?: Type4;
+  type: Type4;
 }
 /**
  * 记录提交被拒绝的事实，不在折叠时执行判罚。
@@ -364,7 +360,7 @@ export interface ActionPlayed {
   payload: ActionPlayedPayload;
   seq: NonNegative;
   ts: Ts5;
-  type?: Type5;
+  type: Type5;
 }
 /**
  * 保存被接受的动作、具体牌及不参与规则运算的演出信息。
@@ -388,7 +384,7 @@ export interface TurnSuspended {
   payload: TurnSuspendedPayload;
   seq: NonNegative;
   ts: Ts6;
-  type?: Type6;
+  type: Type6;
 }
 /**
  * 记录平台或人工暂停的原因。
@@ -407,7 +403,7 @@ export interface TurnResumed {
   payload: TurnResumedPayload;
   seq: NonNegative;
   ts: Ts7;
-  type?: Type7;
+  type: Type7;
 }
 /**
  * 记录原回合恢复，不创建新回合。
@@ -424,7 +420,7 @@ export interface GameFinished {
   payload: GameFinishedPayload;
   seq: NonNegative;
   ts: Ts8;
-  type?: Type8;
+  type: Type8;
 }
 /**
  * 记录已结算的正常结束结果；分数原样保留。
@@ -446,7 +442,7 @@ export interface GameForfeited {
   payload: GameForfeitedPayload;
   seq: NonNegative;
   ts: Ts9;
-  type?: Type9;
+  type: Type9;
 }
 /**
  * 记录外部判罚的结果，不重新执行计分或判罚。
@@ -649,7 +645,13 @@ export interface PauseClip {
   start_ms: number;
   track: "pause";
 }
-export interface PausePayload {}
+export interface PausePayload {
+  /**
+   * This interface was referenced by `PausePayload`'s JSON-Schema definition
+   * via the `patternProperty` ".*".
+   */
+  [k: string]: never;
+}
 export interface Marker {
   kind: "highlight";
   label: string;

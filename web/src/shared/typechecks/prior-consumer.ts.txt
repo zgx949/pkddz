@@ -1,0 +1,83 @@
+import type { Clip, Event, RefereeView, JsonValue, OverlayPayload, NonPassMove, WireMove, OverrideEdit, WsMessage, Timeline, Marker } from './types';
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Assert<T extends true> = T;
+type IsAny<T> = 0 extends (1 & T) ? true : false;
+type Tracks = Assert<Equal<Clip['track'],'camera'|'anim:0'|'anim:1'|'anim:2'|'fx'|'overlay'|'subtitle'|'audio:0'|'audio:1'|'audio:2'|'sfx'|'pause'>>;
+type Ops = Assert<Equal<OverrideEdit['op'],'set_camera'|'set_taunt'|'insert_pause'|'slowmo'|'set_think_ms'|'add_marker'>>;
+type Ws = Assert<Equal<WsMessage['type'],'playhead'|'camera_override'|'load'|'event'>>;
+type EventTags = Assert<Equal<Event['type'],'GameCreated'|'Dealt'|'TurnStarted'|'ToolCalled'|'ActionRejected'|'ActionPlayed'|'TurnSuspended'|'TurnResumed'|'GameFinished'|'GameForfeited'>>;
+type Scores = Assert<Equal<OverlayPayload['scores'],[number,number,number]>>;
+type Seats = Assert<Equal<Timeline['seats']['length'],3>>;
+type NonPass = Assert<Equal<NonPassMove['kind'],Exclude<WireMove['kind'],'pass'>>>;
+type RefJson = Assert<Equal<RefereeView['agents'][string],JsonValue>>;
+type NoAny = Assert<Equal<IsAny<JsonValue>,false>>;
+type NoUnknown = Assert<Equal<unknown extends JsonValue ? true:false,false>>;
+type Sfx = Assert<Equal<Extract<Clip,{track:'sfx'}>['payload'],Record<string,JsonValue>>>;
+export type Tests = [Tracks, Ops, Ws, EventTags, Scores, Seats, NonPass, RefJson, NoAny, NoUnknown, Sfx];
+
+export const tracks: Clip[] = [
+  {id:'c',event_seq:0,start_ms:0,duration_ms:1,track:'camera',payload:{preset:'wide',transition_ms:0}},
+  {id:'a0',event_seq:0,start_ms:0,duration_ms:1,track:'anim:0',payload:{anim:'idle'}},
+  {id:'a1',event_seq:0,start_ms:0,duration_ms:1,track:'anim:1',payload:{anim:'think'}},
+  {id:'a2',event_seq:0,start_ms:0,duration_ms:1,track:'anim:2',payload:{anim:'play_card'}},
+  {id:'f',event_seq:0,start_ms:0,duration_ms:1,track:'fx',payload:{fx:'bomb'}},
+  {id:'o',event_seq:0,start_ms:0,duration_ms:1,track:'overlay',payload:{status:'CREATED',landlord_seat:0,seat:null,turn_id:null,hands:{'0':'','1':'','2':''},cards_left:{'0':0,'1':0,'2':0},scores:[0,0,0],last_move:null}},
+  {id:'s',event_seq:0,start_ms:0,duration_ms:1,track:'subtitle',payload:{seat:0,text:'hello'}},
+  {id:'au0',event_seq:0,start_ms:0,duration_ms:1,track:'audio:0',payload:{src:'a.wav',envelope:'a.json'}},
+  {id:'au1',event_seq:0,start_ms:0,duration_ms:1,track:'audio:1',payload:{src:'a.wav',envelope:'a.json'}},
+  {id:'au2',event_seq:0,start_ms:0,duration_ms:1,track:'audio:2',payload:{src:'a.wav',envelope:'a.json'}},
+  {id:'sfx',event_seq:0,start_ms:0,duration_ms:1,track:'sfx',payload:{nested:[null,true,1,{text:'json'}]}},
+  {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:{}},
+];
+export const edits: OverrideEdit[] = [
+  {op:'set_camera',event_seq:0,preset:'top'}, {op:'set_taunt',event_seq:0,text:''},
+  {op:'insert_pause',event_seq:0,after:true,duration_ms:1}, {op:'slowmo',event_seq:0,rate:0.5},
+  {op:'set_think_ms',event_seq:0,duration_ms:1}, {op:'add_marker',event_seq:0,label:''},
+];
+export function consumeEvent(e: Event) {
+  switch(e.type) {
+    case 'GameCreated': return e.payload.deal_id;
+    case 'Dealt': return e.payload.bottom[2];
+    case 'TurnStarted': return e.payload.budget.queries_left;
+    case 'ToolCalled': return e.payload.args;
+    case 'ActionRejected': return e.payload.attempts_left;
+    case 'ActionPlayed': return e.payload.move.text;
+    case 'TurnSuspended': return e.payload.cause;
+    case 'TurnResumed': return e.payload.turn_id;
+    case 'GameFinished': return e.payload.scores[2];
+    case 'GameForfeited': return e.payload.fault_agent;
+    default: {const impossible: never = e;return impossible;}
+  }
+}
+export const messages: WsMessage[] = [
+  {type:'playhead',game_id:'g',timeline_rev:1,playing:false,t_ms:0,rate:1,sent_at:0},
+  {type:'camera_override',camera:null}, {type:'load',game_id:'g',timeline_rev:1},
+  {type:'event',game_id:'g',event:{type:'TurnResumed',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1}}},
+];
+// @ts-expect-error missing required Event discriminator
+export const missingType: Event = {game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1}};
+// @ts-expect-error discriminant/payload mismatch
+export const wrongEvent: Event = {type:'TurnResumed',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{tool:'bad'}};
+// @ts-expect-error wrong camera payload
+export const wrongTrack: Clip = {id:'c',event_seq:0,start_ms:0,duration_ms:1,track:'camera',payload:{anim:'idle'}};
+// @ts-expect-error tuple too short
+export const shortScores: OverlayPayload['scores'] = [0,0];
+// @ts-expect-error tuple too long
+export const longScores: OverlayPayload['scores'] = [0,0,0,0];
+// @ts-expect-error forbidden pass
+export const pass: NonPassMove = {kind:'pass',main_rank:-1,length:1,text:'PASS'};
+// @ts-expect-error missing marker kind despite default
+export const missingKind: Marker = {t_ms:0,label:''};
+// @ts-expect-error recursive JSON rejects function
+export const wrongJson: JsonValue = {nested:[{function:()=>0}]};
+// @ts-expect-error wrong sfx value
+export const wrongSfx: Extract<Clip,{track:'sfx'}>['payload'] = {nested:new Date()};
+// @ts-expect-error wrong override branch payload
+export const wrongEdit: OverrideEdit = {op:'set_camera',event_seq:0,text:'x'};
+// @ts-expect-error required WS property
+export const wrongMessage: WsMessage = {type:'load',game_id:'g'};
+// @ts-expect-error forbidden null
+export const wrongNull: WsMessage = {type:'load',game_id:null,timeline_rev:1};
+// @ts-expect-error extra closed message property
+export const extraWs: WsMessage = {type:'load',game_id:'g',timeline_rev:1,extra:true};

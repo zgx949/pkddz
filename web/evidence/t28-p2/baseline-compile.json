@@ -1,0 +1,90 @@
+[
+  {
+    "input": "suspected-holes.ts",
+    "source_sha256": "55f70ac866644c8da0580725ee9c1ede167e8380f3fcf4665d47fbbc51fc8607",
+    "adapted_sha256": "a3d27ae47eb531477766c35e067f35014bd2815894f6a0953f0704aabd2cc9f4",
+    "command": [
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.bin/tsc",
+      "--strict",
+      "--noUncheckedIndexedAccess",
+      "--noEmit",
+      "--target",
+      "ES2022",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--skipLibCheck",
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.cache/t28-p2-baseline/suspected-holes.ts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "input": "expected-rejections.ts",
+    "source_sha256": "61a147dd1308aa64549e153bf806ff9ab9ff0c2bef7e25b8e86ff85f750c629c",
+    "adapted_sha256": "ae86faaf1c1b2291fbf1636c9f8f8a29dcda029b0e5271e416bec28c1545ea33",
+    "command": [
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.bin/tsc",
+      "--strict",
+      "--noUncheckedIndexedAccess",
+      "--noEmit",
+      "--target",
+      "ES2022",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--skipLibCheck",
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.cache/t28-p2-baseline/expected-rejections.ts"
+    ],
+    "exit": 2,
+    "stdout": "web/node_modules/.cache/t28-p2-baseline/expected-rejections.ts(2,1): error TS2578: Unused '@ts-expect-error' directive.\nweb/node_modules/.cache/t28-p2-baseline/expected-rejections.ts(4,1): error TS2578: Unused '@ts-expect-error' directive.\nweb/node_modules/.cache/t28-p2-baseline/expected-rejections.ts(6,1): error TS2578: Unused '@ts-expect-error' directive.\nweb/node_modules/.cache/t28-p2-baseline/expected-rejections.ts(8,1): error TS2578: Unused '@ts-expect-error' directive.\nweb/node_modules/.cache/t28-p2-baseline/expected-rejections.ts(10,1): error TS2578: Unused '@ts-expect-error' directive.\n",
+    "stderr": ""
+  },
+  {
+    "input": "compile-types.ts",
+    "source_sha256": "00379b740dfc2ff961047dca0833d6101b31b21d103393f55a06a624100d9c00",
+    "adapted_sha256": "1416447b869f8c97377097f0ad663381959affe751f2933b64be3dfa58d0c501",
+    "command": [
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.bin/tsc",
+      "--strict",
+      "--noUncheckedIndexedAccess",
+      "--noEmit",
+      "--target",
+      "ES2022",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--skipLibCheck",
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.cache/t28-p2-baseline/compile-types.ts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "input": "real-samples.ts",
+    "source_sha256": "023a199684bad78b918223901e78b773bc33a31de918ba1dd1b5fdc34938f75f",
+    "adapted_sha256": "7c3c0bfbc3f37486be17b1056718f717e6a55331875c4d764b50df57fd0b573a",
+    "command": [
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.bin/tsc",
+      "--strict",
+      "--noUncheckedIndexedAccess",
+      "--noEmit",
+      "--target",
+      "ES2022",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--skipLibCheck",
+      "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.cache/t28-p2-baseline/real-samples.ts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

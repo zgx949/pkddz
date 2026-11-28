@@ -1,0 +1,7 @@
+import type { Clip, Event, RefereeView, WsMessage } from './types';
+export const pause: Clip = {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:{}};
+export const sfx: Clip = {id:'s',event_seq:0,start_ms:0,duration_ms:1,track:'sfx',payload:{nested:[null,true,1,{text:'json'}]}};
+export const camera: Clip = {id:'c',event_seq:0,start_ms:0,duration_ms:1,track:'camera',payload:{preset:'wide',transition_ms:0}};
+export const tool: Event = {type:'ToolCalled',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1,seat:0,tool:'query',args:{nested:[null,true,1,{text:'json'}]},ok:true,ms:0}};
+export const message: WsMessage = {type:'event',game_id:'g',event:{type:'TurnResumed',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1}}};
+export const referee: RefereeView = {agents:{nested:[null,true,1,{text:'json'}]},bottom_cards:[],budget:{queries_left:1,submits_left:1,time_left_ms:0,extra:true},game_id:'g',hands:null,history:[],landlord_seat:0,result:null,seat_map:{},status:'CREATED',turn_id:null,extra:true};

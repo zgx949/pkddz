@@ -1,0 +1,9 @@
+import type { Event, WsMessage } from './types';
+// @ts-expect-error nested Event envelope is closed, like a direct Event literal
+export const nestedExtra: WsMessage = {type:'event',game_id:'g',event:{type:'TurnResumed',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1},extra:true}};
+// @ts-expect-error a discriminator is required despite the individual model defaults
+export const missingType: Event = {game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1}};
+// @ts-expect-error an unknown discriminator must not select a branch
+export const wrongType: Event = {type:'Other',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1}};
+// @ts-expect-error recursive JSON still rejects functions
+export const invalidToolArgs: Event = {type:'ToolCalled',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1,seat:0,tool:'query',args:{nested:[()=>0]},ok:true,ms:0}};

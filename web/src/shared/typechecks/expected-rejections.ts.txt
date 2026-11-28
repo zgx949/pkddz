@@ -1,0 +1,11 @@
+import type { Clip, Event } from './types';
+// @ts-expect-error invalid wire shape should be rejected
+export const extraEvent: Event = {type:'TurnResumed',game_id:'g',seq:0,ts:'2026-11-28T00:00:00Z',game_clock_ms:0,payload:{turn_id:1},extra:true};
+// @ts-expect-error invalid wire shape should be rejected
+export const pauseNumber: Clip = {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:123};
+// @ts-expect-error invalid wire shape should be rejected
+export const pauseString: Clip = {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:'bad'};
+// @ts-expect-error invalid wire shape should be rejected
+export const pauseArray: Clip = {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:[]};
+// @ts-expect-error invalid wire shape should be rejected
+export const pauseExtra: Clip = {id:'p',event_seq:0,start_ms:0,duration_ms:1,track:'pause',payload:{duration_ms:1}};
