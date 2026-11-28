@@ -17,7 +17,9 @@ def openai_usage(raw: JsonObject) -> Usage | None:
     usage = finite_object(raw.get("usage"))
     prompt = finite_object(usage.get("prompt_tokens_details"))
     output = usage.get("completion_tokens_details")
-    if _has_charge(prompt, ("audio_tokens", "image_tokens", "cache_write_tokens")):
+    if _has_charge(
+        prompt, ("audio_tokens", "image_tokens", "cache_write_tokens")
+    ) or raw.get("service_tier") not in (None, "default"):
         return None
     if isinstance(output, dict) and _has_charge(output, ("audio_tokens",)):
         return None
@@ -36,6 +38,8 @@ def anthropic_usage(raw: JsonObject) -> Usage | None:
     usage = finite_object(raw.get("usage"))
     if count(usage.get("cache_creation_input_tokens")) != 0:
         return None
+    if usage.get("service_tier") not in (None, "standard"):
+        return None
     if usage.get("server_tool_use") or usage.get("speed") == "fast":
         return None
     cached = count(usage.get("cache_read_input_tokens"))
@@ -49,6 +53,8 @@ def anthropic_usage(raw: JsonObject) -> Usage | None:
 def gemini_usage(raw: JsonObject) -> Usage | None:
     """prompt 包含 cached；候选与 thoughts 相加，每项仅计费一次。"""
     usage = finite_object(raw.get("usageMetadata"))
+    if usage.get("trafficType") not in (None, "ON_DEMAND"):
+        return None
     if usage.get("toolUsePromptTokenCount", 0) != 0:
         return None
     prompt = count(usage.get("promptTokenCount"))

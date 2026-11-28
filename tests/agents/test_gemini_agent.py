@@ -68,3 +68,7 @@ test_pruned_signature = (
 test_echoed_secret = (
     sdk_integration.test_echoed_credential_never_reaches_sql_wal_or_logs
 )
+
+test_unpriced_tier = (
+    sdk_edge_contract.test_unpriced_service_dimension_marks_cost_incomplete
+)

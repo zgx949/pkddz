@@ -157,3 +157,16 @@ async def test_raw_usage_cannot_be_coerced_by_sdk_models(adapter, value):
     response = await adapter.provider.complete(adapter.request())
     assert response.usage is None and response.calls == ()
     assert len(adapter.requests) == 1
+
+
+async def test_unpriced_service_dimension_marks_cost_incomplete(adapter):
+    document = reply(adapter.name, [invocation()], text="unknown billing tier")
+    if adapter.name == "openai":
+        document["service_tier"] = "priority"
+    elif adapter.name == "anthropic":
+        document["usage"]["service_tier"] = "priority"
+    else:
+        document["usageMetadata"]["trafficType"] = "PROVISIONED_THROUGHPUT"
+    adapter.script.append((200, document))
+    response = await adapter.provider.complete(adapter.request())
+    assert response.usage is None and response.calls == ()
