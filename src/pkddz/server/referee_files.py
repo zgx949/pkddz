@@ -1,12 +1,15 @@
 """T24 本机文件 IO：目录 fd、拒绝 symlink、覆盖原子发布与版本互斥。"""
 
+import errno
 import fcntl
 import json
+import logging
 import os
 import re
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,6 +19,32 @@ from pkddz.server.referee_models import Overrides, RefereeError
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
+_LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _Backup:
+    name: str | None = None
+    identity: tuple[int, int] | None = None
+
+
+class OverrideWriteError(OSError):
+    """保留原始故障及有界恢复诊断；不把本机路径/异常输入写入 HTTP。"""
+
+    def __init__(
+        self,
+        original: OSError,
+        backup: _Backup,
+        *,
+        uncertain: bool = False,
+        recovery: tuple[OSError, ...] = (),
+    ) -> None:
+        """记录发布失败和所有恢复/清理错误，不以二次故障掩盖原故障。"""
+        super().__init__("Override write failed")
+        self.original = original
+        self.recovery = recovery
+        self.uncertain = uncertain
+        self.had_backup = backup.name is not None
 
 
 def require_id(value: str) -> str:
@@ -87,19 +116,138 @@ def override_lock(descriptor: int, game_id: str) -> Iterator[None]:
 
 
 def write_overrides(descriptor: int, game_id: str, document: Overrides) -> None:
-    """写临时文件、fsync、原子 replace；失败时原覆盖仍可读，不触及 SQLite。"""
+    """Q021：发布同步失败则恢复旧 inode；不可核验的恢复必须隔离。
+
+    仅保证当前运行时可见回滚；恢复后的目录 fsync 失败不证明崩溃持久性。
+    调用方须持有同局锁，GET 也遵守此锁，不观察备份/回滚中间状态。
+    """
     require_id(game_id)
+    temporary = _stage_document(descriptor, document)
+    backup = _replace_document(descriptor, game_id, temporary)
+    try:
+        os.fsync(descriptor)
+    except OSError as error:
+        raise _restore(descriptor, game_id, backup, error) from error
+    errors: list[OSError] = []
+    _release_backup(descriptor, backup, errors)
+
+
+def _stage_document(descriptor: int, document: Overrides) -> str:
     temporary = f".override-{uuid4().hex}.tmp"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     target = os.open(temporary, flags, 0o600, dir_fd=descriptor)
     try:
         _write_document(target, document)
+    except OSError as error:
+        errors: list[OSError] = []
+        _cleanup_stage(descriptor, temporary, errors)
+        raise OverrideWriteError(error, _Backup(), recovery=tuple(errors)) from error
+    return temporary
+
+
+def _replace_document(descriptor: int, game_id: str, temporary: str) -> _Backup:
+    backup = _Backup()
+    try:
+        backup = _backup(descriptor, game_id)
         os.replace(
             temporary, f"{game_id}.json", src_dir_fd=descriptor, dst_dir_fd=descriptor
         )
+    except OSError as error:
+        errors: list[OSError] = []
+        _cleanup_stage(descriptor, temporary, errors)
+        _release_backup(descriptor, backup, errors)
+        raise OverrideWriteError(error, backup, recovery=tuple(errors)) from error
+    return backup
+
+
+def _backup(descriptor: int, game_id: str) -> _Backup:
+    target = f"{game_id}.json"
+    try:
+        metadata = os.stat(target, dir_fd=descriptor, follow_symlinks=False)
+    except FileNotFoundError:
+        return _Backup()
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+        raise OSError(errno.EIO, "Invalid override inode")
+    name = f".override-{game_id}-{uuid4().hex}.bak"
+    os.link(
+        target,
+        name,
+        src_dir_fd=descriptor,
+        dst_dir_fd=descriptor,
+        follow_symlinks=False,
+    )
+    return _Backup(name, (metadata.st_dev, metadata.st_ino))
+
+
+def _restore(
+    descriptor: int, game_id: str, backup: _Backup, original: OSError
+) -> OverrideWriteError:
+    _LOGGER.error(
+        "Override publication directory sync failed: %s errno=%s",
+        type(original).__name__,
+        original.errno,
+    )
+    errors: list[OSError] = []
+    try:
+        _restore_visible(descriptor, game_id, backup)
+        _verify_restored(descriptor, game_id, backup)
+    except OSError as error:
+        errors.append(error)
+        _LOGGER.error(
+            "Override visible rollback failed: %s errno=%s",
+            type(error).__name__,
+            error.errno,
+        )
+        return OverrideWriteError(
+            original, backup, uncertain=True, recovery=tuple(errors)
+        )
+    try:
         os.fsync(descriptor)
-    finally:
+    except OSError as error:
+        errors.append(error)
+        _LOGGER.error(
+            "Override rollback visible; directory durability failed: %s",
+            type(error).__name__,
+        )
+    return OverrideWriteError(original, backup, recovery=tuple(errors))
+
+
+def _restore_visible(descriptor: int, game_id: str, backup: _Backup) -> None:
+    target = f"{game_id}.json"
+    if backup.name is None:
+        os.unlink(target, dir_fd=descriptor)
+        return
+    os.replace(backup.name, target, src_dir_fd=descriptor, dst_dir_fd=descriptor)
+
+
+def _verify_restored(descriptor: int, game_id: str, backup: _Backup) -> None:
+    try:
+        metadata = os.stat(f"{game_id}.json", dir_fd=descriptor, follow_symlinks=False)
+    except FileNotFoundError:
+        if backup.identity is None:
+            return
+        raise
+    if (metadata.st_dev, metadata.st_ino) != backup.identity:
+        raise OSError(errno.EIO, "Override rollback verification failed")
+
+
+def _release_backup(descriptor: int, backup: _Backup, errors: list[OSError]) -> None:
+    if backup.name is None:
+        return
+    try:
+        os.unlink(backup.name, dir_fd=descriptor)
+    except OSError as error:
+        errors.append(error)
+        _LOGGER.error(
+            "Override backup retained after cleanup failure: %s", type(error).__name__
+        )
+
+
+def _cleanup_stage(descriptor: int, temporary: str, errors: list[OSError]) -> None:
+    try:
         _remove_staging(descriptor, temporary)
+    except OSError as error:
+        errors.append(error)
 
 
 def _write_document(descriptor: int, document: Overrides) -> None:

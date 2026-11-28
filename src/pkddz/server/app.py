@@ -2,6 +2,7 @@
 
 import sqlite3
 from dataclasses import dataclass
+from functools import partial
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,12 +14,15 @@ from starlette.types import ASGIApp, Lifespan
 from pkddz.engine import FoldError, GameBoundaryError, ObservationError
 from pkddz.server.referee_api import RefereeApi, create_referee_router
 from pkddz.server.referee_auth import RefereeAuthenticator
+from pkddz.server.referee_events import EventSource
 from pkddz.server.referee_models import (
     LocalResources,
+    OverrideUncertainError,
     RefereeAuth,
     RefereeError,
     RefereeResources,
 )
+from pkddz.server.referee_store import game_state, game_states
 from pkddz.server.ws import SyncHandshake, SyncHub, create_sync_router
 from pkddz.store import StoreError
 
@@ -54,6 +58,10 @@ async def _domain_error(request: Request, error: Exception) -> JSONResponse:
     del request
     if not isinstance(error, RefereeError):
         return JSONResponse({"detail": "Resource unavailable"}, status_code=503)
+    if isinstance(error, OverrideUncertainError):
+        return JSONResponse(
+            {"detail": "Override publication outcome uncertain"}, status_code=503
+        )
     headers = None
     if error.status == HTTP_401_UNAUTHORIZED:
         headers = {"WWW-Authenticate": "Bearer"}
@@ -84,7 +92,11 @@ def create_app(
         extensions = AppExtensions()
     app = FastAPI(lifespan=extensions.lifespan)
     authenticator = RefereeAuthenticator(config.auth)
-    hub = SyncHub((config.auth.token, *config.auth.secrets))
+    source = EventSource(
+        partial(game_state, config.referee.database),
+        partial(game_states, config.referee.database),
+    )
+    hub = SyncHub((config.auth.token, *config.auth.secrets), source)
     app.state.sync_hub = hub
     api = RefereeApi(config.referee, config.local, config.auth, hub)
     app.include_router(create_referee_router(api, authenticator))

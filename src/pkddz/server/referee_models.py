@@ -24,6 +24,14 @@ class RefereeError(ValueError):
         self.status = status
 
 
+class OverrideUncertainError(RefereeError):
+    """Q021 唯一批准的发布不确定静态响应。"""
+
+    def __init__(self) -> None:
+        """不输出异常输入、路径、凭证或未冻结状态字段。"""
+        super().__init__(503, "Override publication outcome uncertain")
+
+
 class _Input(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
 
@@ -136,6 +144,8 @@ class LocalResources:
     overrides: Path
     audio: Path
     audio_hashes: frozenset[str] = frozenset()
+    # 启动配置持有进程内隔离状态；同一资源组重建 app 也不能忘记磁盘写失败。
+    uncertain_games: set[str] = field(default_factory=set, repr=False, compare=False)
 
 
 @dataclass(frozen=True)

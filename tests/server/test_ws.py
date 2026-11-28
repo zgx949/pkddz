@@ -1,5 +1,5 @@
 import pytest
-from referee_support import AUTH, PLAYER, TOKEN, harness, initial_events
+from referee_support import AUTH, EVENT, PLAYER, TOKEN, harness
 from starlette.testclient import TestClient, WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
@@ -192,15 +192,28 @@ def test_server_events_only_directors_and_no_director_control_echo(setup):
     ):
         director.send_json(messages()[0])
         assert stage.receive_json() == messages()[0]
-        client.portal.call(app.state.sync_hub.publish_event, initial_events()[0])
+        assert (
+            client.post("/referee/games/g_test/suspend", headers=AUTH).status_code
+            == 200
+        )
+        committed = client.get(
+            "/referee/games/g_test/events?from_seq=3", headers=AUTH
+        ).json()[0]
+        client.portal.call(
+            app.state.sync_hub.publish_event, EVENT.validate_python(committed)
+        )
         received = director.receive_json()  # no control echo preceding event
         assert received == {
             "type": "event",
             "game_id": "g_test",
-            "event": initial_events()[0].model_dump(mode="json"),
+            "event": committed,
         }
         director.send_json(messages()[3])
         assert stage.receive_json() == messages()[3]  # no private event preceding load
+        assert (
+            client.post("/referee/games/g_test/resume", headers=AUTH).status_code == 200
+        )
+        assert director.receive_json()["event"]["seq"] == 4  # no duplicate seq=3
 
 
 def test_real_suspend_resume_pushes_persisted_events_to_all_directors(setup):

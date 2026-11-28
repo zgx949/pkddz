@@ -17,6 +17,7 @@ from pkddz.server.referee_models import (
     RefereeResources,
     ResourceId,
 )
+from pkddz.server.referee_quarantine import OverrideQuarantine
 from pkddz.server.referee_store import (
     game_state,
     games,
@@ -46,7 +47,11 @@ class RefereeApi:
         self._local = local
         self._secrets = (auth.token, *auth.secrets)
         self._hub = hub
-        self._timeline = RefereeTimeline(resources.timeline, local.overrides)
+        self._timeline = RefereeTimeline(
+            resources.timeline,
+            local.overrides,
+            OverrideQuarantine(local.uncertain_games),
+        )
 
     def _response(self, value: object) -> JSONResponse:
         clean = redact(_JSON.validate_python(value), secrets=self._secrets)
@@ -89,30 +94,30 @@ class RefereeApi:
         self, game_id: str, action: Literal["suspend", "resume"]
     ) -> JSONResponse:
         previous = game_state(self._resources.database, game_id)
+        await self._hub.observe(previous)
         control = self._resources.control
         if control is None:
             raise RefereeError(503, "Game control unavailable")
         state = await control(game_id, action)
-        self._check_control(game_id, state)
-        await self._publish_new(state, len(previous.events))
+        state = self._check_control(game_id, state)
+        await self._hub.publish_committed(state)
         return self._response(referee_view(self._resources, state))
 
-    def _check_control(self, game_id: str, state: GameState) -> None:
+    def _check_control(self, game_id: str, state: GameState) -> GameState:
         persisted = game_state(self._resources.database, game_id)
-        if persisted != state:
+        if persisted.events[: len(state.events)] != state.events:
             raise RefereeError(503, "Invalid trusted game control result")
-
-    async def _publish_new(self, state: GameState, from_seq: int) -> None:
-        for event in state.events[from_seq:]:
-            await self._hub.publish_event(event)
+        return persisted
 
     async def timeline(self, game_id: ResourceId) -> JSONResponse:
         """GET timeline：仅使用已挂载真实编译器，不生成示例替身。"""
+        self._timeline.check(game_id)
         game_state(self._resources.database, game_id)
         return self._response(await self._timeline.read(game_id))
 
     async def overrides(self, game_id: ResourceId, document: Overrides) -> JSONResponse:
         """PUT overrides：验证真实 event_seq，只保存覆盖文件并返回新 rev。"""
+        self._timeline.check(game_id)
         state = game_state(self._resources.database, game_id)
         self._check_edits(state, document)
         result = await self._timeline.save(game_id, document)

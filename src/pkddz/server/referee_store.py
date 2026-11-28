@@ -100,3 +100,11 @@ def _track(resources: RefereeResources, track_id: str, name: str) -> JsonObject:
 def _require_database(path: Path) -> None:
     if not path.is_file():
         raise RefereeError(503, "Database unavailable")
+
+
+def game_states(database: Path) -> tuple[GameState, ...]:
+    """取得首次导演连接时的已提交历史边界，不创建缺失数据库。"""
+    _require_database(database)
+    with closing(open_database(database)) as connection:
+        records = list_games(connection)
+    return tuple(game_state(database, record.id) for record in records)

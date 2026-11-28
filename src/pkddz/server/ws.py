@@ -2,6 +2,7 @@
 
 import asyncio
 import hmac
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -9,23 +10,24 @@ from enum import StrEnum
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
-from starlette.websockets import WebSocketState
 
-from pkddz.engine import Event
+from pkddz.engine import Event, GameState
 from pkddz.server.referee_auth import (
     RefereeAuthenticator,
     bearer,
     check_origin,
     local_peer,
 )
+from pkddz.server.referee_events import EventJournal, EventSource
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.ws_models import DIRECTOR_MESSAGE, decode_message
+from pkddz.server.ws_transport import SocketSender
 from pkddz.store import JsonObject, redact
 
 _PROTOCOL = "pkddz-sync.v1"
 _AUTH_PREFIX = "pkddz-auth."
 _MAX_MESSAGE = 16384
-_SEND_TIMEOUT = 2.0
+_LOGGER = logging.getLogger(__name__)
 
 
 class Role(StrEnum):
@@ -104,11 +106,16 @@ def _require_local_stage(socket: WebSocket) -> None:
 class SyncHub:
     """单 app 有序扇出；可变成员只管理连接生命周期，不保存比赛事实。"""
 
-    def __init__(self, secrets: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self, secrets: tuple[str, ...] = (), source: EventSource | None = None
+    ) -> None:
         """共享发送锁保证多个导演并发发送时所有舞台接收顺序相同。"""
         self._clients: dict[WebSocket, Role] = {}
         self._lock = asyncio.Lock()
         self._secrets = secrets
+        self._journal = EventJournal(source)
+        self._sender = SocketSender()
+        self._publishing: set[asyncio.Task[None]] = set()
 
     @property
     def connection_count(self) -> int:
@@ -118,6 +125,8 @@ class SyncHub:
     async def join(self, socket: WebSocket, identity: SyncIdentity) -> None:
         """完成握手并登记；凭证子协议永不回显。"""
         async with self._lock:
+            if identity.role == Role.DIRECTOR:
+                self._journal.anchor()
             await socket.accept(subprotocol=identity.subprotocol)
             self._clients[socket] = identity.role
 
@@ -132,32 +141,61 @@ class SyncHub:
 
     async def publish_event(self, event: Event) -> None:
         """可信引擎在事务提交后调用；全知事件仅发给导演。"""
-        await self._publish(
-            {
+        task = asyncio.create_task(self._commit_event(event))
+        await self._await_publication(task)
+
+    async def observe(self, state: GameState) -> None:
+        """控制执行前登记可信历史起点，不持锁调用外部控制器。"""
+        async with self._lock:
+            self._journal.observe(state)
+
+    async def publish_committed(self, state: GameState) -> None:
+        """HTTP 与外部事件 hook 共用逐局完整前缀游标。"""
+        task = asyncio.create_task(self._commit_state(state))
+        await self._await_publication(task)
+
+    async def _await_publication(self, task: asyncio.Task[None]) -> None:
+        self._publishing.add(task)
+        task.add_done_callback(self._publication_done)
+        # 请求取消不能截断已经开始的 fanout，导致重试重复或漏掉健康成员。
+        await asyncio.shield(task)
+
+    def _publication_done(self, task: asyncio.Task[None]) -> None:
+        self._publishing.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            _LOGGER.error("Committed event publication failed")
+
+    async def _commit_event(self, event: Event) -> None:
+        async with self._lock:
+            prefix = self._journal.committed(event)
+            await self._emit_events(self._journal.suffix(prefix))
+
+    async def _commit_state(self, state: GameState) -> None:
+        async with self._lock:
+            await self._emit_events(self._journal.pending(state))
+
+    async def _emit_events(self, events: tuple[Event, ...]) -> None:
+        for event in events:
+            message: JsonObject = {
                 "type": "event",
                 "game_id": event.game_id,
                 "event": event.model_dump(mode="json"),
-            },
-            Role.DIRECTOR,
-        )
+            }
+            await self._fanout(message, Role.DIRECTOR)
+            self._journal.record(event)
 
     async def _publish(self, message: JsonObject, role: Role) -> None:
-        clean = redact(message, secrets=self._secrets)
         async with self._lock:
-            recipients = [
-                socket for socket, value in self._clients.items() if value == role
-            ]
-            for socket in recipients:
-                await self._send(socket, clean)
+            await self._fanout(message, role)
 
-    async def _send(self, socket: WebSocket, message: object) -> None:
-        try:
-            await asyncio.wait_for(socket.send_json(message), timeout=_SEND_TIMEOUT)
-        except (WebSocketDisconnect, OSError, TimeoutError, RuntimeError):
-            # 接收任务可能刚因只读违规关闭此连接；失效成员不能中断其他导演。
-            self._clients.pop(socket, None)
-            if socket.application_state == WebSocketState.CONNECTED:
-                await socket.close(code=1011)
+    async def _fanout(self, message: JsonObject, role: Role) -> None:
+        clean = redact(message, secrets=self._secrets)
+        recipients = [
+            socket for socket, value in self._clients.items() if value == role
+        ]
+        for socket in recipients:
+            if not await self._sender.send(socket, clean):
+                self._clients.pop(socket, None)
 
 
 async def _receive(socket: WebSocket, identity: SyncIdentity, hub: SyncHub) -> bool:
