@@ -101,6 +101,9 @@ def create_app(
     api = RefereeApi(config.referee, config.local, config.auth, hub)
     app.include_router(create_referee_router(api, authenticator))
     app.add_api_route("/media/audio/{audio_hash}.wav", api.audio, methods=["GET"])
+    app.add_api_route(
+        "/media/audio/{audio_hash}.env.json", api.envelope, methods=["GET"]
+    )
     app.include_router(create_sync_router(hub, SyncHandshake(authenticator).resolve))
     if extensions.player_router is not None:
         app.include_router(extensions.player_router)

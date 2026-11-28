@@ -7,9 +7,10 @@ from pydantic import JsonValue, TypeAdapter
 from starlette.responses import JSONResponse, Response
 
 from pkddz.engine import GameState
+from pkddz.server.media_registry import MediaRegistry, _validate_envelope
 from pkddz.server.referee_auth import RefereeAuthenticator, local_peer
 from pkddz.server.referee_backups import BackupAuthority
-from pkddz.server.referee_files import read_audio
+from pkddz.server.referee_files import _HASH, _read, directory, read_audio
 from pkddz.server.referee_models import (
     LocalResources,
     Overrides,
@@ -46,6 +47,10 @@ class RefereeApi:
         """保存启动者注入的可信资源，输出统一脱敏。"""
         self._resources = resources
         self._local = local
+        registry = local.media_registry
+        if registry is None:
+            registry = MediaRegistry(local.audio, local.audio_hashes)
+        self._media = registry
         self._secrets = (auth.token, *auth.secrets)
         self._hub = hub
         self._timeline = RefereeTimeline(
@@ -134,8 +139,25 @@ class RefereeApi:
         """本机匿名媒体入口仅开放白名单 WAV，不继承或赋予裁判权限。"""
         if request.client is None or not local_peer(request.client.host):
             raise RefereeError(403, "Audio requires loopback")
-        content = read_audio(self._local.audio, audio_hash, self._local.audio_hashes)
+        content = read_audio(self._local.audio, audio_hash, self._media.hashes)
         return Response(content, media_type="audio/wav")
+
+    async def envelope(self, request: Request, audio_hash: str) -> Response:
+        """本机匿名包络入口，与 WAV 使用同一实例白名单及安全目录读取。"""
+        if request.client is None or not local_peer(request.client.host):
+            raise RefereeError(403, "Audio requires loopback")
+        if _HASH.fullmatch(audio_hash) is None or audio_hash not in self._media.hashes:
+            raise RefereeError(404, "Audio not found")
+        try:
+            with directory(self._local.audio) as descriptor:
+                content = _read(descriptor, f"{audio_hash}.env.json")
+        except OSError as error:
+            raise RefereeError(404, "Audio not found") from error
+        try:
+            _validate_envelope(content)
+        except ValueError as error:
+            raise RefereeError(503, "Resource unavailable") from error
+        return Response(content, media_type="application/json")
 
 
 def create_referee_router(api: RefereeApi, auth: RefereeAuthenticator) -> APIRouter:

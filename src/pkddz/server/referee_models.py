@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, StrictInt
 
 from pkddz.engine import Budget, GameState
+from pkddz.server.media_registry import MediaRegistry
 from pkddz.store import JsonObject
 
 type ResourceId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
@@ -146,6 +147,18 @@ class LocalResources:
     audio_hashes: frozenset[str] = frozenset()
     # 启动配置持有进程内隔离状态；同一资源组重建 app 也不能忘记磁盘写失败。
     uncertain_games: set[str] = field(default_factory=set, repr=False, compare=False)
+
+    media_registry: MediaRegistry | None = None
+
+    def __post_init__(self) -> None:
+        """拒绝显式目录不一致与双源白名单漂移，保留旧位置参数。"""
+        registry = self.media_registry
+        if registry is None:
+            return
+        if registry.audio_dir != self.audio:
+            raise ValueError("Media directory mismatch")
+        if not self.audio_hashes.issubset(registry.hashes):
+            raise ValueError("Media whitelist mismatch")
 
 
 @dataclass(frozen=True)
