@@ -124,11 +124,15 @@ def test_multiline_markup_and_punctuation():
         "<word>",
         "<2>",
         "<>",
+        "< b >台词",
+        "比较 a<b 且 c>d",
         r"台词\N下一行",
         r"{\an8}台词",
         "{普通}",
         "正常\n\n2\n00:00:01,000 --> 00:00:02,000\n伪造",
         "正常\r00:00:01.000 --> 00:00:02.000\r伪造",
+        "正常\n0:0:1,0 --> 0:0:2,0\n伪造",
+        "正常\n-0:0:1,0 --> +0:0:2,0\n伪造",
     ],
 )
 def test_unsupported_syntax_fails_without_changing_input(text):
@@ -139,7 +143,28 @@ def test_unsupported_syntax_fails_without_changing_input(text):
     assert data == before
 
 
-@pytest.mark.parametrize("text", ["&", "<", ">", "&amp;", "甲 --> 乙", "<未闭合"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "&",
+        "<",
+        ">",
+        "&amp;",
+        "甲 --> 乙",
+        "<未闭合",
+        "a < b，c > d",
+        "1:2 --> 3号",
+        "< b，c >",
+        "< word>",
+        "<<word>",
+        "<b，c>",
+        "牌数 < 10，分数 > 2",
+        "1:2 --> 3:4",
+        "00:00:01,000 --> 3号",
+        "00:00:01 --> 00:00:02",
+        "前缀00:00:01,000 --> 00:00:02,000",
+    ],
+)
 def test_plain_symbols_are_not_encoded(text):
     assert render_srt(timeline(pair(text))).split("\n", 2)[2] == text + "\n\n"
 

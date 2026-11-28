@@ -18,8 +18,14 @@ MINUTES_PER_HOUR = 60
 SEATS = (0, 1, 2)
 SUPPORTED_WIDTHS = (1, 2, 3, 4)
 FIRST_PRINTABLE_CODEPOINT = 32
-SUBTITLE_TAG = re.compile(r"<\s*(?:/?[a-zA-Z][^<>]*|\d+|[!?][^<>]*|)\s*>")
-CUE_TIMING = re.compile(r"^\s*\d+:.*-->", re.MULTILINE)
+SUBTITLE_TAG = re.compile(r"<(/?)([^<>]*)>")
+TAG_NAME = re.compile(r"[a-zA-Z0-9_/]*")
+FORMAT_TAGS = ("font", "b", "i", "s", "u", "br", "br/")
+MAX_TAG_BYTES = 127
+SRT_TIMESTAMP = r"[+-]?[0-9]+:[ \t]*[+-]?[0-9]+:[ \t]*[+-]?[0-9]+[,.][ \t]*[+-]?[0-9]+"
+CUE_TIMING = re.compile(
+    rf"^[ \t]*{SRT_TIMESTAMP}[ \t]*-->[ \t]*{SRT_TIMESTAMP}", re.MULTILINE
+)
 
 
 class ExportError(ValueError):
@@ -121,10 +127,26 @@ def _subtitle_text(value: JsonValue) -> str:
 
 def _validate_subtitle_syntax(text: str) -> None:
     # FFmpeg 会解释标签和伪时码；实体编码又会改变普通文字，因此显式拒绝。
-    if SUBTITLE_TAG.search(text) or any(char in text for char in "\\{}"):
+    if any(_is_format_tag(tag) for tag in SUBTITLE_TAG.finditer(text)):
+        raise ExportError("纯文本 SRT 不支持会被消费为格式的标签")
+    if any(char in text for char in "\\{}"):
         raise ExportError("纯文本 SRT 不支持标签、反斜杠或花括号结构")
     if CUE_TIMING.search(text):
         raise ExportError("字幕文字不能包含 cue 时间码行")
+
+
+def _is_format_tag(tag: re.Match[str]) -> bool:
+    body = tag.group(2)
+    if len(body.encode("utf-8")) > MAX_TAG_BYTES:
+        return False
+    name = body.lstrip(" ").partition(" ")[0]
+    if name.lower() in FORMAT_TAGS:
+        return True
+    # htmlsubtitles.c：空格前导或非 ASCII 名称是普通文字；已知标签单独处理。
+    if body.startswith(" ") or TAG_NAME.fullmatch(name) is None:
+        return False
+    is_guillemet = tag.start() > 0 and tag.string[tag.start() - 1] == "<"
+    return bool(tag.group(1)) or not is_guillemet
 
 
 def _subtitle_seat(clip: _Clip) -> int:
