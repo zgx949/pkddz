@@ -1,4 +1,4 @@
-# 05 接口契约（v0.6）
+# 05 接口契约（v0.7）
 
 > 本文档是编码 agent 必须遵守的**字段级契约**。修改需经架构师批准并升版本号。
 > 所有 JSON 字段使用 snake_case；时间单位毫秒；牌面编码见 §1。
@@ -206,6 +206,66 @@ player_token：`secrets.token_urlsafe(32)`，库中只存 SHA-256；与 (game_id
 | GET | `/referee/games/{id}/timeline` | 最终时间轴（基础 + 覆盖） |
 | PUT | `/referee/games/{id}/overrides` | 保存覆盖文件 |
 | GET | `/media/audio/{hash}.wav` | 缓存音频（舞台可匿名访问，仅限本机） |
+
+**Q-021 覆盖发布 503 与隔离边界（v0.7）：** Gemini `msg_6c308312ae8f`
+（答 `msg_e3fe52da6651`）仅批准以下覆盖发布故障语义。维持 HTTP 503 与 `{detail: str}`
+响应形状，仅增加唯一静态 detail 值，不加状态字段，不泄漏密钥或本机路径。
+
+普通覆盖发布故障响应：
+
+```json
+{"detail": "Resource unavailable"}
+```
+
+发布结果不确定或该局已处于下述隔离态的响应：
+
+```json
+{"detail": "Override publication outcome uncertain"}
+```
+
+| 情形 | 覆盖发布相关 HTTP 503 的 detail | 该局运行时隔离 |
+|---|---|---|
+| A：发布前失败，确证未发布 | `Resource unavailable` | 不触发不确定隔离 |
+| B：os.replace 已改变目录项，发布 dir fsync 失败，回滚 replace / unlink 本身失败 | `Override publication outcome uncertain` | 立即隔离 |
+| C：os.replace 已改变目录项，发布 dir fsync 失败，无法核验恢复到旧状态 | `Override publication outcome uncertain` | 立即隔离 |
+| D：发布 dir fsync 失败，回滚 replace / unlink 成功且可见旧版本已核验恢复；首次发布则核验目标不存在 | `Resource unavailable` | 不触发不确定隔离 |
+| E：D 的可见恢复已核验，仅回滚后的 dir fsync 失败 | `Resource unavailable` | 不触发运行时隔离，但按下文留证/保留备份 |
+| F：后续请求命中进程内隔离集合 | `Override publication outcome uncertain` | 该局 GET timeline / PUT overrides 均 fail-closed |
+| G：后续请求检查到内部标记存在、损坏或不可读 | `Override publication outcome uncertain` | 该局 GET timeline / PUT overrides 均 fail-closed，跨重启检查 |
+
+新 detail 仅用于 B/C 的发布后不确定分支，以及该局 F/G 后续受影响请求；普通 detail 仅用于
+确证未发布，或回滚成功并核验当前可见旧版本/首次不存在已恢复。可见恢复指当前目录确实
+回到旧 inode（首次发布则目标不存在），不能把未经核验的回滚尝试当作已恢复。
+
+隔离严格按 game_id：后续 `GET /referee/games/{id}/timeline` 和
+`PUT /referee/games/{id}/overrides` 统一返回上述不确定 503；绝不写 events 表，不造新
+timeline rev，不影响其它 game_id，也不影响该局裁判其它只读查询（如 games/{id}、events）。
+
+进入不确定分支立即把 game_id 登记到进程内隔离集合；即使持续 EIO 令标记写失败，当前进程
+仍不放行。同覆盖目录保留最小无秘密的内部持久标记（例如经安全 game_id 校验的
+`data/overrides/<game_id>.uncertain.json`），以 temp + fsync + replace + dir fsync 尽力落盘，
+仅存局标识、不确定原因、备份有无、记录时间等最小事实 JSON，同时保留已有备份、绝不删除。
+每次处理该局 GET timeline / PUT overrides 都检查：内存集合命中、标记存在、标记损坏或
+不可读，任一命中即 fail-closed；标记不是新的外部状态字段或事件。
+
+禁止自动覆盖修复或盲目重试。本机人工按单机运维边界核查 `<game_id>.json`、保留备份和
+`.uncertain.json`，确认并恢复目标覆盖文件后显式移除标记及多余备份，再恢复该局访问；
+不新增 HTTP 恢复接口，不借本条新增恢复路由。
+
+E 情形只保证**当前运行时可见旧版本，不承诺断电/崩溃后的目录项持久性**。内部日志/错误
+记录必须同时保留原始发布 dir fsync 故障和回滚后 dir fsync 故障，不用后一个错误覆盖前者。
+临时备份释放严格遵守以下四种边界，不销毁最后一份已知完好副本：
+
+| 规则 | 条件 | 备份处理 |
+|---|---|---|
+| 1 | 正常发布成功且发布 dir fsync 成功 | 可安全释放/删除临时备份 |
+| 2 | 回滚通过 os.replace(backup, target) 将备份原子移回目标 | 备份路径已消费回原位，无需再删 |
+| 3 | 回滚保留独立备份路径，且回滚后 dir fsync 成功 | 可安全删除该独立备份 |
+| 4 | 回滚后 dir fsync 失败，仍存在独立备份路径 | 禁止立即删除，必须保留至后续目录持久化确认成功后才释放 |
+
+规则 4 的后续确认例如下一次成功发布或显式持久化清理；持续磁盘 EIO 期间不得在清理路径
+删掉最后已知完好备份。仅回滚后 dir fsync 失败且已核验可见恢复时，保留备份不等于新增
+运行时隔离。Timeline / OverrideFile / WsMessage 形状与 v0.6 机器源完全不变。
 
 ### 4.3 WebSocket `/ws/sync`
 - 导演台 → 服务端 → 舞台广播：
