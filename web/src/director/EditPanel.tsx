@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { CameraPreset, OverrideEdit } from "../shared/types";
 import type { DirectorController, DirectorSnapshot } from "./controller";
 import { eventLabel } from "./ReplayPreview";
+import { RecoveryFiles } from "./RecoveryFiles";
 
 const names: Record<OverrideEdit["op"], string> = {
   set_camera: "镜头",
@@ -105,6 +106,7 @@ export function EditPanel({
             将保留草稿显式载入为完整替换
           </button>
         )}
+        <RecoveryFiles controller={controller} state={state} />
         <fieldset disabled={!state.editable || state.saving}>
           <legend>编辑草稿 · 保存后重编译</legend>
           <label>

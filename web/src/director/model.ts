@@ -42,6 +42,7 @@ export interface DirectorSnapshot {
   publication: { document: OverrideFile; confirmedRev: number | null } | null;
   publicationBarrier: PublicationBarrier | null;
   recoveryFile: OverrideFile | null;
+  retainedCandidate: OverrideFile | null;
 }
 export const initial = (): DirectorSnapshot => ({
   connection: "disconnected",
@@ -68,6 +69,7 @@ export const initial = (): DirectorSnapshot => ({
   publication: null,
   publicationBarrier: null,
   recoveryFile: null,
+  retainedCandidate: null,
 });
 export function freeze<Value>(value: Value): Value {
   if (value && typeof value === "object") {

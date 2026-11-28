@@ -2,6 +2,7 @@
 import type { OverrideEdit, Timeline } from "../shared/types";
 import { decodeOverrides, DirectorError } from "./contracts";
 import type { DirectorSnapshot } from "./model";
+import { retainCandidate } from "./documents";
 
 function target(state: DirectorSnapshot, edit: OverrideEdit): void {
   const event = state.events.find((event) => event.seq === edit.event_seq);
@@ -25,11 +26,13 @@ export function appendEdit(
   )
     throw new DirectorError("请先载入完整覆盖文件");
   target(state, edit);
+  const document = decodeOverrides({
+    ...state.draft,
+    edits: [...state.draft.edits, edit],
+  });
   return {
-    draft: decodeOverrides({
-      ...state.draft,
-      edits: [...state.draft.edits, edit],
-    }),
+    draft: document,
+    retainedCandidate: retainCandidate(document),
     dirty: true,
     error: "",
     notice: "编辑已加入草稿，保存后重编译预览",
@@ -46,8 +49,10 @@ export function importOverride(
   if (![state.timeline.rev, state.timeline.rev - 1].includes(document.base_rev))
     throw new DirectorError("覆盖文件版本不匹配");
   document.edits.forEach((edit) => target(state, edit));
+  const draft = { ...document, base_rev: state.timeline.rev };
   return {
-    draft: { ...document, base_rev: state.timeline.rev },
+    draft,
+    retainedCandidate: retainCandidate(draft),
     editable: !state.publicationBarrier,
     documentKnown: true,
     dirty: true,
@@ -62,11 +67,13 @@ export function removeEdit(
 ): Partial<DirectorSnapshot> {
   if (!state.draft || state.saving || !state.editable || state.publicationBarrier)
     return {};
+  const draft = {
+    ...state.draft,
+    edits: state.draft.edits.filter((_, position) => position !== index),
+  };
   return {
-    draft: {
-      ...state.draft,
-      edits: state.draft.edits.filter((_, position) => position !== index),
-    },
+    draft,
+    retainedCandidate: retainCandidate(draft),
     dirty: true,
     notice: "",
     error: "",

@@ -3,6 +3,7 @@ import type {
   CameraPreset,
   Event,
   OverrideEdit,
+  OverrideFile,
   Timeline,
 } from "../shared/types";
 import type { DirectorAdapter, SyncConnection } from "./adapter";
@@ -13,6 +14,7 @@ import {
   errorSummary,
 } from "./contracts";
 import { appendEdit, importOverride, removeEdit } from "./draft";
+import { DirectorDocuments, retainCandidate } from "./documents";
 import { DirectorFacts } from "./facts";
 import { initial, type DirectorSnapshot } from "./model";
 import { DirectorPlayback } from "./playback";
@@ -35,6 +37,7 @@ export class DirectorController {
   private revisions = new Map<string, number>();
   private facts = new DirectorFacts("");
   private playback: DirectorPlayback;
+  private documents = new DirectorDocuments();
   private publisher = new DirectorPublisher({
     read: () => this.state,
     patch: (update) => this.patch(update),
@@ -67,6 +70,9 @@ export class DirectorController {
   };
   private patch(update: Partial<DirectorSnapshot>): void {
     this.state = { ...this.state, ...update };
+    const original = this.documents.remember(this.state);
+    if (!this.state.documentKnown && !this.state.recoveryFile && original)
+      this.state = { ...this.state, recoveryFile: original };
     if (this.facts.diagnostic) this.state.error = this.facts.diagnostic;
     this.listeners.forEach((listener) => listener());
   }
@@ -147,6 +153,7 @@ export class DirectorController {
     const { connection, tracks, games, track, rate } = this.state;
     this.patch({
       ...initial(), connection, tracks, games, track, rate, game,
+      ...this.documents.restore(game),
       ...this.publisher.ledger.project(game),
     });
     return this.selection;
@@ -296,10 +303,12 @@ export class DirectorController {
   replaceEmpty(): void {
     if (!this.state.timeline || this.state.saving || this.state.publicationBarrier)
       return;
+    const draft = { base_rev: this.state.timeline.rev, edits: [] };
     this.patch({
       editable: true,
       documentKnown: true,
-      draft: { base_rev: this.state.timeline.rev, edits: [] },
+      draft,
+      retainedCandidate: retainCandidate(draft),
       dirty: true,
       notice: "将以完整空覆盖替换；原始事件不变",
     });
@@ -318,12 +327,27 @@ export class DirectorController {
       this.state.publication
     )
       return;
-    this.importFile(
-      JSON.stringify({
-        ...this.state.recoveryFile,
-        base_rev: this.state.timeline.rev,
-      }),
-    );
+    this.restoreDocument(this.state.recoveryFile);
+  }
+  restoreCandidate(): void {
+    if (!this.state.retainedCandidate) return;
+    this.restoreDocument(this.state.retainedCandidate);
+  }
+  private restoreDocument(document: OverrideFile): void {
+    if (!this.state.timeline || this.state.saving || this.state.publication)
+      return;
+    try {
+      const update = importOverride(this.state, JSON.stringify({
+        ...document, base_rev: this.state.timeline.rev,
+      }));
+      this.patch({
+        ...update,
+        retainedCandidate: this.state.retainedCandidate ?? update.retainedCandidate,
+        notice: `已显式将 base ${document.base_rev} 文件载入为 rev ${this.state.timeline.rev} 完整替换草稿；尚未保存，发布屏障不变`,
+      });
+    } catch (error) {
+      this.fail(error);
+    }
   }
   async save(): Promise<void> {
     if (this.adapter)

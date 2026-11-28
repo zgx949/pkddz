@@ -1,6 +1,7 @@
 /** Per-game PUT termination is independent of selection and document ownership. */
 import type { OverrideFile, Timeline } from "../shared/types";
 import { draftAfterReload } from "./draft";
+import { sameDocument } from "./documents";
 import { freeze, type DirectorSnapshot, type PublicationBarrier } from "./model";
 
 export function canPublish(state: DirectorSnapshot): boolean {
@@ -137,6 +138,8 @@ export class PublicationLedger {
       editable: own,
       dirty: false,
       savedFile: own ? pending.document : null,
+      retainedCandidate: own && sameDocument(state.retainedCandidate, pending.document)
+        ? null : state.retainedCandidate,
       draft: { base_rev: timeline.rev, edits: own ? pending.document.edits : [] },
       notice: own
         ? `已保存并重新载入 · rev ${timeline.rev}`
