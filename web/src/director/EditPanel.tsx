@@ -74,12 +74,19 @@ export function EditPanel({
         </span>
       </div>
       <div className="editor-content">
-        {state.publication && (
+        {state.publicationBarrier && (
           <div className="notice-banner" role="status">
-            发布结果待核查，当前只读；请使用“重新载入时间轴”取得真实版本后恢复，禁止再次盲目保存。
+            发布结果待核查，当前只读。
+            {state.publicationBarrier.confirmedRev !== null
+              ? `已收到发布 rev ${state.publicationBarrier.confirmedRev} 回执；需重新载入匹配版本及事实后核对，当前只读。`
+              : "原 PUT 终态未知，当前只读。GET、切局、重连或导入均不能证明请求已结束；请由本机管理员人工核查，本页不提供盲目重试。"}
+            <details>
+              <summary>查看原请求完整草稿（供核查，非当前已发布文件）</summary>
+              <pre>{JSON.stringify(state.publicationBarrier.document, null, 2)}</pre>
+            </details>
           </div>
         )}
-        {!state.documentKnown && !state.publication && state.timeline && (
+        {!state.documentKnown && !state.publicationBarrier && state.timeline && (
           <div className="notice-banner">
             <p>
               当前 rev
@@ -87,7 +94,7 @@ export function EditPanel({
             </p>
             <button
               onClick={() => controller.replaceEmpty()}
-              disabled={state.saving || !!state.publication}
+              disabled={state.saving || !!state.publicationBarrier}
             >
               以空覆盖开始完整替换
             </button>
@@ -214,7 +221,7 @@ export function EditPanel({
               </span>
               <button
                 aria-label={`删除编辑 ${index + 1}`}
-                disabled={state.saving || !!state.publication}
+                disabled={state.saving || !state.editable || !!state.publicationBarrier}
                 onClick={() => controller.remove(index)}
               >
                 删除

@@ -8,6 +8,15 @@ import type {
 import type { StageState } from "../timeline/evaluate";
 import type { GameSummary, TrackSummary } from "./adapter";
 
+export interface PublicationBarrier {
+  id: number;
+  game: string;
+  selection: number;
+  document: OverrideFile;
+  confirmedRev: number | null;
+  phase: "sending" | "uncertain" | "acknowledged";
+}
+
 export interface DirectorSnapshot {
   connection: "disconnected" | "connecting" | "connected" | "failed";
   busy: boolean;
@@ -31,6 +40,7 @@ export interface DirectorSnapshot {
   editable: boolean;
   documentKnown: boolean;
   publication: { document: OverrideFile; confirmedRev: number | null } | null;
+  publicationBarrier: PublicationBarrier | null;
   recoveryFile: OverrideFile | null;
 }
 export const initial = (): DirectorSnapshot => ({
@@ -56,6 +66,7 @@ export const initial = (): DirectorSnapshot => ({
   editable: false,
   documentKnown: false,
   publication: null,
+  publicationBarrier: null,
   recoveryFile: null,
 });
 export function freeze<Value>(value: Value): Value {

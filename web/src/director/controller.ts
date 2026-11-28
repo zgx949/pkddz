@@ -3,33 +3,24 @@ import type {
   CameraPreset,
   Event,
   OverrideEdit,
-  OverrideFile,
   Timeline,
 } from "../shared/types";
 import type { DirectorAdapter, SyncConnection } from "./adapter";
 import type { ClockSource } from "./clock";
 import {
-  decodeOverrides,
   decodeTimeline,
   DirectorError,
   errorSummary,
 } from "./contracts";
 import { appendEdit, importOverride, removeEdit } from "./draft";
 import { DirectorFacts } from "./facts";
-import { publicationUncertain } from "./http";
 import { initial, type DirectorSnapshot } from "./model";
 import { DirectorPlayback } from "./playback";
-import { canPublish, documentAfterRead } from "./publication";
+import { DirectorPublisher } from "./publisher";
 import type { StageTimelineSink } from "./stage-sink";
 export type { DirectorSnapshot } from "./model";
 
 import { freshTimeline, type ReadStamp } from "./timeline-read";
-
-interface SaveAttempt {
-  stamp: ReadStamp;
-  document: OverrideFile;
-  confirmedRev: number | null;
-}
 
 export class DirectorController {
   private state = initial();
@@ -44,6 +35,16 @@ export class DirectorController {
   private revisions = new Map<string, number>();
   private facts = new DirectorFacts("");
   private playback: DirectorPlayback;
+  private publisher = new DirectorPublisher({
+    read: () => this.state,
+    patch: (update) => this.patch(update),
+    fail: (error) => this.fail(error),
+    stamp: () => this.stamp(),
+    current: (stamp) => this.current(stamp),
+    live: () => this.facts.liveVersion,
+    fresh: (value, stamp) => this.fresh(value, stamp),
+    accept: (value) => this.accept(value),
+  });
   constructor(
     source?: ClockSource,
     private readonly sink?: StageTimelineSink,
@@ -144,7 +145,10 @@ export class DirectorController {
     this.selectionAbort = new AbortController();
     this.facts = new DirectorFacts(game);
     const { connection, tracks, games, track, rate } = this.state;
-    this.patch({ ...initial(), connection, tracks, games, track, rate, game });
+    this.patch({
+      ...initial(), connection, tracks, games, track, rate, game,
+      ...this.publisher.ledger.project(game),
+    });
     return this.selection;
   }
   async selectTrack(track: string): Promise<void> {
@@ -177,13 +181,9 @@ export class DirectorController {
       this.patch({ events: this.facts.snapshot() });
       const timeline = await this.fresh(candidate, stamp);
       if (!timeline) return;
+      const document = this.publisher.ledger.afterRead(this.state, timeline, this.selection);
       this.accept(timeline);
-      this.patch({
-        busy: false,
-        editable: timeline.rev === 1,
-        documentKnown: timeline.rev === 1,
-        draft: { base_rev: timeline.rev, edits: [] },
-      });
+      this.patch({ ...document, busy: false });
     } catch (error) {
       if (this.current(stamp)) {
         this.patch({ busy: false, events: this.facts.snapshot() });
@@ -197,6 +197,9 @@ export class DirectorController {
       throw new DirectorError("时间轴局号不匹配");
     if (timeline.rev < (this.revisions.get(timeline.game_id) ?? 1))
       throw new DirectorError("收到旧版本时间轴，已拒绝");
+    const acknowledged = this.publisher.ledger.get(timeline.game_id)?.confirmedRev;
+    if (acknowledged && timeline.rev < acknowledged)
+      throw new DirectorError("时间轴尚未达到已确认发布版本，继续只读核查");
     if (revision !== undefined && timeline.rev !== revision)
       throw new DirectorError("保存后时间轴版本不匹配");
     return timeline;
@@ -234,7 +237,7 @@ export class DirectorController {
       );
       const timeline = await this.fresh(candidate, stamp);
       if (!timeline) return;
-      const document = documentAfterRead(this.state, timeline);
+      const document = this.publisher.ledger.afterRead(this.state, timeline, this.selection);
       this.accept(timeline);
       this.patch({ ...document, busy: false });
     } catch (error) {
@@ -291,7 +294,7 @@ export class DirectorController {
     this.patch(removeEdit(this.state, index));
   }
   replaceEmpty(): void {
-    if (!this.state.timeline || this.state.saving || this.state.publication)
+    if (!this.state.timeline || this.state.saving || this.state.publicationBarrier)
       return;
     this.patch({
       editable: true,
@@ -322,70 +325,8 @@ export class DirectorController {
       }),
     );
   }
-  private async verifySave(
-    attempt: SaveAttempt,
-    revision: number,
-  ): Promise<void> {
-    const { stamp, document } = attempt;
-    this.patch({ savedFile: document });
-    stamp.revision = revision;
-    stamp.live = this.facts.liveVersion;
-    const candidate = await this.adapter!.timeline(
-      this.state.game,
-      this.selectionAbort.signal,
-    );
-    const timeline = await this.fresh(candidate, stamp);
-    if (!timeline) return;
-    this.accept(timeline);
-    this.patch({
-      saving: false,
-      busy: false,
-      documentKnown: true,
-      savedFile: document,
-      draft: { ...document, base_rev: revision },
-      dirty: false,
-      recoveryFile: null,
-      notice: `已保存并重新载入 · rev ${revision}`,
-    });
-  }
-  private failSave(error: unknown, attempt: SaveAttempt): void {
-    this.patch({ saving: false });
-    this.fail(error);
-    const { document, confirmedRev } = attempt;
-    if (confirmedRev !== null || publicationUncertain(error))
-      this.patch({
-        editable: false,
-        publication: { document, confirmedRev },
-        notice:
-          confirmedRev !== null
-            ? "覆盖可能已发布；请重新载入核对，勿直接重试保存"
-            : "",
-      });
-  }
   async save(): Promise<void> {
-    if (!this.adapter || !this.state.draft || !canPublish(this.state)) return;
-    const attempt: SaveAttempt = {
-      stamp: this.stamp(),
-      document: decodeOverrides(this.state.draft),
-      confirmedRev: null,
-    };
-    this.patch({ saving: true, error: this.facts.diagnostic, notice: "" });
-    try {
-      const revision = await this.adapter.save(
-        this.state.game,
-        attempt.document,
-        this.selectionAbort.signal,
-      );
-      if (!this.current(attempt.stamp)) return;
-      if (
-        !Number.isSafeInteger(revision) ||
-        revision !== attempt.document.base_rev + 1
-      )
-        throw new DirectorError("保存响应版本无效", "uncertain");
-      attempt.confirmedRev = revision;
-      await this.verifySave(attempt, revision);
-    } catch (error) {
-      if (this.current(attempt.stamp)) this.failSave(error, attempt);
-    }
+    if (this.adapter)
+      await this.publisher.save(this.adapter, this.selectionAbort.signal);
   }
 }

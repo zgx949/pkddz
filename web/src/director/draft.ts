@@ -21,7 +21,7 @@ export function appendEdit(
     !state.documentKnown ||
     !state.draft ||
     state.saving ||
-    state.publication
+    state.publicationBarrier
   )
     throw new DirectorError("请先载入完整覆盖文件");
   target(state, edit);
@@ -48,7 +48,7 @@ export function importOverride(
   document.edits.forEach((edit) => target(state, edit));
   return {
     draft: { ...document, base_rev: state.timeline.rev },
-    editable: true,
+    editable: !state.publicationBarrier,
     documentKnown: true,
     dirty: true,
     error: "",
@@ -60,7 +60,7 @@ export function removeEdit(
   state: DirectorSnapshot,
   index: number,
 ): Partial<DirectorSnapshot> {
-  if (!state.draft || state.saving || !state.editable || state.publication)
+  if (!state.draft || state.saving || !state.editable || state.publicationBarrier)
     return {};
   return {
     draft: {

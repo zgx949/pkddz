@@ -1,4 +1,11 @@
 @import "./preview.css";
+
+.director-shell .notice-banner pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
+}
 .director-shell {
   color: #e7eee8;
   background: #101715;

@@ -155,7 +155,7 @@ describe("F1 publication outcome recovery", () => {
       controller.dispose();
     },
   );
-  it("restores a retained draft only after authoritative GET confirms the old revision", async () => {
+  it("keeps a retained draft read-only when GET only observes the old revision", async () => {
     const adapter = new TestAdapter();
     const controller = await load(adapter);
     adapter.save.mockRejectedValue(
@@ -171,12 +171,13 @@ describe("F1 publication outcome recovery", () => {
     expect(adapter.save).toHaveBeenCalledTimes(1);
     await controller.reload();
     expect(controller.snapshot()).toMatchObject({
-      publication: null,
-      editable: true,
+      publication: { confirmedRev: null },
+      editable: false,
       dirty: true,
       documentKnown: true,
     });
     expect(controller.snapshot().draft?.edits).toHaveLength(1);
+    await controller.save();
     expect(adapter.save).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
@@ -197,11 +198,14 @@ describe("F1 publication outcome recovery", () => {
     expect(adapter.save).toHaveBeenCalledTimes(1);
     controller.restoreRecovery();
     expect(controller.snapshot()).toMatchObject({
-      editable: true,
+      editable: false,
       documentKnown: true,
       dirty: true,
     });
     expect(controller.snapshot().draft?.base_rev).toBe(2);
+    expect(controller.snapshot().publicationBarrier).not.toBeNull();
+    await controller.save();
+    expect(adapter.save).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
   it("recovers an acknowledged publication only after matching GET and retains all edits", async () => {

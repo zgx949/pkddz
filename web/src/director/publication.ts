@@ -1,7 +1,7 @@
-/** Explicit read-only recovery after a PUT whose outcome is not established. */
-import type { Timeline } from "../shared/types";
-import type { DirectorSnapshot } from "./model";
+/** Per-game PUT termination is independent of selection and document ownership. */
+import type { OverrideFile, Timeline } from "../shared/types";
 import { draftAfterReload } from "./draft";
+import { freeze, type DirectorSnapshot, type PublicationBarrier } from "./model";
 
 export function canPublish(state: DirectorSnapshot): boolean {
   return (
@@ -10,50 +10,126 @@ export function canPublish(state: DirectorSnapshot): boolean {
     state.dirty &&
     !state.saving &&
     !state.busy &&
-    !state.publication
+    !state.publication &&
+    !state.publicationBarrier
   );
 }
 
-export function documentAfterRead(
-  state: DirectorSnapshot,
-  timeline: Timeline,
-): Partial<DirectorSnapshot> {
-  const pending = state.publication;
-  if (!pending) {
-    if (state.timeline?.rev !== timeline.rev)
-      return draftAfterReload(state, timeline);
-    return {};
+/** Lives for the director instance, including disconnects and selection changes. */
+export class PublicationLedger {
+  private entries = new Map<string, PublicationBarrier>();
+  private next = 0;
+  get(game: string): PublicationBarrier | null {
+    return this.entries.get(game) ?? null;
   }
-  const document = pending.document;
-  if (timeline.rev === document.base_rev)
+  start(
+    game: string,
+    selection: number,
+    document: OverrideFile,
+  ): PublicationBarrier {
+    const attempt: PublicationBarrier = freeze({
+      id: ++this.next,
+      game,
+      selection,
+      document: structuredClone(document),
+      confirmedRev: null,
+      phase: "sending",
+    });
+    this.entries.set(game, attempt);
+    return attempt;
+  }
+  private matches(attempt: PublicationBarrier): boolean {
+    const current = this.get(attempt.game);
+    return current?.id === attempt.id && current.selection === attempt.selection;
+  }
+  acknowledge(attempt: PublicationBarrier, confirmedRev: number): void {
+    if (this.matches(attempt))
+      this.entries.set(
+        attempt.game,
+        freeze({ ...attempt, confirmedRev, phase: "acknowledged" }),
+      );
+  }
+  failed(attempt: PublicationBarrier, uncertain: boolean): void {
+    if (!this.matches(attempt) || this.get(attempt.game)?.confirmedRev !== null)
+      return;
+    if (uncertain)
+      this.entries.set(attempt.game, freeze({ ...attempt, phase: "uncertain" }));
+    else this.entries.delete(attempt.game);
+  }
+  project(game: string): Partial<DirectorSnapshot> {
+    const barrier = this.get(game);
     return {
-      publication: null,
-      recoveryFile: null,
-      documentKnown: true,
-      editable: true,
-      draft: { ...document, base_rev: timeline.rev },
-      dirty: true,
-      notice: "已核对当前仍为原版本；保留完整草稿，可再次显式保存",
+      publicationBarrier: barrier,
+      publication: barrier && {
+        document: barrier.document,
+        confirmedRev: barrier.confirmedRev,
+      },
+      ...(barrier ? { editable: false, recoveryFile: barrier.document } : {}),
     };
-  if (timeline.rev === pending.confirmedRev)
+  }
+  afterRead(
+    state: DirectorSnapshot,
+    timeline: Timeline,
+    selection: number,
+  ): Partial<DirectorSnapshot> {
+    const pending = this.get(timeline.game_id);
+    if (!pending) {
+      if (!state.timeline)
+        return {
+          draft: { base_rev: timeline.rev, edits: [] },
+          documentKnown: timeline.rev === 1,
+          editable: timeline.rev === 1,
+        };
+      return state.timeline.rev !== timeline.rev
+        ? draftAfterReload(state, timeline) : {};
+    }
+    if (pending.confirmedRev !== null && timeline.rev >= pending.confirmedRev)
+      return this.reconciled(pending, timeline, selection);
+    return this.unresolved(state, timeline, pending);
+  }
+  private unresolved(
+    state: DirectorSnapshot,
+    timeline: Timeline,
+    pending: PublicationBarrier,
+  ): Partial<DirectorSnapshot> {
+    // A GET, including the old base or a newer rev, says nothing about PUT termination.
+    const newer = timeline.rev > pending.document.base_rev;
     return {
+      publicationBarrier: pending,
+      publication: newer
+        ? null : { document: pending.document, confirmedRev: null },
+      recoveryFile: pending.document,
+      editable: false,
+      ...(!state.timeline || state.timeline.rev !== timeline.rev
+        ? {
+            draft: { base_rev: timeline.rev, edits: [] },
+            documentKnown: false,
+            dirty: false,
+            savedFile: null,
+          } : {}),
+      notice: "原 PUT 终态未知；GET 和导入均不能解锁。保留原稿，请由本机管理员人工核查；本页保持只读",
+    };
+  }
+  private reconciled(
+    pending: PublicationBarrier,
+    timeline: Timeline,
+    selection: number,
+  ): Partial<DirectorSnapshot> {
+    this.entries.delete(pending.game);
+    const own = selection === pending.selection &&
+      timeline.rev === pending.confirmedRev;
+    return {
+      publicationBarrier: null,
       publication: null,
-      recoveryFile: null,
-      documentKnown: true,
-      editable: true,
-      savedFile: document,
-      draft: { ...document, base_rev: timeline.rev },
+      recoveryFile: own ? null : pending.document,
+      documentKnown: own,
+      editable: own,
       dirty: false,
-      notice: "已重新载入本页发布覆盖",
+      savedFile: own ? pending.document : null,
+      draft: { base_rev: timeline.rev, edits: own ? pending.document.edits : [] },
+      notice: own
+        ? `已保存并重新载入 · rev ${timeline.rev}`
+        : "已核对原 PUT 明确回执；当前完整覆盖仍未知，请显式导入核对",
     };
-  return {
-    publication: null,
-    recoveryFile: document,
-    documentKnown: false,
-    editable: false,
-    draft: { base_rev: timeline.rev, edits: [] },
-    savedFile: null,
-    dirty: false,
-    notice: "已取得当前版本；完整现有覆盖仍未知，保留原草稿供显式导入核对",
-  };
+  }
 }
