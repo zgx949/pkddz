@@ -597,3 +597,38 @@ T-11 真实重试/终态结算补问仍待 Claude，初答不等于该边界已�
 **答复范围：** 请明确真正再次执行与同请求重放的区别、ID/终态归属及时间/次数结算边界。
 在补问答复前不选方案，不新增 wire 字段、配置或 events/state 改动，不擅自重开已回滚记录；
 T-11 的初答明确部分继续保留，T-11/T-06 均不因本登记而被宣称整卡完成。
+
+## Q-016 [T-10 / item18] 提交预检、幂等 owner 与事件边界
+
+**状态：待 Claude 裁决，候选建议均未批准。** 2026-11-28，协调者集中登记消息
+`msg_6d44fcc88cc5`；请 Claude 一次给出可实施的最小跨边界约定。
+原作者基线 `e85ba3d4b8bf30b1dfe4905b4a1e7d9d2ed707f4`，已读需求/契约及真实
+core、events/state/observation/store，尚未实现以下待定语义；本记录不修改协议。
+
+1. **重复响应的确切形状：** 05 §3.6 要求同 request 返回原结果并附 DUPLICATE 标记，
+   但 §3.5 响应没有该标记字段。请明确字段名/形状，不能把原成功结果改为失败。
+   “可选 duplicate 标记”仅为建议，未选定字段；如需补 05，只能在 Claude 明确批准的
+   最小版本修订范围内另行同步，本登记不添加 wire 字段。
+2. **幂等、owner、过期及终局次序：** 原作者指出 03 §9.1 先查 game/request 幂等，
+   §5.2 顺序相反，02 FR-ENG-03 又要求同 ID 返回首次结果。候选是重复优先于过期/终局，
+   但可信 seat 必须匹配原 owner，跨 seat 猜中 request_id 不能拿到含 move 的旧响应。
+   store 仅有 game/request/response、无 owner 列；已落 ActionPlayed/Rejected 可从
+   事件 seat 核对，但若预检失败被缓存且无事件，则没有字段持久化 owner。
+   请定上述次序及 owner 不匹配时使用的冻结错误；是否禁止预检失败缓存来避免新增 owner
+   schema？若确需内部 owner 列，也须明确授权范围，不能自行造 wire 字段。
+3. **预检与事件记录：** 05 §3 泛称每次工具（失败也算）写 ToolCalled，但本卡重放不能
+   生成新事件；T-07 禁止终局追加，ActionRejected 仅当前本人 turn，ToolCalled 须为当前
+   turn_id。候选为 DUPLICATE / STALE_TURN / NOT_YOUR_TURN / GAME_OVER 只返回，
+   不追加 ToolCalled/ActionRejected、不扣非法次数、不缓存预检失败；真正进入当前回合的
+   提交才记事件并原子缓存。请明确是否同意；若预检工具调用也要记录，请给终局可落地的
+   事件位置及可信 turn 来源，不能让旧 turn 数据破坏 fold。
+4. **多重错误与暂停顺序：** 旧 turn + 非本人时哪项先；`34` 既不在手里又非合法牌型时，
+   NOT_IN_HAND 还是 INVALID_PATTERN 先？候选为固定预检次序后，规则按
+   parse → 手牌 → 牌型 → 首出 PASS / 压制判断。SUSPENDED 尚无冻结工具原因，候选是
+   可信边界阻止进入并内部领域报错，不新造 wire 原因或 ActionRejected；请定唯一顺序
+   和暂停处理，不把上述候选当已批准实现。
+
+**范围：** 与 Q-015 / T-11 的真实重试 ID 边界分开；T-10 不 import 未合 T-11，
+不实现时钟退款。原 worker 可做已定规则的单项验证及测试骨架，未定语义等明确答复。
+请 Claude 标出需改变需求、因而必须主人批准的部分；普通内部 helper 签名按 03/04 合理设计，
+不重复重开。本登记不修改 02/05/事件/存储 schema/公开入口，也不宣称 T-10 或 T-11 完成。
