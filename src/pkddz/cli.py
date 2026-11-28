@@ -5,13 +5,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from pkddz import __version__
-from pkddz.tournament import canonical_bytes, create_dealset, dealset_id
+from pkddz.tournament import canonical_bytes, create_dealset, dealset_id, runner
 
 app = typer.Typer(help="AI 斗地主 3D 擂台", no_args_is_help=True)
 dealset_app = typer.Typer(help="生成牌组集（T-13）。", no_args_is_help=True)
@@ -51,9 +53,32 @@ def create_dealset_file(
 
 
 @app.command()
-def run() -> None:
-    """运行赛道（T-15）。"""
-    _todo("T-15")
+def run(
+    track: Annotated[Path | None, typer.Argument(help="05 §6.2 赛道 YAML。")] = None,
+    database: Annotated[Path | None, typer.Option(help="SQLite 文件。")] = None,
+    data_root: Annotated[
+        Path, typer.Option(envvar="PKDDZ_DATA_ROOT", help="引用及运行数据根目录。")
+    ] = Path(),
+) -> None:
+    """运行真实赛事；默认库位于数据根下 data/pkddz.sqlite3，可断点续跑。"""
+    if track is None:
+        typer.echo("请提供赛道配置（T-15）：pkddz run <track.yaml>", err=True)
+        raise typer.Exit(code=2)
+    if database is None:
+        database = data_root / "data/pkddz.sqlite3"
+    try:
+        result = asyncio.run(runner.run_file(track, database, data_root))
+    except (ValueError, OSError, sqlite3.Error) as error:
+        # 校验错误/供应商错误可能携带原始参数；CLI 只回显固定说明。
+        typer.echo("赛道启动失败：配置、持久化或驱动状态无效，请检查输入。", err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(
+        f"完成 {result.completed} 局，跳过 {result.skipped} 局，"
+        f"未完成 {result.unfinished} 局；SQLite: {database}"
+    )
+    if result.halt is not None:
+        typer.echo(f"停止开新局：{result.halt}", err=True)
+        raise typer.Exit(code=1)
 
 
 @app.command()

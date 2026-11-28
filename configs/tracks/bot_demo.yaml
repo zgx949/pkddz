@@ -1,0 +1,9 @@
+id: bot_demo
+name: 离线 Bot 演示
+dealset: data/dealsets/1869cbca702f5fdbc3ba275261eb932693dcae588ba73a65b3198f91cda5dc49.json
+agents: [bot_random_a, bot_greedy, bot_random_b]
+rules: configs/rules/default.yaml
+budget: {turn_time_ms: 120000, queries: 16, submits: 2}
+retry: {max_attempts: 5, backoff_base_ms: 2000, backoff_max_ms: 60000}
+cost_cap_usd: 1
+max_parallel_games: 3

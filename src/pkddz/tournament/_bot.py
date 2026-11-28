@@ -1,0 +1,76 @@
+"""tournament 的 T12 适配边界：配置预算、可恢复时钟和隔离策略。"""
+
+import sqlite3
+import time
+from dataclasses import replace
+from datetime import UTC, datetime
+
+from pkddz.agents import bots
+from pkddz.core import Move
+from pkddz.engine import ExecutionContext, GameState, TurnBudget
+from pkddz.tournament.config import AgentConfig, BudgetConfig, ConfigError
+
+
+class _Clock:
+    def __init__(self, elapsed_ms: int) -> None:
+        self._origin = time.monotonic_ns()
+        self._elapsed = elapsed_ms
+
+    def now(self) -> int:
+        return self._elapsed + (time.monotonic_ns() - self._origin) // 1_000_000
+
+    def wait(self, milliseconds: int) -> None:
+        self._elapsed += milliseconds
+
+
+def _utc() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class ConfiguredBot(bots.BotDriver):
+    """真实 BotDriver 仅在创建下一回合时注入赛道预算，恢复走 T12 原路径。"""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        game_id: str,
+        budget: BudgetConfig,
+        elapsed_ms: int,
+    ) -> None:
+        """每局一个真实驱动与时钟，停机时间不消耗回合预算。"""
+        self._configured_budget = budget
+        self._game_clock = _Clock(elapsed_ms)
+        clock = bots.BotClock(self._game_clock.now, _utc, self._game_clock.wait)
+        super().__init__(connection, game_id, clock)
+
+    def context(self, state: GameState) -> ExecutionContext:
+        """保留 T12 的结算/恢复；下一回合初值消费 YAML 的完整预算。"""
+        context = super().context(state)
+        if state.turn_open:
+            return context
+        initial = self._configured_budget.snapshot()
+        self.budget = TurnBudget(self._game_clock.now, initial)
+        return replace(
+            context,
+            budget=initial,
+            deadline_ms=context.game_clock_ms + initial.time_left_ms,
+            fault=None,
+        )
+
+
+async def bot_step(driver: bots.BotDriver, agent: AgentConfig) -> None:
+    """选手只接收真实驱动给出的合法动作，不共享局间会话或全知状态。"""
+    if agent.provider != "bot":
+        raise ConfigError("供应商驱动尚未接入；本入口不执行付费调用")
+    if agent.model_id == "greedy":
+        await driver.step(bots.greedy_bot)
+        return
+    if agent.model_id != "random":
+        raise ConfigError("bot model_id 只支持 random/greedy")
+    # 从持久化历史长度恢复有限选择源；不使用跨局 RNG 或隐藏手牌。
+    position = len(driver.engine.state.history) + 1
+
+    def policy(moves: tuple[Move, ...]) -> bots.Decision:
+        return bots.random_bot(moves, lambda size: (position * 2654435761) % size)
+
+    await driver.step(policy)
