@@ -88,7 +88,7 @@ class GameRecord(GameCache):
 class LlmCall(_Model):
     """03 §8 调用日志；ts 是调用方注入的原调用 UTC 时刻，不读取时钟。"""
 
-    id: str
+    id: Annotated[StrictInt, Field(ge=1)] | None = None
     game_id: str
     turn_id: NonNegative
     seat: SeatNumber

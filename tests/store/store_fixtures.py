@@ -193,7 +193,6 @@ def finished_events():
 
 def call(call_id="call", *, ts=TIMESTAMP, game_id="g"):
     return LlmCall(
-        id=call_id,
         game_id=game_id,
         turn_id=1,
         seat=0,

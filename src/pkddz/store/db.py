@@ -7,7 +7,15 @@ from pathlib import Path
 
 from pkddz.store.models import SchemaVersionError
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+_TIMESTAMP_VERSION = 2
+_CALL_TABLE = """CREATE TABLE llm_calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id TEXT NOT NULL REFERENCES games(id), turn_id INTEGER NOT NULL,
+    seat INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 2), agent_id TEXT NOT NULL,
+    request_json TEXT NOT NULL, response_json TEXT, input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL, cost_usd REAL NOT NULL,
+    latency_ms INTEGER NOT NULL, error TEXT, ts TEXT)"""
 _SCHEMA = (
     """CREATE TABLE dealsets (
         id TEXT PRIMARY KEY, seed TEXT, count INTEGER, rules_version TEXT,
@@ -112,8 +120,9 @@ def _savepoint(connection: sqlite3.Connection) -> Iterator[None]:
 def migrate(connection: sqlite3.Connection) -> None:
     """在同一事务升级 user_version；未知未来版本拒绝且不更改表。
 
-    v1 是 03 §8 的表；v2 只增加原调用时间。旧调用 ts 为 NULL，导出时
-    必须显式报资料缺失，不能虚构历史时刻。迁移失败保留原版本与原数据。
+    v1 是 03 §8 的表；v2 增加原调用时间；v3 按 Q012 使用自增调用 ID，
+    将早期文本 ID 换为原 rowid，保留原插入顺序及调用内容。旧 ts 为 NULL，
+    导出时显式报资料缺失。全部迁移失败均保留原版本与原数据。
     """
     with transaction(connection):
         version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -121,12 +130,26 @@ def migrate(connection: sqlite3.Connection) -> None:
             raise SchemaVersionError(f"不支持数据库版本 {version}")
         if version == 0:
             _create_schema(connection)
-        if version < SCHEMA_VERSION:
+        if version < _TIMESTAMP_VERSION:
             connection.execute("ALTER TABLE llm_calls ADD COLUMN ts TEXT")
             connection.execute("PRAGMA user_version = 2")
+        if version < SCHEMA_VERSION:
+            _upgrade_call_ids(connection)
 
 
 def _create_schema(connection: sqlite3.Connection) -> None:
     for statement in _SCHEMA:
         connection.execute(statement)
     connection.execute("PRAGMA user_version = 1")
+
+
+def _upgrade_call_ids(connection: sqlite3.Connection) -> None:
+    connection.execute("ALTER TABLE llm_calls RENAME TO llm_calls_v2")
+    connection.execute(_CALL_TABLE)
+    connection.execute(
+        """INSERT INTO llm_calls SELECT rowid, game_id, turn_id, seat, agent_id,
+        request_json, response_json, input_tokens, output_tokens, cost_usd,
+        latency_ms, error, ts FROM llm_calls_v2 ORDER BY rowid"""
+    )
+    connection.execute("DROP TABLE llm_calls_v2")
+    connection.execute("PRAGMA user_version = 3")

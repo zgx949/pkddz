@@ -2,6 +2,7 @@
 
 from pkddz.store.calls import append_llm_call, read_llm_calls
 from pkddz.store.db import SCHEMA_VERSION, migrate, open_database, transaction
+from pkddz.store.export_jsonl import ExportAgent, ExportContext, export_jsonl
 from pkddz.store.games import create_game, list_games, read_game, update_game_cache
 from pkddz.store.models import (
     ActionRequest,
@@ -19,6 +20,8 @@ __all__ = [
     "REDACTED",
     "SCHEMA_VERSION",
     "ActionRequest",
+    "ExportAgent",
+    "ExportContext",
     "GameCache",
     "GameRecord",
     "JsonObject",
@@ -28,6 +31,7 @@ __all__ = [
     "append_events",
     "append_llm_call",
     "create_game",
+    "export_jsonl",
     "list_games",
     "migrate",
     "open_database",

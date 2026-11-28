@@ -10,23 +10,34 @@ from pkddz.store.audit import read_audit_records
 
 def test_calls_survive_reopen_without_losing_usage_or_time(database, tmp_path):
     original = call(ts="2026-11-28T00:00:01.123+00:00")
-    append_llm_call(database, original)
+    assigned = append_llm_call(database, original)
     database.close()
     reopened = open_database(tmp_path / "store.sqlite")
     try:
-        assert read_llm_calls(reopened, "g") == [original]
+        assert read_llm_calls(reopened, "g") == [
+            original.model_copy(update={"id": assigned})
+        ]
         assert read_llm_calls(reopened, "missing") == []
     finally:
         reopened.close()
 
 
 def test_duplicate_call_and_unknown_game_are_rejected(database):
-    append_llm_call(database, call())
+    assigned = append_llm_call(database, call())
     with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
-        append_llm_call(database, call())
+        append_llm_call(database, call().model_copy(update={"id": assigned}))
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         append_llm_call(database, call("other", game_id="missing"))
-    assert read_llm_calls(database, "g") == [call()]
+    assert read_llm_calls(database, "g") == [call().model_copy(update={"id": assigned})]
+
+
+def test_call_ids_are_autoincremented_and_not_reused(database):
+    first = append_llm_call(database, call("first"))
+    second = append_llm_call(database, call("second"))
+    with database:
+        database.execute("DELETE FROM llm_calls WHERE id = ?", (second,))
+    third = append_llm_call(database, call("third"))
+    assert first < second < third
 
 
 @pytest.mark.parametrize(
@@ -60,6 +71,13 @@ def test_audit_order_uses_persisted_instant_and_stable_ties(database, tmp_path):
         records = read_audit_records(reopened, "g")
         assert records == before
         assert_audit_order_and_call_fields(records)
+        calls = read_llm_calls(reopened, "g")
+        assert [row.request["call_marker"] for row in calls] == [
+            "middle",
+            "z-tie",
+            "a-tie",
+            "last",
+        ]
     finally:
         reopened.close()
 
@@ -84,8 +102,8 @@ def assert_audit_order_and_call_fields(records):
     calls = [row.data for row in records if row.kind == "llm_call"]
     assert [row["request"]["call_marker"] for row in calls] == [
         "middle",
-        "a-tie",
         "z-tie",
+        "a-tie",
         "last",
     ]
     assert records[1].data["usage"] == {"input_tokens": 123, "output_tokens": 12}

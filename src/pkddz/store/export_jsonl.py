@@ -1,12 +1,17 @@
-"""store 层的 05 §7 导出元数据组装；事件行包装须按中央冻结契约实现。"""
+"""store 层的 05 §7 JSONL 导出：元数据、Q012 两层事件包装及调用记录。"""
 
 import sqlite3
+from collections.abc import Sequence
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from pkddz.store.audit import AuditRecord, read_audit_records
+from pkddz.store.db import transaction
 from pkddz.store.games import read_game
 from pkddz.store.models import GameRecord, JsonObject, StoreError, utc_timestamp
-from pkddz.store.repo import read_events
+from pkddz.store.repo import encode_json, read_events
 
 
 class ExportAgent(BaseModel):
@@ -86,3 +91,61 @@ def _check_metadata(
     for seat, agent in context.agents.items():
         if agent.id != game.seat_map[seat]:
             raise StoreError("导出模型配置与 seat_map 不一致")
+
+
+def export_jsonl(
+    connection: sqlite3.Connection,
+    game_id: str,
+    destination: Path,
+    context: ExportContext,
+    *,
+    secrets: Sequence[str] = (),
+) -> Path:
+    """将同一已提交快照逐行脱敏并原子写入 UTF-8 JSONL，返回目标路径。
+
+    Args:
+        connection: 数据库连接；拒绝从尚未提交的外层事务导出。
+        game_id: 要导出的唯一游戏。
+        destination: JSONL 路径，自动创建父目录。
+        context: 历史模型配置与显式导出 UTC 时刻。
+        secrets: 已加载密钥明文，由调用方注入。
+
+    Raises:
+        StoreError: 事务未提交、元数据矛盾或旧调用缺少原时间。
+        OSError: 文件写出失败；原文件保持不变。
+    """
+    if connection.in_transaction:
+        raise StoreError("不能导出未提交事务")
+    with transaction(connection):
+        metadata = build_metadata(connection, game_id, context)
+        records = read_audit_records(connection, game_id)
+    lines = [encode_json(metadata, secrets)]
+    lines.extend(encode_json(_wire_record(row), secrets) for row in records)
+    _write_export(destination, "\n".join(lines) + "\n")
+    return destination
+
+
+def _wire_record(record: AuditRecord) -> JsonObject:
+    if record.kind == "event":
+        return {"type": "event", "event": record.data}
+    return record.data
+
+
+def _write_export(destination: Path, content: str) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=destination.parent,
+            prefix=".pkddz-export-",
+            suffix=".jsonl",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

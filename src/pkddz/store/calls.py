@@ -2,11 +2,12 @@
 
 import sqlite3
 from collections.abc import Sequence
+from datetime import datetime
 
 from pydantic import JsonValue, TypeAdapter
 
 from pkddz.store.db import transaction
-from pkddz.store.models import LlmCall, StoreError
+from pkddz.store.models import LlmCall, StoreError, utc_timestamp
 from pkddz.store.repo import encode_json
 
 _JSON = TypeAdapter(JsonValue)
@@ -14,10 +15,10 @@ _JSON = TypeAdapter(JsonValue)
 
 def append_llm_call(
     connection: sqlite3.Connection, call: LlmCall, *, secrets: Sequence[str] = ()
-) -> None:
-    """追加脱敏调用日志；重复 ID 或未知游戏抛 sqlite3.IntegrityError。"""
+) -> int:
+    """追加脱敏调用并返回自增 ID；重复显式 ID/未知游戏抛 IntegrityError。"""
     with transaction(connection):
-        connection.execute(
+        cursor = connection.execute(
             "INSERT INTO llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 call.id,
@@ -35,6 +36,9 @@ def append_llm_call(
                 call.ts,
             ),
         )
+        if cursor.lastrowid is None:
+            raise StoreError("调用日志未分配 ID")
+        return cursor.lastrowid
 
 
 def _redacted_error(error: str | None, secrets: Sequence[str]) -> str | None:
@@ -45,11 +49,16 @@ def _redacted_error(error: str | None, secrets: Sequence[str]) -> str | None:
 
 
 def read_llm_calls(connection: sqlite3.Connection, game_id: str) -> list[LlmCall]:
-    """重读同局完整调用；旧库缺失原时间抛 StoreError，禁止伪造时间。"""
+    """按 UTC 时刻和自增 ID 重读调用；旧库缺少原时间抛 StoreError。"""
     rows = connection.execute(
         "SELECT * FROM llm_calls WHERE game_id = ? ORDER BY id", (game_id,)
     ).fetchall()
-    return [_call_record(row) for row in rows]
+    calls = [_call_record(row) for row in rows]
+    return sorted(calls, key=_call_timestamp)
+
+
+def _call_timestamp(call: LlmCall) -> datetime:
+    return utc_timestamp(call.ts)
 
 
 def _call_record(row: sqlite3.Row) -> LlmCall:

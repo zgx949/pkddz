@@ -19,7 +19,9 @@ from pkddz.store import (
 
 
 def test_schema_wal_version_and_idempotent_migration(database):
-    tables = database.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    tables = database.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    )
     assert {row[0] for row in tables} == {
         "dealsets",
         "deals",
@@ -148,3 +150,62 @@ def test_two_writers_cannot_commit_same_sequence(tmp_path):
     finally:
         first.close()
         second.close()
+
+
+def _provisional_text_ids(connection):
+    with connection:
+        connection.execute("ALTER TABLE llm_calls RENAME TO calls_integer")
+        connection.execute("""CREATE TABLE llm_calls (
+            id TEXT PRIMARY KEY, game_id TEXT REFERENCES games(id), turn_id INTEGER,
+            seat INTEGER, agent_id TEXT, request_json TEXT, response_json TEXT,
+            input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL,
+            latency_ms INTEGER, error TEXT, ts TEXT)""")
+        connection.execute("""INSERT INTO llm_calls SELECT 'legacy-' || id,
+            game_id, turn_id, seat, agent_id, request_json, response_json,
+            input_tokens, output_tokens, cost_usd, latency_ms, error, ts
+            FROM calls_integer ORDER BY id""")
+        connection.execute("DROP TABLE calls_integer")
+        connection.execute("PRAGMA user_version = 2")
+
+
+def test_v2_text_ids_migrate_to_autoincrement_without_losing_call_data(tmp_path):
+    path = tmp_path / "v2.sqlite"
+    connection = open_database(path)
+    create_game(connection, game())
+    append_llm_call(connection, call("z-first"))
+    append_llm_call(connection, call("a-second"))
+    _provisional_text_ids(connection)
+    connection.close()
+    reopened = open_database(path)
+    try:
+        restored = read_llm_calls(reopened, "g")
+        assert restored == [
+            call("z-first").model_copy(update={"id": 1}),
+            call("a-second").model_copy(update={"id": 2}),
+        ]
+        assert append_llm_call(reopened, call("next")) == 3
+        assert reopened.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    finally:
+        reopened.close()
+
+
+def test_failed_v2_table_rebuild_rolls_back_schema_and_original_records(tmp_path):
+    path = tmp_path / "broken-v2.sqlite"
+    connection = open_database(path)
+    create_game(connection, game())
+    append_llm_call(connection, call())
+    _provisional_text_ids(connection)
+    with connection:
+        connection.execute("ALTER TABLE llm_calls DROP COLUMN error")
+    connection.close()
+    with pytest.raises(sqlite3.OperationalError, match="no such column: error"):
+        open_database(path)
+    with sqlite3.connect(path) as raw:
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert raw.execute("SELECT id FROM llm_calls").fetchone()[0] == "legacy-1"
+        assert (
+            raw.execute(
+                "SELECT name FROM sqlite_master WHERE name = 'llm_calls_v2'"
+            ).fetchone()
+            is None
+        )

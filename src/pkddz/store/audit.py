@@ -22,7 +22,7 @@ class AuditRecord:
 def read_audit_records(
     connection: sqlite3.Connection, game_id: str
 ) -> list[AuditRecord]:
-    """按原始时刻合并；同时刻先事件 seq，再调用 ID，重启后顺序一致。"""
+    """按原始时刻合并；同刻先事件 seq，再调用自增 ID，重启后顺序一致。"""
     records = [_event_record(event) for event in read_events(connection, game_id)]
     records.extend(_llm_record(call) for call in read_llm_calls(connection, game_id))
     return sorted(records, key=_timestamp)
