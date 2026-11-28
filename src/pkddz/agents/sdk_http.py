@@ -15,6 +15,8 @@ from pkddz.agents.sdk_transport import SDKGuardedTransport
 
 type _Hooks = Mapping[str, list[Callable[..., Awaitable[None]]]]
 
+__all__ = ["SDKHTTP"]
+
 
 class SDKHTTP:
     """每个绑定自建 client；owned 只控制 inner transport 的所有权。
