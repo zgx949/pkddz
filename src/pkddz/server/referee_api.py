@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse, Response
 
 from pkddz.engine import GameState
 from pkddz.server.referee_auth import RefereeAuthenticator, local_peer
+from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_files import read_audio
 from pkddz.server.referee_models import (
     LocalResources,
@@ -51,6 +52,7 @@ class RefereeApi:
             resources.timeline,
             local.overrides,
             OverrideQuarantine(local.uncertain_games),
+            BackupAuthority(auth.token),
         )
 
     def _response(self, value: object) -> JSONResponse:

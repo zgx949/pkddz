@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_files import (
     OverrideWriteError,
     directory,
@@ -33,6 +34,7 @@ class RefereeTimeline:
         source: TimelineSource | None,
         path: Path,
         quarantine: OverrideQuarantine | None = None,
+        authority: BackupAuthority | None = None,
     ) -> None:
         """绑定只读编译器与可信覆盖目录；目录由启动者事先创建。"""
         self._source = source
@@ -40,6 +42,7 @@ class RefereeTimeline:
         if quarantine is None:
             quarantine = OverrideQuarantine()
         self._quarantine = quarantine
+        self._authority = authority
 
     def check(self, game_id: str) -> None:
         """资源/编辑语义检查前先执行 Q021 隔离，不能被其他后端错误降级。"""
@@ -52,7 +55,7 @@ class RefereeTimeline:
         self._guard(game_id)
         with directory(self._path) as descriptor, override_lock(descriptor, game_id):
             self._guard(game_id, descriptor)
-            document = read_overrides(descriptor, game_id)
+            document = read_overrides(descriptor, game_id, self._authority)
         return await self._render(game_id, document)
 
     async def save(self, game_id: str, document: Overrides) -> JsonObject:
@@ -67,13 +70,13 @@ class RefereeTimeline:
             override_lock(descriptor, game_id),
         ):
             self._guard(game_id, descriptor)
-            current = read_overrides(descriptor, game_id)
+            current = read_overrides(descriptor, game_id, self._authority)
             timeline = await self._render(game_id, current)
             if document.base_rev != timeline["rev"]:
                 raise RefereeError(409, "Timeline revision conflict")
             updated = await self._render(game_id, document)
             try:
-                write_overrides(descriptor, game_id, document)
+                write_overrides(descriptor, game_id, document, self._authority)
             except OverrideWriteError as error:
                 if error.uncertain:
                     self._isolate(descriptor, game_id, error)

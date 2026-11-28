@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from pkddz.server.referee_backups import BackupAuthority, BackupSlot
 from pkddz.server.referee_models import Overrides, RefereeError
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
@@ -85,16 +86,29 @@ def read_audio(path: Path, key: str, allowed: frozenset[str]) -> bytes:
         raise RefereeError(404, "Audio not found") from error
 
 
-def read_overrides(descriptor: int, game_id: str) -> Overrides | None:
+def read_overrides(
+    descriptor: int, game_id: str, authority: BackupAuthority | None = None
+) -> Overrides | None:
     """读取冻结覆盖结构；缺文件是基础版，坏文件/链接不伪装为空覆盖。"""
     require_id(game_id)
     try:
-        raw = _read(descriptor, f"{game_id}.json")
+        if authority is None:
+            raw = _read_unlinked_override(descriptor, game_id)
+        else:
+            raw = authority.read(descriptor, game_id)
     except FileNotFoundError:
         return None
     try:
         return Overrides.model_validate_json(raw)
     except ValidationError as error:
+        raise RefereeError(503, "Invalid stored overrides") from error
+
+
+def _read_unlinked_override(descriptor: int, game_id: str) -> bytes:
+    try:
+        return _read(descriptor, f"{game_id}.json")
+    except RefereeError as error:
+        # 覆盖目标存在但不能验证，不冒充不存在；匿名媒体仍保留原来的严格 404。
         raise RefereeError(503, "Invalid stored overrides") from error
 
 
@@ -115,7 +129,12 @@ def override_lock(descriptor: int, game_id: str) -> Iterator[None]:
         os.close(lock)
 
 
-def write_overrides(descriptor: int, game_id: str, document: Overrides) -> None:
+def write_overrides(
+    descriptor: int,
+    game_id: str,
+    document: Overrides,
+    authority: BackupAuthority | None = None,
+) -> None:
     """Q021：发布同步失败则恢复旧 inode；不可核验的恢复必须隔离。
 
     仅保证当前运行时可见回滚；恢复后的目录 fsync 失败不证明崩溃持久性。
@@ -123,13 +142,13 @@ def write_overrides(descriptor: int, game_id: str, document: Overrides) -> None:
     """
     require_id(game_id)
     temporary = _stage_document(descriptor, document)
-    backup = _replace_document(descriptor, game_id, temporary)
+    backup = _replace_document(descriptor, game_id, temporary, authority)
     try:
         os.fsync(descriptor)
     except OSError as error:
         raise _restore(descriptor, game_id, backup, error) from error
     errors: list[OSError] = []
-    _release_backup(descriptor, backup, errors)
+    _release_backup(descriptor, backup, errors, authority)
 
 
 def _stage_document(descriptor: int, document: Overrides) -> str:
@@ -145,30 +164,38 @@ def _stage_document(descriptor: int, document: Overrides) -> str:
     return temporary
 
 
-def _replace_document(descriptor: int, game_id: str, temporary: str) -> _Backup:
+def _replace_document(
+    descriptor: int, game_id: str, temporary: str, authority: BackupAuthority | None
+) -> _Backup:
     backup = _Backup()
     try:
-        backup = _backup(descriptor, game_id)
+        backup = _backup(descriptor, game_id, authority)
         os.replace(
             temporary, f"{game_id}.json", src_dir_fd=descriptor, dst_dir_fd=descriptor
         )
     except OSError as error:
         errors: list[OSError] = []
         _cleanup_stage(descriptor, temporary, errors)
-        _release_backup(descriptor, backup, errors)
+        _release_backup(descriptor, backup, errors, authority)
         raise OverrideWriteError(error, backup, recovery=tuple(errors)) from error
     return backup
 
 
-def _backup(descriptor: int, game_id: str) -> _Backup:
+def _backup(
+    descriptor: int, game_id: str, authority: BackupAuthority | None
+) -> _Backup:
     target = f"{game_id}.json"
     try:
         metadata = os.stat(target, dir_fd=descriptor, follow_symlinks=False)
     except FileNotFoundError:
         return _Backup()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+    if not stat.S_ISREG(metadata.st_mode):
         raise OSError(errno.EIO, "Invalid override inode")
+    if authority is None and metadata.st_nlink != 1:
+        raise OSError(errno.EIO, "Unverified override hard link")
     name = f".override-{game_id}-{uuid4().hex}.bak"
+    if authority is not None:
+        authority.reserve(descriptor, BackupSlot(game_id, name, metadata))
     os.link(
         target,
         name,
@@ -231,11 +258,18 @@ def _verify_restored(descriptor: int, game_id: str, backup: _Backup) -> None:
         raise OSError(errno.EIO, "Override rollback verification failed")
 
 
-def _release_backup(descriptor: int, backup: _Backup, errors: list[OSError]) -> None:
+def _release_backup(
+    descriptor: int,
+    backup: _Backup,
+    errors: list[OSError],
+    authority: BackupAuthority | None,
+) -> None:
     if backup.name is None:
         return
     try:
         os.unlink(backup.name, dir_fd=descriptor)
+        if authority is not None:
+            authority.discard(descriptor, backup.name)
     except OSError as error:
         errors.append(error)
         _LOGGER.error(

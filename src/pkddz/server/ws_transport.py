@@ -13,6 +13,10 @@ _DIAGNOSTIC_LIMIT = 32
 _LOGGER = logging.getLogger(__name__)
 
 
+class _SendChildCancelledError(RuntimeError):
+    """内部发送任务自行取消；与调用者对当前发送任务的取消分开处理。"""
+
+
 @dataclass(frozen=True)
 class TransportFailure:
     """有界内部故障留证；repr/日志不输出传输异常中的潜在秘密。"""
@@ -81,8 +85,17 @@ async def _send_frame(socket: WebSocket, message: object) -> None:
         done, _ = await asyncio.wait((task,), timeout=_SEND_TIMEOUT)
         if not done:
             raise TimeoutError("Sync send deadline exceeded")
-        task.result()
+        _send_result(task)
     finally:
         # 不等待不配合取消的传输任务；其异常由 callback 消费，健康成员继续。
         task.cancel()
         task.add_done_callback(_consume_close)
+
+
+def _send_result(task: asyncio.Task[None]) -> None:
+    try:
+        task.result()
+    except asyncio.CancelledError as error:
+        # result 是已完成子任务的同步调用：这里只可能是子任务自身取消。
+        # 调用者取消在外层 await wait 传播，不在此捕获，也不猜 cancelling 计数。
+        raise _SendChildCancelledError("Sync send child cancelled") from error
