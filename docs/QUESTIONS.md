@@ -132,3 +132,139 @@
 其余开关保持原契约及 Q-004 A；`05-interfaces.md` 不改动。
 同次消息告知 Q-002/Q-003 B 也已获主人确认，由协调者另行安排 T-01 修订；
 本 T-02 保持牌面解析及其测试原样，原问题的历史记录完整保留。
+
+## Q-006 [T-05] 计分内部接口与正式分边界
+
+**状态：** 已裁决；由协调者授权本轮文档 worker 集中登记，T-05 可按裁决继续。
+
+**架构师裁决：2026-11-28。** 以下来自协调者转交的架构师裁决（`msg_19f2d9c825a9`），
+集中登记授权为 `msg_14c7e2ffa4ee`；仅冻结内部约定，不修改 05。
+
+05 冻结 `GameFinished` 的 `winner_side`（`landlord` / `farmers`）、按座位的
+`scores[3]`、`bombs`、`rockets`、`spring`、`anti_spring`，以及正式赛地主 ±2、
+农民各 ±1 且不计倍数。`GameFinished.scores` 和 `GameForfeited.scores` 只放正式分
+（FR-STAT-01），表演赛分由统计或 T-36 现算。
+
+`core/scoring.py` 的内部纯函数统一约定：
+
+```python
+class Side(StrEnum):
+    LANDLORD = "landlord"
+    FARMERS = "farmers"
+
+
+def official_scores(winner_side: Side, landlord_seat: int) -> tuple[int, int, int]
+
+
+@dataclass(frozen=True)
+class ShowFactors:
+    bombs: int
+    rockets: int
+    spring: bool
+    anti_spring: bool
+
+
+def show_multiplier(factors: ShowFactors) -> int
+def show_scores(
+    winner_side: Side, landlord_seat: int, base: int, factors: ShowFactors
+) -> tuple[int, int, int]
+```
+
+- `show_multiplier = 2 ** (bombs + rockets + spring + anti_spring)`。
+- 表演赛农民每人 ±`base × multiplier`、地主 ∓`2 × base × multiplier`，
+  三家和为 0；`base` 只允许 1/2/3。
+- 输入校验抛 `ValueError`：`landlord_seat` 不在 0～2；`bombs` 或 `rockets` 为负；
+  `spring` 与 `anti_spring` 同时真；`spring` 真但地主未赢；
+  `anti_spring` 真但农民未赢。
+- T-05 只接收已判定布尔值，不判断触发条件。引擎参考：春天 = 地主胜且两名农民
+  一张牌都没出；反春 = 农民胜且地主只出过首轮那一手。
+- 判负局 `fault_agent` 所在阵营判负，正式分照 `official_scores` 算；05 不改。
+
+## Q-007 [T-07] 事件序列化与状态折叠内部约定
+
+**状态：** 已裁决；由协调者授权本轮文档 worker 集中登记，T-07 可按裁决继续。
+
+**架构师裁决：2026-11-28。** 来源及集中登记授权同 Q-006；不修改 05。
+
+05 只冻结跨边界字段。03 §5.1 旧表与 05 §2 冲突时以 05 为准，例如 `card_ids`、
+`ok`、`GameFinished` 的 `rockets` / `anti_spring`。事件字段名、类型、可空性逐字照
+05 §2：公共 `game_id`、从 0 起单调递增的 `seq`、`type`、ISO-8601 UTC 的 `ts`、
+`game_clock_ms`，全部 10 种 payload、wire Move 和 Budget。`type` 用事件类名字符串。
+03 指定 pydantic；若 pyproject 未有 pydantic，先登记 QUESTIONS，再按协调者批准处理
+依赖，不自行改依赖。
+
+- wire Move = `{kind, main_rank, length, text}`，`core.Move` 内部保持 `cards: CountVec`。
+  序列化 `text = to_text(cards)`，反序列化 `parse(text)`；`kind/main_rank/length` 须与
+  按本局 `RulesConfig` 调用 `classify` 的结果一致，否则拒绝。`main_rank` 遵守 Q-004，
+  PASS = -1、王炸 = 14，不改 `core.Move`。
+- 内部统一签名：`fold(events: Sequence[Event]) -> GameState`；
+  `apply(state, event) -> GameState` 用于增量，`fold` 按 `apply` 归约。
+  `GameState` 是 engine 内部不可变结构，字段自定，不进入 05、不对玩家暴露；
+  玩家视图属 T-09。
+- 状态机 FR-ENG-01：`CREATED → DEALT → PLAYING → FINISHED | FORFEITED`；
+  `SUSPENDED` 由 `TurnSuspended` / `TurnResumed` 进出。非法转换、seq 断号/乱序、
+  game_id 不一致抛 engine 领域异常（如 `FoldError`），不静默跳过。
+- 守恒 NFR-02：`Dealt` 地主手已含底牌，20/17/17；`bottom` 仅展示，不重复计数，
+  且是地主手子集。`apply` 后检查三家手牌加已出牌等于 54 张、ID 不重复；
+  `Dealt` 前未分牌阶段依事件生命周期处理，不虚构牌。
+  `ActionPlayed.card_ids` 必须在该座位手牌内，计数向量等于 move。
+- `GameCreated.rules_config` 是 05 §6.3 四开关 dict，用 `core.RulesConfig` 校验
+  `classify`。engine 可以依赖 core，反方向不行。
+- 连续两家 PASS 后最后出牌者重获首出权（FR-RULE-08）；`fold` 对首出 PASS 的
+  `ActionPlayed` 直接拒绝，判罚属 T-10。
+- T-07 不做存储、观测、提交判罚或计分；`GameFinished.scores` 原样记录，不重算，
+  T-10 在 T-05 合入后负责调用计分。
+
+## Q-008 [T-13] 牌组集规范化格式与生成接口
+
+**状态：** 已裁决；由协调者授权本轮文档 worker 集中登记，T-13 可按裁决继续。
+
+**架构师裁决：2026-11-28。** 来源及集中登记授权同 Q-006；不修改 05。
+
+FR-TOUR-01：主种子和数量生成 JSON，SHA-256 为 `dealset_id`，
+路径 `data/dealsets/<sha256>.json`。文件 schema 1：
+
+```json
+{"version":1,"seed":"<str>","count":N,"deals":[{"idx":0,"hands":[[17个id],[17个id],[17个id]],"bottom":[3个id],"landlord_seat":0}]}
+```
+
+每 deal 三手各 17 张，底牌单独放；引擎写 `Dealt` 时才并入地主成为 20/17/17。
+P0 不叫分，`landlord_seat` 固定为 0 表示位置 0，选手位置映射属 T-14。
+
+- 规范字节：每个 ID 数组升序；
+  `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`，
+  无末尾换行。`dealset_id` 为这串字节的 SHA-256 小写 hex，文件就是这些字节。
+- 随机用 `rng = random.Random(seed)`，seed 必须为 str 并存文本；每 deal 依次
+  `rng.shuffle(list(range(54)))`，切 `[0:17]`、`[17:34]`、`[34:51]`、`[51:54]`。
+  只用标准库。
+- `deal_id = f"{dealset_id}:{idx}"`，供 `GameCreated.deal_id`。
+
+`tournament/dealset.py` 的内部统一约定：
+
+```python
+@dataclass(frozen=True)
+class Deal:
+    idx: int
+    hands: tuple[tuple[CardId, ...], ...]
+    bottom: tuple[CardId, ...]
+    landlord_seat: int
+
+
+@dataclass(frozen=True)
+class DealSet:
+    seed: str
+    deals: tuple[Deal, ...]
+
+
+def create_dealset(seed: str, count: int) -> DealSet
+def canonical_bytes(ds: DealSet) -> bytes
+def dealset_id(ds: DealSet) -> str
+def load_dealset(path) -> DealSet
+```
+
+`create_dealset` 要求 `count >= 1`，否则 `ValueError`；`load_dealset` 加载时复算哈希，
+文件名不符报错。
+
+CLI：`pkddz dealset create --seed <str> --count <n> [--out-dir <dir>]`，
+默认 `data/dealsets`，允许新增 `--out-dir` 供测试，输出 dealset_id 和路径。
+不做 T-14 轮座、T-08 存库，不决定 Q-001 的正式牌组数；05 不改。
