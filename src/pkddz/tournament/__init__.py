@@ -8,12 +8,15 @@ from pkddz.tournament.dealset import (
     dealset_id,
     load_dealset,
 )
+from pkddz.tournament.rotation import Rotation, rotations
 
 __all__ = [
     "Deal",
     "DealSet",
+    "Rotation",
     "canonical_bytes",
     "create_dealset",
     "dealset_id",
     "load_dealset",
+    "rotations",
 ]
