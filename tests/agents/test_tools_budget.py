@@ -166,6 +166,20 @@ async def test_owner_failure_replay_preserves_reason_attempts_and_cache(table):
     assert "duplicate" not in cross and "move" not in cross
 
 
+async def test_uncached_preflight_request_can_later_execute_then_only_replay(table):
+    stale = await table.sessions[0].dispatch(
+        "submit_action", {"turn_id": 0, "request_id": "same", "cards": "?"}
+    )
+    assert stale["reason_code"] == "STALE_TURN"
+    assert read_action_request(table.connection, "game", "same") is None
+    accepted = await table.submit(0, "3", "same")
+    assert accepted["ok"] is True and "duplicate" not in accepted
+    before = table.engine.state
+    assert await table.submit(0, "?", "same") == {**accepted, "duplicate": True}
+    assert table.engine.state == before
+    assert table.accounts.accounts[1].snapshot().submits_left == 1
+
+
 async def test_terminal_replay_precedes_game_over_but_new_request_has_no_charge(table):
     first = await table.submit(0, "?", "first")
     await table.submit(0, "?", "second")
