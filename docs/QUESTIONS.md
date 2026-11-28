@@ -519,6 +519,20 @@ T-26 唯一目标为表内完整 `948662161221dc57e4b5f39e6896adabe4b8e168`，�
 本轮不合 T-09/T-26/T-08 业务分支，不把认可写成这些任务已合 main/已完成；实际文档
 tip、main SHA 和分支/main 复验由本次 worker_done 给出，合后即释放租约。
 
+**实施状态补记（2026-11-28，仅同步已核实历史，不改变裁决）：**
+
+- 前轮中央文档 `8299e7e42e66aa266c33e2ad51bee143c13c2129` 已实际合 main 并复验；
+  见 PROGRESS“Q011/Q012裁决同步及待答登记”及该提交的 `docs/reports/parallel-workflow.md`。
+- T-08 main `5c5f3a07120e2f93d39248c1feff5cc192d05caa` 已实际合入并复验；
+  见 PROGRESS 的 T-08 记录和 main 中 `docs/reports/t08.md`。
+- T-09 main `15671ff9cdb008c4ca3a01b9667054cc245b44f9` 已实际合入并复验；
+  见 PROGRESS 的 T-09 记录和 main 中 `docs/reports/t09.md`。
+- T-26 main `e85ba3d4b8bf30b1dfe4905b4a1e7d9d2ed707f4` 已实际合入并复验；
+  见 PROGRESS 的 T-26 记录和 main 中 `docs/reports/t26.md`。
+
+这些事实不表示 T-06 或 T-11 已完成：T-06 仍须实施独立新 tip 并验收，
+T-11 真实重试/终态结算补问仍待 Claude，初答不等于该边界已完整解决。
+
 ## Q-015 [T-11] 预算分项、平台失败退还与暂停幂等边界
 
 **原待答状态（历史）：待 Claude 答复，无新裁决。** 2026-11-28，协调者补充登记消息
