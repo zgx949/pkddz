@@ -3,7 +3,15 @@
 import json
 import logging
 
+from mcp import types
+from mcp.server.lowlevel.server import Server
+from mcp.server.streamable_http import check_accept_headers
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types import jsonrpc_message_adapter, methods
+from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS
+from pydantic import ValidationError
+from pydantic_core import from_json
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import Message, Receive, Scope, Send
@@ -21,6 +29,7 @@ _SAFE_MESSAGES = frozenset(
 )
 _HTTP_MISDIRECTED = 421
 _HTTP_FORBIDDEN = 403
+_UNSUPPORTED_METHOD = "pkddz/unsupported-method"
 
 
 def reject_headers(
@@ -209,3 +218,140 @@ class SafeMcpSend:
         await JSONResponse({"detail": "Resource unavailable"}, status_code=503)(
             scope, receive, self._send
         )
+
+
+def _message(body: bytes, version: str | None) -> types.JSONRPCMessage | None:
+    try:
+        if version is not None and version not in HANDSHAKE_PROTOCOL_VERSIONS:
+            value = json.loads(body)
+        else:
+            value = from_json(body)
+        return jsonrpc_message_adapter.validate_python(value, by_name=False)
+    except (ValueError, ValidationError, RecursionError):
+        return None
+
+
+def _unknown_method(
+    server: Server[object], message: types.JSONRPCMessage | None
+) -> bool:
+    if not isinstance(message, types.JSONRPCRequest | types.JSONRPCNotification):
+        return False
+    name = message.method
+    if name in methods.SPEC_CLIENT_METHODS | methods.SPEC_CLIENT_NOTIFICATION_METHODS:
+        return False
+    return (
+        server.get_request_handler(name) is None
+        and server.get_notification_handler(name) is None
+    )
+
+
+def _method_body(
+    server: Server[object], body: bytes, message: types.JSONRPCMessage | None
+) -> bytes:
+    if not _unknown_method(server, message):
+        return body
+    if (
+        server.get_request_handler(_UNSUPPORTED_METHOD) is not None
+        or server.get_notification_handler(_UNSUPPORTED_METHOD) is not None
+    ):
+        raise RuntimeError("MCP diagnostic method must remain unregistered")
+    value = json.loads(body)
+    # 未注册方法在 SDK 中只会被忽略或返回 method-not-found；id/params 原值保留。
+    # 有 id 的请求仍是请求，正常通知/取消/进度和全部已知方法逐字委托 SDK。
+    value["method"] = _UNSUPPORTED_METHOD
+    _LOGGER.debug("Normalized unsupported MCP protocol method")
+    return json.dumps(value).encode()
+
+
+def _ignored_response(
+    manager: StreamableHTTPSessionManager,
+    request: Request,
+    message: types.JSONRPCMessage | None,
+) -> bool:
+    if not manager.stateless or not isinstance(
+        message, types.JSONRPCResponse | types.JSONRPCError
+    ):
+        return False
+    return _legacy_accepts(manager, request)
+
+
+def _legacy_accepts(manager: StreamableHTTPSessionManager, request: Request) -> bool:
+    version = request.headers.get("mcp-protocol-version")
+    if version is not None and version not in HANDSHAKE_PROTOCOL_VERSIONS:
+        return False
+    if not _json_content_type(request):
+        return False
+    has_json, has_sse = check_accept_headers(request)
+    return has_json and (manager.json_response or has_sse)
+
+
+def _json_content_type(request: Request) -> bool:
+    value = request.headers.get("content-type", "")
+    if not value.lower().startswith("application/json"):
+        return False
+    # SDK transport 的精确媒体类型检查在其前置 security prefix 检查之后。
+    parts = value.split(";")[0].split(",")
+    return any(part.strip() == "application/json" for part in parts)
+
+
+def _method_scope(
+    scope: Scope, size: int, message: types.JSONRPCMessage | None
+) -> Scope:
+    adjusted = _headers(scope, size)
+    if not isinstance(message, types.JSONRPCRequest | types.JSONRPCNotification):
+        return adjusted
+    return {
+        **adjusted,
+        "headers": [
+            _routing_header(item, message.method) for item in adjusted["headers"]
+        ],
+    }
+
+
+def _routing_header(item: tuple[bytes, bytes], method: str) -> tuple[bytes, bytes]:
+    key, value = item
+    if key.lower() == b"mcp-method" and value.decode("latin-1") == method:
+        return key, _UNSUPPORTED_METHOD.encode()
+    return item
+
+
+class SafeMcpInput:
+    """只隔离可达的未注册方法诊断；协议类型/协商/工具参数仍由 SDK 决定。"""
+
+    def __init__(self, manager: StreamableHTTPSessionManager) -> None:
+        """实例必须置于官方 RequestBodyLimitMiddleware 内，不缓存身份或消息。"""
+        self._manager = manager
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """按官方通用模型检查封套，合法请求保持关联，不改变 T17 工具准入。"""
+        if scope.get("method") != "POST":
+            await self._manager.handle_request(scope, receive, send)
+            return
+        request = Request(scope, receive)
+        body = await request.body()
+        message = _message(body, request.headers.get("mcp-protocol-version"))
+        if _ignored_response(self._manager, request, message):
+            # 官方无状态模式无 server-request backchannel，既有202仅确认后丢弃。
+            # 不将客户端回包的任意 id 送入 SDK unknown/late-id DEBUG 诊断。
+            _LOGGER.debug("Acknowledged unsolicited MCP response")
+            await Response(status_code=202, media_type="application/json")(
+                scope, receive, send
+            )
+            return
+        safe = _method_body(self._manager.app, body, message)
+        if safe != body:
+            scope = _method_scope(scope, len(safe), message)
+        replay = _InputReplay(safe, receive)
+        await self._manager.handle_request(scope, replay, send)
+
+
+class _InputReplay:
+    def __init__(self, body: bytes, receive: Receive) -> None:
+        self._body: bytes | None = body
+        self._receive = receive
+
+    async def __call__(self) -> Message:
+        if self._body is None:
+            return await self._receive()
+        body, self._body = self._body, None
+        return {"type": "http.request", "body": body, "more_body": False}

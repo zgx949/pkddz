@@ -9,7 +9,10 @@ from mcp import MCPError, types
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.transport_security import (
+    RequestBodyLimitMiddleware,
+    TransportSecuritySettings,
+)
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -22,7 +25,7 @@ from pkddz.agents.mcp_access import (
     PlayerAccessConfig,
     PlayerAccessError,
 )
-from pkddz.agents.mcp_transport import SafeMcpSend, reject_headers
+from pkddz.agents.mcp_transport import SafeMcpInput, SafeMcpSend, reject_headers
 from pkddz.agents.tools import TOOL_DEFINITIONS, ToolDefinition
 from pkddz.store import JsonObject
 
@@ -102,6 +105,9 @@ class McpServer:
             json_response=True,
             security_settings=self._security,
         )
+        self._input = RequestBodyLimitMiddleware(
+            SafeMcpInput(self.manager), self.manager.max_request_body_size
+        )
 
     def tools(self) -> list[types.Tool]:
         """从唯一参数模型生成 SDK 工具对象；不复制 T18 格式导出实现。"""
@@ -175,7 +181,7 @@ class McpServer:
         boundary = FailureBoundary()
         safe_send = SafeMcpSend(send)
         with boundary:
-            await self.manager.handle_request(scope, receive, safe_send)
+            await self._input(scope, receive, safe_send)
             return
         await safe_send.failed(scope, receive)
 
