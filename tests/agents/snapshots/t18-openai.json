@@ -1,0 +1,199 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_rules",
+      "description": "读取本局规则和预算说明",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "get_rules 的空参数；身份绝不放在工具参数中。",
+        "properties": {},
+        "title": "GetRulesArgs",
+        "type": "object"
+      },
+      "strict": false
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_observation",
+      "description": "读取完整本人观测",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "get_observation 的空参数。",
+        "properties": {},
+        "title": "GetObservationArgs",
+        "type": "object"
+      },
+      "strict": false
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_legal_actions",
+      "description": "分页列出合法动作，固定排序不代表优劣",
+      "parameters": {
+        "$defs": {
+          "PatternKind": {
+            "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+            "enum": [
+              "pass",
+              "single",
+              "pair",
+              "triple",
+              "triple_with_single",
+              "triple_with_pair",
+              "straight",
+              "pair_straight",
+              "plane",
+              "plane_with_singles",
+              "plane_with_pairs",
+              "four_with_two_singles",
+              "four_with_two_pairs",
+              "bomb",
+              "rocket"
+            ],
+            "title": "PatternKind",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "按牌型筛选、从 1 开始分页；固定顺序不表示优劣。",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PatternKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "title": "ListLegalActionsArgs",
+        "type": "object"
+      },
+      "strict": false
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_card_counter",
+      "description": "读取公开记牌器",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "get_card_counter 的空参数。",
+        "properties": {},
+        "title": "GetCardCounterArgs",
+        "type": "object"
+      },
+      "strict": false
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "submit_action",
+      "description": "提交当前回合动作",
+      "parameters": {
+        "$defs": {
+          "Emotion": {
+            "enum": [
+              "neutral",
+              "thinking",
+              "smug",
+              "shocked",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "type": "string"
+          },
+          "NonNegative": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false,
+        "description": "提交文本及可选演出字段；超长台词/理由按 05 截断。",
+        "properties": {
+          "turn_id": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "request_id": {
+            "maxLength": 64,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "string"
+          },
+          "taunt": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Taunt"
+          },
+          "emotion": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Emotion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "turn_id",
+          "request_id",
+          "cards"
+        ],
+        "title": "SubmitActionArgs",
+        "type": "object"
+      },
+      "strict": false
+    }
+  }
+]

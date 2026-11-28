@@ -1,0 +1,750 @@
+[
+  {
+    "name": "get_rules",
+    "description": "读取本局规则和预算说明",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "get_rules 的空参数；身份绝不放在工具参数中。",
+      "properties": {},
+      "title": "GetRulesArgs",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "EventRulesConfig": {
+          "additionalProperties": false,
+          "description": "05 §6.3 的配置字段；与 core.RulesConfig 的内部表示分离。",
+          "properties": {
+            "version": {
+              "default": "r1",
+              "title": "Version",
+              "type": "string"
+            },
+            "kicker_same_rank_as_main": {
+              "title": "Kicker Same Rank As Main",
+              "type": "boolean"
+            },
+            "plane_wings_allow_bomb_cards": {
+              "title": "Plane Wings Allow Bomb Cards",
+              "type": "boolean"
+            },
+            "allow_four_with_two": {
+              "title": "Allow Four With Two",
+              "type": "boolean"
+            },
+            "allow_rocket_as_pair_kicker": {
+              "title": "Allow Rocket As Pair Kicker",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kicker_same_rank_as_main",
+            "plane_wings_allow_bomb_cards",
+            "allow_four_with_two",
+            "allow_rocket_as_pair_kicker"
+          ],
+          "title": "EventRulesConfig",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "05 §3.1 的规则、正式分与预算说明。",
+      "properties": {
+        "rules_version": {
+          "title": "Rules Version",
+          "type": "string"
+        },
+        "rules_config": {
+          "$ref": "#/$defs/EventRulesConfig"
+        },
+        "scoring": {
+          "title": "Scoring",
+          "type": "string"
+        },
+        "budget_policy": {
+          "title": "Budget Policy",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rules_version",
+        "rules_config",
+        "scoring",
+        "budget_policy",
+        "text"
+      ],
+      "title": "GetRulesResult",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_observation",
+    "description": "读取完整本人观测",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "get_observation 的空参数。",
+      "properties": {},
+      "title": "GetObservationArgs",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Budget": {
+          "additionalProperties": false,
+          "description": "TurnStarted 中的预算快照；扣费和时钟行为属于 T-11。",
+          "properties": {
+            "time_left_ms": {
+              "$ref": "#/$defs/NonNegative"
+            },
+            "queries_left": {
+              "$ref": "#/$defs/NonNegative"
+            },
+            "submits_left": {
+              "$ref": "#/$defs/NonNegative"
+            }
+          },
+          "required": [
+            "time_left_ms",
+            "queries_left",
+            "submits_left"
+          ],
+          "title": "Budget",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "additionalProperties": false,
+          "description": "所有座位的公开动作（包括 PASS）。",
+          "properties": {
+            "seat": {
+              "$ref": "#/$defs/SeatNumber"
+            },
+            "kind": {
+              "$ref": "#/$defs/PatternKind"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "turn_id": {
+              "$ref": "#/$defs/NonNegative"
+            }
+          },
+          "required": [
+            "seat",
+            "kind",
+            "text",
+            "turn_id"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "NonNegative": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "PatternKind": {
+          "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+          "enum": [
+            "pass",
+            "single",
+            "pair",
+            "triple",
+            "triple_with_single",
+            "triple_with_pair",
+            "straight",
+            "pair_straight",
+            "plane",
+            "plane_with_singles",
+            "plane_with_pairs",
+            "four_with_two_singles",
+            "four_with_two_pairs",
+            "bomb",
+            "rocket"
+          ],
+          "title": "PatternKind",
+          "type": "string"
+        },
+        "PublicMove": {
+          "additionalProperties": false,
+          "description": "只含公开座位、牌型、牌面，不含具体牌 ID 或演出字段。",
+          "properties": {
+            "seat": {
+              "$ref": "#/$defs/SeatNumber"
+            },
+            "kind": {
+              "$ref": "#/$defs/PatternKind"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "seat",
+            "kind",
+            "text"
+          ],
+          "title": "PublicMove",
+          "type": "object"
+        },
+        "SeatNumber": {
+          "maximum": 2,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "description": "05 §3.2 完整玩家观测；数据只能由 T09 的白名单投影填充。",
+      "properties": {
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "my_seat": {
+          "$ref": "#/$defs/SeatNumber"
+        },
+        "my_role": {
+          "enum": [
+            "landlord",
+            "farmer"
+          ],
+          "title": "My Role",
+          "type": "string"
+        },
+        "landlord_seat": {
+          "$ref": "#/$defs/SeatNumber"
+        },
+        "teammate_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeatNumber"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "my_hand": {
+          "title": "My Hand",
+          "type": "string"
+        },
+        "bottom_cards": {
+          "title": "Bottom Cards",
+          "type": "string"
+        },
+        "cards_left": {
+          "additionalProperties": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "propertyNames": {
+            "enum": [
+              "0",
+              "1",
+              "2"
+            ]
+          },
+          "title": "Cards Left",
+          "type": "object"
+        },
+        "is_my_turn": {
+          "title": "Is My Turn",
+          "type": "boolean"
+        },
+        "must_lead": {
+          "title": "Must Lead",
+          "type": "boolean"
+        },
+        "last_move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicMove"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        }
+      },
+      "required": [
+        "game_id",
+        "turn_id",
+        "my_seat",
+        "my_role",
+        "landlord_seat",
+        "teammate_seat",
+        "my_hand",
+        "bottom_cards",
+        "cards_left",
+        "is_my_turn",
+        "must_lead",
+        "last_move",
+        "history",
+        "budget"
+      ],
+      "title": "Observation",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_legal_actions",
+    "description": "分页列出合法动作，固定排序不代表优劣",
+    "inputSchema": {
+      "$defs": {
+        "PatternKind": {
+          "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+          "enum": [
+            "pass",
+            "single",
+            "pair",
+            "triple",
+            "triple_with_single",
+            "triple_with_pair",
+            "straight",
+            "pair_straight",
+            "plane",
+            "plane_with_singles",
+            "plane_with_pairs",
+            "four_with_two_singles",
+            "four_with_two_pairs",
+            "bomb",
+            "rocket"
+          ],
+          "title": "PatternKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "按牌型筛选、从 1 开始分页；固定顺序不表示优劣。",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatternKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "title": "ListLegalActionsArgs",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "LegalAction": {
+          "additionalProperties": false,
+          "description": "05 §3.3 的公开动作，仅保留 kind/text。",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/PatternKind"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "title": "LegalAction",
+          "type": "object"
+        },
+        "NonNegative": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "PatternKind": {
+          "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+          "enum": [
+            "pass",
+            "single",
+            "pair",
+            "triple",
+            "triple_with_single",
+            "triple_with_pair",
+            "straight",
+            "pair_straight",
+            "plane",
+            "plane_with_singles",
+            "plane_with_pairs",
+            "four_with_two_singles",
+            "four_with_two_pairs",
+            "bomb",
+            "rocket"
+          ],
+          "title": "PatternKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "筛选后的总数、分页结果及该筛选集合的牌型计数。",
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        },
+        "order_note": {
+          "title": "Order Note",
+          "type": "string"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/LegalAction"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "kinds_summary": {
+          "additionalProperties": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/PatternKind"
+          },
+          "title": "Kinds Summary",
+          "type": "object"
+        }
+      },
+      "required": [
+        "total",
+        "page",
+        "page_size",
+        "order_note",
+        "actions",
+        "kinds_summary"
+      ],
+      "title": "ListLegalActionsResult",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_card_counter",
+    "description": "读取公开记牌器",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "get_card_counter 的空参数。",
+      "properties": {},
+      "title": "GetCardCounterArgs",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "NonNegative": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "description": "仅以自己的手牌和公开动作计算两名对手合计剩余点数。",
+      "properties": {
+        "played": {
+          "additionalProperties": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "title": "Played",
+          "type": "object"
+        },
+        "unseen_by_me": {
+          "additionalProperties": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "title": "Unseen By Me",
+          "type": "object"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "played",
+        "unseen_by_me",
+        "note"
+      ],
+      "title": "GetCardCounterResult",
+      "type": "object"
+    }
+  },
+  {
+    "name": "submit_action",
+    "description": "提交当前回合动作",
+    "inputSchema": {
+      "$defs": {
+        "Emotion": {
+          "enum": [
+            "neutral",
+            "thinking",
+            "smug",
+            "shocked",
+            "happy",
+            "sad",
+            "angry"
+          ],
+          "type": "string"
+        },
+        "NonNegative": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "description": "提交文本及可选演出字段；超长台词/理由按 05 截断。",
+      "properties": {
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "request_id": {
+          "maxLength": 64,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "cards": {
+          "title": "Cards",
+          "type": "string"
+        },
+        "taunt": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Taunt"
+        },
+        "emotion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Emotion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "turn_id",
+        "request_id",
+        "cards"
+      ],
+      "title": "SubmitActionArgs",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "NonNegative": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "PatternKind": {
+          "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+          "enum": [
+            "pass",
+            "single",
+            "pair",
+            "triple",
+            "triple_with_single",
+            "triple_with_pair",
+            "straight",
+            "pair_straight",
+            "plane",
+            "plane_with_singles",
+            "plane_with_pairs",
+            "four_with_two_singles",
+            "four_with_two_pairs",
+            "bomb",
+            "rocket"
+          ],
+          "title": "PatternKind",
+          "type": "string"
+        },
+        "ReasonCode": {
+          "enum": [
+            "PARSE_ERROR",
+            "NOT_IN_HAND",
+            "INVALID_PATTERN",
+            "CANNOT_BEAT",
+            "MUST_PLAY",
+            "STALE_TURN",
+            "NOT_YOUR_TURN",
+            "BUDGET_EXHAUSTED",
+            "GAME_OVER"
+          ],
+          "type": "string"
+        },
+        "SubmitActionFailure": {
+          "additionalProperties": false,
+          "description": "05 §3.5 原始拒绝形状；不泄露他家手牌。",
+          "properties": {
+            "duplicate": {
+              "default": false,
+              "title": "Duplicate",
+              "type": "boolean"
+            },
+            "ok": {
+              "const": false,
+              "title": "Ok",
+              "type": "boolean"
+            },
+            "reason_code": {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "attempts_left": {
+              "$ref": "#/$defs/NonNegative"
+            }
+          },
+          "required": [
+            "ok",
+            "reason_code",
+            "message",
+            "attempts_left"
+          ],
+          "title": "SubmitActionFailure",
+          "type": "object"
+        },
+        "SubmitActionSuccess": {
+          "additionalProperties": false,
+          "description": "05 §3.5 成功形状及 Q018 可选布尔重放标记。",
+          "properties": {
+            "duplicate": {
+              "default": false,
+              "title": "Duplicate",
+              "type": "boolean"
+            },
+            "ok": {
+              "const": true,
+              "title": "Ok",
+              "type": "boolean"
+            },
+            "move": {
+              "$ref": "#/$defs/WireMove"
+            },
+            "game_over": {
+              "title": "Game Over",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "move",
+            "game_over"
+          ],
+          "title": "SubmitActionSuccess",
+          "type": "object"
+        },
+        "WireMove": {
+          "additionalProperties": false,
+          "description": "冻结的四字段 Move；语义由 apply 按该局规则核验。",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/PatternKind"
+            },
+            "main_rank": {
+              "title": "Main Rank",
+              "type": "integer"
+            },
+            "length": {
+              "minimum": 1,
+              "title": "Length",
+              "type": "integer"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "main_rank",
+            "length",
+            "text"
+          ],
+          "title": "WireMove",
+          "type": "object"
+        }
+      },
+      "description": "成功/拒绝为同一返回模型，序列化保留原始 wire 对象，不增加 root 字段。",
+      "discriminator": {
+        "mapping": {
+          "false": "#/$defs/SubmitActionFailure",
+          "true": "#/$defs/SubmitActionSuccess"
+        },
+        "propertyName": "ok"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SubmitActionSuccess"
+        },
+        {
+          "$ref": "#/$defs/SubmitActionFailure"
+        }
+      ],
+      "title": "SubmitActionResult"
+    }
+  }
+]
