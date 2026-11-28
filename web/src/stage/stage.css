@@ -107,3 +107,7 @@
   font-size: 11px;
   letter-spacing: 0.14em;
 }
+.stage-empty .stage-wait-detail {
+  margin-top: 16px;
+  font-size: 14px;
+}
