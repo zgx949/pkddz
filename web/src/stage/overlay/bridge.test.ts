@@ -38,15 +38,21 @@ describe("same-origin registered opener bootstrap", () => {
     await bridge.load(identity, abort.signal); expect(postMessage).toHaveBeenCalledTimes(2);
     bridge.dispose();
   });
-  it.each(["origin", "source", "extra", "version", "identity", "schema", "seats", "count", "turn"]) (
+  it.each(["origin", "source", "extra", "version", "missing-version", "outer-game",
+    "identity", "schema", "seats", "count", "turn"]) (
     "discards invalid %s deliveries without resolving a pending version", async (probe) => {
       const { bridge, data, timeline, identity, deliver, source } = setup();
-      const abort = new AbortController(); const resolved = vi.fn();
+      const abort = new AbortController(); const resolved = vi.fn(); const refreshed = vi.fn();
+      bridge.subscribe(refreshed);
       const promise = bridge.load(identity, abort.signal).then(resolved);
       if (probe === "origin") deliver(data, "http://evil.test", source);
       if (probe === "source") deliver(data, "http://localhost:5173", {} as Window);
       if (probe === "extra") deliver({ ...data, referee_token: "forbidden" });
       if (probe === "version") deliver({ ...data, version: 2 });
+      if (probe === "missing-version") {
+        const { version: _version, ...missing } = data; deliver(missing);
+      }
+      if (probe === "outer-game") deliver({ ...data, game_id: "wrong" });
       if (probe === "identity") deliver({ ...data, timeline_rev: 99 });
       if (probe === "schema") deliver({ ...data, timeline: { ...timeline, clips: [] } });
       if (probe === "seats") {
@@ -59,7 +65,7 @@ describe("same-origin registered opener bootstrap", () => {
         else overlay.payload.turn_id = null;
         deliver({ ...data, timeline });
       }
-      await settled(); expect(resolved).not.toHaveBeenCalled();
+      await settled(); expect(resolved).not.toHaveBeenCalled(); expect(refreshed).not.toHaveBeenCalled();
       deliver({ ...data, timeline: timelineCopy() }); await promise;
       expect(resolved).toHaveBeenCalledTimes(1); bridge.dispose();
     },

@@ -35,13 +35,17 @@ export function StagePage({ search, loader, socket, clock }: StagePageProps) {
       socket: socket ?? (() => localStageSocket(window.location)), clock,
       onOpen: bridge.ready });
     const unsubscribe = sync.subscribe(() => setSnapshot(sync.getSnapshot()));
+    let unsubscribeBridge = () => {};
+    if (loader === undefined) {
+      unsubscribeBridge = bridge.subscribe((_identity, timeline) => sync.refresh(timeline));
+    }
     const seek = (time: number) => { flushSync(() => sync.seek(time)); };
     let releaseSeek = () => {};
     if (mode === "render") releaseSeek = installRenderSeek(window, seek);
     setSnapshot(sync.getSnapshot());
     sync.start();
     return () => {
-      unsubscribe(); sync.dispose(); bridge.dispose();
+      unsubscribeBridge(); unsubscribe(); sync.dispose(); bridge.dispose();
       releaseSeek();
     };
   }, [mode, loader, socket, clock]);

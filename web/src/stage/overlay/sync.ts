@@ -2,6 +2,7 @@
 import type { CameraPreset, Timeline } from "../../shared/types";
 import { evaluate, type StageState } from "../../timeline/evaluate";
 import { immutableCopy } from "../../timeline/state";
+import { hasTimelineUpdate } from "./bridge";
 import { browserClock, PresentationClock, type StageClock } from "./clock";
 import { decodeStageMessage, identityKey, isStageTimeline,
   type TimelineIdentity, type TimelineLoader } from "./contracts";
@@ -66,6 +67,17 @@ export class StageSync {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   };
+  /** Refresh facts only for the WS-selected pair, without recalibrating playback. */
+  refresh(timeline: Timeline): void {
+    const current = this.snapshot;
+    if (this.disposed || this.disconnected || current.status !== "ready"
+      || current.identity === null || current.timeline === null) return;
+    if (!isStageTimeline(timeline) || timeline.game_id !== current.identity.game_id
+      || timeline.rev !== current.identity.timeline_rev) return;
+    if (!hasTimelineUpdate(timeline, current.timeline)) return;
+    this.snapshot = { ...current, timeline: immutableCopy(timeline) };
+    this.draw();
+  }
   start(): void {
     if (this.disposed || this.disconnected || this.socket !== null) return;
     this.socket = this.options.socket?.() ?? null;

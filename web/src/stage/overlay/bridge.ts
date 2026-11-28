@@ -12,23 +12,57 @@ export interface StageWindow {
   removeEventListener(type: "message", listener: (event: MessageEvent) => void): void;
 }
 
-/** Instance memory only. A delivery cannot select a game or move the playhead. */
-export function createTimelineBridge(host: StageWindow) {
-  const cache = new Map<string, Timeline>();
-  const waiting = new Map<string, Set<(timeline: Timeline) => void>>();
-  const requested = new Set<string>();
-  const cancellations = new Set<() => void>();
-  let disposed = false;
-  function ready(identity: TimelineIdentity | null): void {
-    if (host.opener == null || host.opener.closed || disposed) return;
+type TimelineListener = (identity: Readonly<TimelineIdentity>, timeline: Timeline) => void;
+
+/** rev identifies override publication; event_seq identifies the fact prefix. */
+function maxEventSeq(timeline: Timeline): number {
+  return timeline.clips.reduce((maximum, clip) => Math.max(maximum, clip.event_seq), -1);
+}
+
+/** JSON object key order is irrelevant; array order and every own field matter. */
+function sameStructure(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (left === null || right === null || typeof left !== "object"
+    || typeof right !== "object" || Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  const incoming = left as Record<string, unknown>;
+  const current = right as Record<string, unknown>;
+  return keys.length === Object.keys(right).length && keys.every((key) =>
+    Object.hasOwn(current, key) && sameStructure(incoming[key], current[key]));
+}
+
+/** Reject late prefixes and exact repeats at both the cache and active snapshot. */
+export function hasTimelineUpdate(incoming: Timeline, current: Timeline): boolean {
+  const incomingSeq = maxEventSeq(incoming);
+  const currentSeq = maxEventSeq(current);
+  if (incomingSeq < currentSeq) return false;
+  return incomingSeq > currentSeq || !sameStructure(incoming, current);
+}
+
+/** Own one opener cache, its pending loads, and its fact subscribers. */
+class TimelineBridge {
+  private cache = new Map<string, Timeline>();
+  private waiting = new Map<string, Set<(timeline: Timeline) => void>>();
+  private requested = new Set<string>();
+  private cancellations = new Set<() => void>();
+  private listeners = new Set<TimelineListener>();
+  private disposed = false;
+  constructor(private host: StageWindow) {
+    host.addEventListener("message", this.receive);
+    this.request(null);
+  }
+  private request(identity: TimelineIdentity | null): void {
+    const host = this.host;
+    if (host.opener == null || host.opener.closed || this.disposed) return;
     host.opener.postMessage({
       type: "pkddz:stage:ready", version: 1,
       game_id: identity?.game_id ?? null,
       timeline_rev: identity?.timeline_rev ?? null,
     }, host.location.origin);
   }
-  function receive(event: MessageEvent): void {
-    if (disposed || host.opener == null || event.source !== host.opener
+  private receive = (event: MessageEvent): void => {
+    const host = this.host;
+    if (this.disposed || host.opener == null || event.source !== host.opener
       || event.origin !== host.location.origin) return;
     const data: unknown = event.data;
     if (data === null || typeof data !== "object" || !isFiniteJson(data)) return;
@@ -39,49 +73,67 @@ export function createTimelineBridge(host: StageWindow) {
       || !isStageTimeline(message.timeline)) return;
     const timeline = message.timeline;
     if (timeline.game_id !== message.game_id || timeline.rev !== message.timeline_rev) return;
-    const key = identityKey({ game_id: timeline.game_id, timeline_rev: timeline.rev });
-    const detached = immutableCopy(timeline);
-    cache.set(key, detached);
-    waiting.get(key)?.forEach((resolve) => resolve(detached));
-    waiting.delete(key);
-  }
-  const load: TimelineLoader = (identity, signal) => {
+    const identity = { game_id: timeline.game_id, timeline_rev: timeline.rev };
     const key = identityKey(identity);
-    const cached = cache.get(key);
-    if (signal.aborted || disposed) return Promise.reject(new DOMException("Aborted", "AbortError"));
+    const cached = this.cache.get(key);
+    if (cached !== undefined && !hasTimelineUpdate(timeline, cached)) return;
+    const detached = immutableCopy(timeline);
+    this.cache.set(key, detached);
+    this.waiting.get(key)?.forEach((resolve) => resolve(detached));
+    this.waiting.delete(key);
+    this.listeners.forEach((listener) => listener(identity, detached));
+  };
+  /** Return only the exact requested pair, or wait until delivery/abort/disposal. */
+  load: TimelineLoader = (identity, signal) => {
+    const key = identityKey(identity);
+    const cached = this.cache.get(key);
+    if (signal.aborted || this.disposed) return Promise.reject(new DOMException("Aborted", "AbortError"));
     if (cached !== undefined) return Promise.resolve(cached);
+    return this.wait(identity, signal);
+  };
+  private wait(identity: Readonly<TimelineIdentity>, signal: AbortSignal): Promise<Timeline> {
+    const key = identityKey(identity);
     return new Promise((resolve, reject) => {
-      const listeners = waiting.get(key) ?? new Set<(timeline: Timeline) => void>();
+      const listeners = this.waiting.get(key) ?? new Set<(timeline: Timeline) => void>();
       const done = (timeline: Timeline) => {
         signal.removeEventListener("abort", abort);
-        cancellations.delete(abort);
+        this.cancellations.delete(abort);
         listeners.delete(done);
         resolve(timeline);
       };
       const abort = () => {
         signal.removeEventListener("abort", abort);
-        cancellations.delete(abort);
+        this.cancellations.delete(abort);
         listeners.delete(done);
-        if (!listeners.size) waiting.delete(key);
+        if (!listeners.size) this.waiting.delete(key);
         reject(new DOMException("Aborted", "AbortError"));
       };
       listeners.add(done);
-      waiting.set(key, listeners);
+      this.waiting.set(key, listeners);
       signal.addEventListener("abort", abort, { once: true });
-      cancellations.add(abort);
-      if (!requested.has(key)) { requested.add(key); ready(identity); }
+      this.cancellations.add(abort);
+      if (!this.requested.has(key)) { this.requested.add(key); this.request(identity); }
     });
+  }
+  /** Reannounce after the receive socket opens, without changing selection. */
+  ready = (): void => { this.request(null); };
+  /** Listen for accepted facts until the returned release function or disposal. */
+  subscribe = (listener: TimelineListener): (() => void) => {
+    if (!this.disposed) this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
   };
-  host.addEventListener("message", receive);
-  ready(null);
-  return {
-    load,
-    ready: () => ready(null),
-    dispose() {
-      disposed = true;
-      host.removeEventListener("message", receive);
-      cancellations.forEach((cancel) => cancel());
-      cache.clear(); waiting.clear(); requested.clear();
-    },
+  /** Release all instance listeners, pending requests and immutable cache entries. */
+  dispose = (): void => {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.host.removeEventListener("message", this.receive);
+    this.cancellations.forEach((cancel) => cancel());
+    this.listeners.clear();
+    this.cache.clear(); this.waiting.clear(); this.requested.clear();
   };
+}
+
+/** Instance memory only. A delivery cannot select a game or move the playhead. */
+export function createTimelineBridge(host: StageWindow) {
+  return new TimelineBridge(host);
 }

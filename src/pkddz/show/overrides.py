@@ -14,14 +14,20 @@ async def apply_overrides(
     seats: Sequence[SeatPresentation],
     provider: TTSProvider,
     overrides: Overrides,
+    *,
+    expected_base_rev: int = 1,
 ) -> Timeline:
-    """在 rev=1 基础事件上应用一次覆盖文件，返回 rev=2 的独立结果。
+    """从原事件和完整覆盖重编译，返回 rev=base_rev+1 的独立结果。
 
     错误目标/过期 base_rev 先拒绝再合成语音；相同覆盖重放不会累加。
     同一赋值操作最后一项生效，留白累加，标记保留文件顺序。
+    expected_base_rev 是调用者核验的当前发布代次，默认仅接受 base_rev=1。
+    非法代次、版本不符或目标不合法时抛出 TimelineError。
     """
-    if overrides.base_rev != 1:
-        raise TimelineError("覆盖的 base_rev 与基础时间轴 rev=1 不符")
+    if type(expected_base_rev) is not int or expected_base_rev < 1:
+        raise TimelineError("expected_base_rev 必须为大于等于 1 的整数")
+    if overrides.base_rev != expected_base_rev:
+        raise TimelineError("覆盖的 base_rev 与 expected_base_rev 不符")
     _validate_targets(events, overrides)
     plans = event_plans(overrides.edits)
     request = CompileRequest(events, seats, provider, plans, overrides.base_rev + 1)
