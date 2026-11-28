@@ -18,6 +18,13 @@ from pkddz.core.compare import can_beat
 from pkddz.core.movegen import legal_moves
 from pkddz.core.patterns import Move, PatternKind, classify
 from pkddz.core.rules_config import RulesConfig
+from pkddz.core.scoring import (
+    ShowFactors,
+    Side,
+    official_scores,
+    show_multiplier,
+    show_scores,
+)
 
 __all__ = [
     "DECK_SIZE",
@@ -31,11 +38,16 @@ __all__ = [
     "PatternKind",
     "Rank",
     "RulesConfig",
+    "ShowFactors",
+    "Side",
     "can_beat",
     "card_id_to_rank",
     "classify",
     "legal_moves",
+    "official_scores",
     "parse",
     "rank_to_card_ids",
+    "show_multiplier",
+    "show_scores",
     "to_text",
 ]
