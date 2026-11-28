@@ -301,6 +301,29 @@ async def test_safe_id_on_initial_invalid_turn_schema_is_also_terminal(
     assert (_facts(table), account.snapshot()) == before
 
 
+@pytest.mark.parametrize("turn", [None, "invalid", -1, 0, 999])
+async def test_normal_persistent_owner_cache_keeps_priority_over_invalid_turn(
+    table, turn
+):
+    first = await table.submit(0, "3", "ordinary-owner")
+    before = _facts(table)
+    balances = {
+        turn: budget.snapshot() for turn, budget in table.accounts.accounts.items()
+    }
+    args = _args("ordinary-owner", turn_id=turn, emotion="invalid")
+    if turn is None:
+        args.pop("turn_id")
+    replay = await table.sessions[0].dispatch("submit_action", args)
+    wrong = await table.sessions[1].dispatch("submit_action", args)
+    assert replay == {**first, "duplicate": True}
+    assert wrong["reason_code"] == "NOT_YOUR_TURN"
+    assert "duplicate" not in wrong and "move" not in wrong
+    assert _facts(table) == before
+    assert {
+        turn: budget.snapshot() for turn, budget in table.accounts.accounts.items()
+    } == balances
+
+
 async def _advance(table, bridge, phase):
     if phase == "suspended":
         await bridge.runner.pause("synthetic terminal replay")

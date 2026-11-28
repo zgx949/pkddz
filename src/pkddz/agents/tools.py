@@ -212,12 +212,14 @@ class PlayerTools(ToolRuntime):
     ) -> ToolResult | None:
         submitted = identity(args, self.secrets)
         state = self.engine.state
-        cached = None
         request_id = args.get("request_id")
         if isinstance(request_id, str):
             cached = read_action_request(self._connection, self.game_id, request_id)
-            if cached is None:
-                check_input_owner(self._input_failures, session.seat, request_id)
+            if cached is not None:
+                return _submission(
+                    await self.engine.submit(session.seat, 0, request_id, "")
+                )
+            check_input_owner(self._input_failures, session.seat, request_id)
         if submitted is None:
             self._require_running()
             if session.seat != state.next_seat:
@@ -227,8 +229,7 @@ class PlayerTools(ToolRuntime):
             state.turn is None or submitted.turn_id != state.turn.payload.turn_id
         )
         if (
-            cached is not None
-            or state.status != GameStatus.PLAYING
+            state.status != GameStatus.PLAYING
             or is_invalid_turn
             or session.seat != state.next_seat
         ):
