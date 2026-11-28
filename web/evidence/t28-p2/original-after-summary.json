@@ -1,0 +1,254 @@
+{
+  "original_evidence_unchanged": true,
+  "original_files": 73,
+  "source": {
+    "wire_sha256": "4c5c8f0eacdcd79a4f4c1a62d3a5cc546652a67b61c44d74c645ca4310ffcb8f",
+    "event_branches": 10,
+    "event_defs": 32,
+    "all_authoritative_defs_retained": 81,
+    "json_value_fields": [
+      "agents",
+      "history",
+      "result"
+    ],
+    "real_referee_prefixes": 97,
+    "pydantic_negative_cases": [
+      [
+        "GameCreated",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "GameCreated",
+        "extra",
+        "rejected"
+      ],
+      [
+        "GameCreated",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "GameCreated",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "Dealt",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "Dealt",
+        "extra",
+        "rejected"
+      ],
+      [
+        "Dealt",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "Dealt",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "TurnStarted",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "TurnStarted",
+        "extra",
+        "rejected"
+      ],
+      [
+        "TurnStarted",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "TurnStarted",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "ToolCalled",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "ToolCalled",
+        "extra",
+        "rejected"
+      ],
+      [
+        "ToolCalled",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "ToolCalled",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "ActionRejected",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "ActionRejected",
+        "extra",
+        "rejected"
+      ],
+      [
+        "ActionRejected",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "ActionRejected",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "ActionPlayed",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "ActionPlayed",
+        "extra",
+        "rejected"
+      ],
+      [
+        "ActionPlayed",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "ActionPlayed",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "TurnSuspended",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "TurnSuspended",
+        "extra",
+        "rejected"
+      ],
+      [
+        "TurnSuspended",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "TurnSuspended",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "TurnResumed",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "TurnResumed",
+        "extra",
+        "rejected"
+      ],
+      [
+        "TurnResumed",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "TurnResumed",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "GameFinished",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "GameFinished",
+        "extra",
+        "rejected"
+      ],
+      [
+        "GameFinished",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "GameFinished",
+        "bool-seq",
+        "rejected"
+      ],
+      [
+        "GameForfeited",
+        "missing-type",
+        "rejected"
+      ],
+      [
+        "GameForfeited",
+        "extra",
+        "rejected"
+      ],
+      [
+        "GameForfeited",
+        "wrong-payload",
+        "rejected"
+      ],
+      [
+        "GameForfeited",
+        "bool-seq",
+        "rejected"
+      ]
+    ],
+    "ast_violations": []
+  },
+  "runtime_summary": {
+    "total": 260,
+    "positive": 141,
+    "negative": 119,
+    "allPassed": true
+  },
+  "generation_comparison": {
+    "types.ts": {
+      "bytes": 15653,
+      "sha256": "6171639d9a2cc140d22a89acd9b3a36fa1051d21aaf04eacae5456f30bb3ee95",
+      "allThreeEqual": true
+    },
+    "contracts.schema.json": {
+      "bytes": 55243,
+      "sha256": "bca399751e3ab929a661702769322def8b3cafbd7de658e88abbc262c738d7ae",
+      "allThreeEqual": true
+    },
+    "contract-samples.ts": {
+      "bytes": 13431,
+      "sha256": "53a7ab0bf7230f3096f9f2a872490ec97d5aa8c2d671bcddf437d2251012c45c",
+      "allThreeEqual": true
+    }
+  },
+  "readonly_checks_preserved_mtime": true,
+  "case_output_directory": "/Users/lefthand/orca/workspaces/pkddz/t28-web-shell/web/node_modules/.cache/t28-p2-original-after",
+  "adaptations": [
+    "ROOT/OUT and module import paths only; original assertions retained",
+    "generator sandbox additionally copies the new compiler-only helper"
+  ],
+  "output_hashes": {
+    "source-verification.json": "9015ab073af2db6d5115981160a74ea0a6962633fd110e1d437901490726ebb3",
+    "runtime-results.json": "6fa25d4bb3d324250fb48f700f7370c7559bdaf2e35c6f3d118ae844bb2daeba",
+    "generator-results.json": "578513cf58614054adb26990ea3757475e6b6dcdaaec778e361b72521f31a53b",
+    "independent-inputs.json": "ae2f64e8165c172a3193cce78c4424092a2e6bdea86ede3f351adc081c242748"
+  }
+}
