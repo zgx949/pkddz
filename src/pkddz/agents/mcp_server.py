@@ -22,6 +22,7 @@ from pkddz.agents.mcp_access import (
     PlayerAccessConfig,
     PlayerAccessError,
 )
+from pkddz.agents.mcp_transport import SafeMcpSend, reject_headers
 from pkddz.agents.tools import TOOL_DEFINITIONS, ToolDefinition
 from pkddz.store import JsonObject
 
@@ -94,8 +95,12 @@ class McpServer:
             )
         if not security.enable_dns_rebinding_protection:
             raise ValueError("MCP transport security is required")
+        self._security = security.model_copy(deep=True)
         self.manager = StreamableHTTPSessionManager(
-            self.server, stateless=True, json_response=True, security_settings=security
+            self.server,
+            stateless=True,
+            json_response=True,
+            security_settings=self._security,
         )
 
     def tools(self) -> list[types.Tool]:
@@ -150,7 +155,7 @@ class McpServer:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """每个真实 HTTP 请求重验凭证；直接委托官方协议/通知/断连管理。"""
         request = Request(scope, receive)
-        if request.url.path not in ("/mcp", "/mcp/"):
+        if scope.get("path") not in ("/mcp", "/mcp/"):
             await JSONResponse({"detail": "Not found"}, status_code=404)(
                 scope, receive, send
             )
@@ -160,7 +165,19 @@ class McpServer:
         except PlayerAccessError as error:
             await error_response(error)(scope, receive, send)
             return
-        await self.manager.handle_request(scope, receive, send)
+        rejected = reject_headers(request, self._security)
+        if rejected is not None:
+            await rejected(scope, receive, send)
+            return
+        await self._transport(scope, receive, send)
+
+    async def _transport(self, scope: Scope, receive: Receive, send: Send) -> None:
+        boundary = FailureBoundary()
+        safe_send = SafeMcpSend(send)
+        with boundary:
+            await self.manager.handle_request(scope, receive, safe_send)
+            return
+        await safe_send.failed(scope, receive)
 
 
 def _authorization(context: ServerRequestContext[object]) -> str | None:
