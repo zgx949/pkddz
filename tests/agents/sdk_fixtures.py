@@ -5,10 +5,13 @@ from collections import deque
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx2
 import pytest
+from anthropic import _client as anthropic_client
 from google.genai import _api_client as genai_api_client
+from openai import _client as openai_client
 
 from pkddz.agents.agent_cost import TokenPrice
 from pkddz.agents.agent_types import AgentIdentity, ProviderRequest
@@ -49,6 +52,10 @@ class Adapter:
         self.provider_class = providers[name]
         self.factory = factories[name]
         monkeypatch.setenv("PKDDZ_TEST_T21_KEY", KEY)
+        # SDK 的非推理用途 webhook/admin/custom-header ambient 查找也不得
+        # 触碰用户秘密；只替换 SDK 本模块的环境视图，不修改进程 os.environ。
+        monkeypatch.setattr(openai_client, "os", SimpleNamespace(environ={}))
+        monkeypatch.setattr(anthropic_client, "os", SimpleNamespace(environ={}))
         monkeypatch.setattr(genai_api_client, "get_env_api_key", no_ambient_key)
         self.config = SDKConfig(
             AgentIdentity("game", Seat.LANDLORD, "agent0", MODEL),

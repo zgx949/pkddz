@@ -50,6 +50,7 @@ class AnthropicProvider:
         http.capture.claim(self)
         self.client = anthropic.AsyncAnthropic(
             api_key=self.session.key,
+            webhook_key="",
             base_url="https://api.anthropic.com",
             max_retries=0,
             http_client=http.client,

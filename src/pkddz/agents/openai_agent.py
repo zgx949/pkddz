@@ -54,6 +54,8 @@ class OpenAIProvider:
         http.capture.claim(self)
         self.client = openai.AsyncOpenAI(
             api_key=self.session.key,
+            admin_api_key="",
+            webhook_secret="",
             organization="",
             project="",
             base_url="https://api.openai.com/v1",
