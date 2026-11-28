@@ -1337,3 +1337,60 @@ SHA仍须定向独立增量复核及架构终审，单行例外批准不替代�
 重放优先级及Q-023唯一stats PLR0913例外逐字保留，05/06/机器Schema不变。本轮不纳入
 T-17/T-16未合代码，不报M3/M4/M5完成；最终精确文档tip的分支/ff-only/main四项、文档/
 gen:types只读检查及唯一租约释放在完成后随交付记录。
+
+## Q-024 [T-21/T-20] Gemini 签名响应遇标准历史裁剪的内部受限支持
+
+**状态：架构支持边界已批准，精确补充为最终唯一有效边界；T-21 尚须独立预审和架构终审，
+本登记不批准其未提交源码、不表示完成或可合入，也不授 main 租约。**
+
+两答日期均为 **2026-11-28（Asia/Shanghai）**，已核对来源消息、回复关系与完整归档：
+
+- 原裁决 Gemini `msg_2da97efc6dae`（答 `msg_7583404338d7`，23:06:10），归档
+  `/Users/lefthand/.orca/bots/bot/gemini-q024-signature-ruling.md`。
+- 精确补充 Gemini `msg_60e74110847c`（答 `msg_f977c818cebc`，23:09:02），归档
+  `/Users/lefthand/.orca/bots/bot/gemini-q024-signature-addendum.md`。
+
+**提出背景与裁决覆盖关系：** 已合 T-20 `BaseAgent._discard_unexecuted` 在已接受提交或
+终态关闭回合后，合法清空待执行工具并从模型历史删除这些调用，避免留下无结果的调用。
+原申请反例为同一响应中已接受的 `submit_action(a)` 后还有带签名、未执行的
+`get_rules(b)`；原答允许明确受限的 fail-closed 交付。随后补充覆盖“保留首部 a 的签名，
+但未签名尾部 b 被裁”的第二反例，统一收紧同一安全限制。**以下仅按补充执行，不能把
+首签名仍在等同于裁剪后的原生工具组仍完整，也不保留较窄原规则作为并行现行规则。**
+
+**唯一有效支持边界：** 任意 Gemini 原生响应的任意 Part 存在 `thoughtSignature`
+（包括首/尾 `functionCall` 及 `thought`/`text` Part），且 T-20 合法裁剪该响应中的
+任意未执行工具调用，则下一次 HTTP 前必须 fail-closed 抛 `SDKError`：**零新 HTTP、
+零丢弃或迁移签名、零虚构 `functionResponse`、零回合关闭后越权执行**。未裁剪的单调用
+及完整执行的并行工具组，继续按完整原生 Part 原样无损续聊，包括首调用签名与思考/
+文本签名。禁止用 `skip_thought_signature_validator`、禁用思考、强改单工具协议或
+自动重试规避这一边界。
+
+**协议资料与服务实测分列：**
+
+- Enterprise Agent Platform 官方 [GenerateContent 思考签名指南](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/thinking/thought-signatures)
+  要求签名随原 Part 原样回传；手工处理并行工具组时保留全部调用，随后同序返回全部
+  对应结果，不交错调用与结果。该指南约束支持上述保守限制，不构成 Developer 服务实测。
+- `vertexai=False` 的 Developer API 实际服务端行为尚未实测；锁内
+  `google-genai 3.6.1` 的离线结构支持也不证明 Developer 端允许部分工具组。
+  不把 Enterprise 指南、离线官方 SDK 接受或作者开发自测冒称为该服务已验证。
+
+**T-21 报告与独立预审的双反例必验门槛：** 两例均须使用真实
+`BaseAgent + PlayerToolBoundary + SQLite`，由合法已接受的 `submit_action(a)` 关闭
+回合，使同响应尾部 `get_rules(b)` 未执行并被 T-20 裁剪：
+
+| 反例 | 原生签名位置 | 下一轮必须验证 |
+|---|---|---|
+| 1 | 被裁尾部 b 自带 `thoughtSignature` | 新 HTTP 前 `SDKError`，`requests == 1` |
+| 2 | 保留首部 a 带 `thoughtSignature`，被裁尾部 b 未签名 | 新 HTTP 前 `SDKError`，`requests == 1` |
+
+本登记只冻结必验要求，**不宣称这两例已独立通过**。T-21 报告须诚实列为 **T-20 标准
+历史裁剪与 Gemini 原生签名续聊之间的已知跨层受限边界**，不能推为调用方/用户责任，
+不能宣称被裁签名工具组已覆盖整局无损续聊。
+
+**分阶段处理与文件边界：** 阶段 1，T-21 按准确受限支持完成离线官方 SDK 交付、独立
+预审（含官方协议约束核对）及架构终审；阶段 2，仅当后续 T-23 真实模型联调确需支持
+完整原生含签名尾部时，另开跨层设计审查。本轮无真实模型、凭据或费用授权，不改已合
+T-20 的 `base.py`、`agent_types.py` 等文件，不改 05 版本/内容、06、机器 Schema 或
+外部 wire，不授任何业务 main 许可。中央仅在本文件末尾追加内部登记；审查报告与证据
+置于 `/tmp/central-q024-prepare/`，不写 tracked 报告或 PROGRESS。以后正式合入仍限本
+单文件，最终进度由 Orca 事项记录，不据本裁决扩大范围或替代 T-21 代码验收。
