@@ -41,6 +41,19 @@ function bridgeHost() {
 }
 
 describe("bridge monotonic cache and instance subscriptions", () => {
+  it("reads the exact latest immutable cache without requesting, and stops on disposal", () => {
+    const { bridge, deliver, opener } = bridgeHost(); const { suspended } = facts();
+    const identity = { game_id: suspended.game_id, timeline_rev: suspended.rev };
+    const listener = vi.fn(); bridge.subscribe(listener);
+    expect(bridge.latest(identity)).toBeUndefined(); deliver(suspended);
+    const cached = bridge.latest(identity);
+    expect(cached).toEqual(suspended); expect(Object.isFrozen(cached)).toBe(true);
+    expect(bridge.latest({ ...identity, game_id: "other" })).toBeUndefined();
+    expect(bridge.latest({ ...identity, timeline_rev: 2 })).toBeUndefined();
+    expect(bridge.latest(identity)).toBe(cached); expect(listener).toHaveBeenCalledTimes(1);
+    expect(opener.postMessage).toHaveBeenCalledTimes(1);
+    bridge.dispose(); expect(bridge.latest(identity)).toBeUndefined();
+  });
   it("rejects older prefixes, skips structural repeats and accepts changed content at the same water", async () => {
     const { playing, suspended } = facts();
     const { bridge, deliver, opener } = bridgeHost();
@@ -90,6 +103,83 @@ describe("bridge monotonic cache and instance subscriptions", () => {
 });
 
 describe("StageSync refresh of the WS-selected pair", () => {
+  it("catches up before first ready with one draw and no extra ready request", async () => {
+    const { playing, suspended } = facts(); const { bridge, deliver, opener } = bridgeHost();
+    const socket = new TestSocket(); const clock = new TestClock();
+    const sync = new StageSync({ render: false, clock, loader: bridge.load,
+      latest: bridge.latest, socket: () => socket });
+    const states: ReturnType<typeof sync.getSnapshot>[] = [];
+    sync.subscribe(() => states.push(sync.getSnapshot()));
+    const unsubscribe = bridge.subscribe((_identity, timeline) => sync.refresh(timeline));
+    sync.start(); socket.message(playhead({ game_id: playing.game_id,
+      t_ms: 2500, playing: true }));
+    await settled(); clock.monotonic += 100;
+    const requests = vi.mocked(opener.postMessage).mock.calls.length;
+    const reads = clock.now.mock.calls.length;
+    deliver(playing); deliver(suspended);
+    expect(sync.getSnapshot().status).toBe("loading"); await settled();
+    expect(sync.getSnapshot().state?.overlay.status).toBe("SUSPENDED");
+    expect(states.filter((state) => state.status === "ready")
+      .every((state) => state.timeline?.clips.at(-1)?.event_seq === 5)).toBe(true);
+    expect(states.filter((state) => state.state !== null)
+      .map((state) => state.state?.overlay.status)).toEqual(["SUSPENDED"]);
+    expect(clock.now).toHaveBeenCalledTimes(reads + 1);
+    expect(opener.postMessage).toHaveBeenCalledTimes(requests);
+    expect(clock.request).not.toHaveBeenCalled();
+    unsubscribe(); sync.dispose(); bridge.dispose();
+  });
+  it.each(["uncached", "invalid", "game", "rev", "older", "equal"])(
+    "rejects unsafe or redundant latest callback output: %s", async (probe) => {
+      const { playing, suspended } = facts(); const socket = new TestSocket();
+      let cached: Timeline | undefined = suspended;
+      if (probe === "uncached") cached = undefined;
+      if (probe === "invalid") cached = { ...suspended, clips: [] } as unknown as Timeline;
+      if (probe === "game") cached = { ...suspended, game_id: "other" };
+      if (probe === "rev") cached = { ...suspended, rev: 2 };
+      if (probe === "older") cached = playing;
+      const latest = vi.fn(() => cached);
+      const sync = new StageSync({ render: true, loader: async () => suspended,
+        latest, socket: () => socket });
+      sync.start(); socket.message(playhead({ game_id: suspended.game_id, t_ms: 2600 }));
+      await settled(); expect(sync.getSnapshot().timeline).toEqual(suspended);
+      expect(sync.getSnapshot().status).toBe("ready");
+      expect(latest).toHaveBeenCalledExactlyOnceWith({ game_id: suspended.game_id,
+        timeline_rev: suspended.rev }); sync.dispose();
+    },
+  );
+  it.each(["invalid", "game", "rev"])(
+    "checks loader output before consulting latest: %s", async (probe) => {
+      const { suspended } = facts(); const socket = new TestSocket();
+      let loaded = { ...suspended };
+      if (probe === "invalid") loaded = { ...suspended, clips: [] } as unknown as Timeline;
+      if (probe === "game") loaded = { ...suspended, game_id: "other" };
+      if (probe === "rev") loaded = { ...suspended, rev: 2 };
+      const latest = vi.fn(() => suspended);
+      const sync = new StageSync({ render: true, loader: async () => loaded,
+        latest, socket: () => socket });
+      sync.start(); socket.message(playhead({ game_id: suspended.game_id }));
+      await settled(); expect(sync.getSnapshot().status).toBe("load-error");
+      expect(latest).not.toHaveBeenCalled(); sync.dispose();
+    },
+  );
+  it.each(["dispose", "generation"])(
+    "does not consult latest after pending selection cancellation: %s", async (probe) => {
+      const { playing, suspended } = facts(); const socket = new TestSocket();
+      const pending = deferred<Timeline>(); const next = deferred<Timeline>();
+      const latest = vi.fn(() => suspended);
+      const loader = vi.fn().mockReturnValueOnce(pending.promise)
+        .mockReturnValueOnce(next.promise);
+      const sync = new StageSync({ render: true, loader,
+        latest, socket: () => socket });
+      sync.start(); socket.message(playhead({ game_id: playing.game_id })); await settled();
+      if (probe === "dispose") sync.dispose();
+      if (probe === "generation") {
+        socket.message({ type: "load", game_id: "another", timeline_rev: 2 });
+      }
+      pending.resolve(playing); await settled(); expect(latest).not.toHaveBeenCalled();
+      expect(sync.getSnapshot().state).toBeNull(); sync.dispose();
+    },
+  );
   it.each([false, true])("draws current time without loading, ready, clock reset or playing change (%s)", async (playing) => {
     const factsNow = facts(); const socket = new TestSocket(); const clock = new TestClock();
     const onOpen = vi.fn(); const draw = vi.fn();
@@ -158,6 +248,33 @@ describe("StageSync refresh of the WS-selected pair", () => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("StagePage default bridge subscription wiring", () => {
+  it.each(["A-B", "B-A", "custom"])(
+    "settles a same-turn pending delivery directly without old ready or extra requests: %s",
+    async (order) => {
+      const { playing, suspended } = facts(); const socket = new TestSocket();
+      const opener = { closed: false, postMessage: vi.fn() }; vi.stubGlobal("opener", opener);
+      const pending = deferred<Timeline>(); let props = {};
+      if (order === "custom") props = { loader: () => pending.promise };
+      const view = render(<StagePage search="?render=1" socket={() => socket} {...props} />);
+      const deliver = (timeline: Timeline) => window.dispatchEvent(new MessageEvent("message", {
+        origin: window.location.origin, source: opener as unknown as Window, data: message(timeline),
+      }));
+      await act(async () => {
+        socket.message(playhead({ game_id: playing.game_id, t_ms: 2600 })); await settled();
+      });
+      expect(view.container.querySelector("main")?.getAttribute("data-sync")).toBe("loading");
+      const requests = opener.postMessage.mock.calls.length;
+      await act(async () => {
+        if (order === "B-A") { deliver(suspended); deliver(playing); }
+        else { deliver(playing); deliver(suspended); }
+        pending.resolve(playing); await settled();
+      });
+      expect(view.container.querySelector("main")?.getAttribute("data-sync")).toBe("ready");
+      if (order === "custom") expect(view.container.textContent).toContain("对局进行中");
+      else expect(view.container.textContent).toContain("对局已挂起");
+      expect(opener.postMessage).toHaveBeenCalledTimes(requests); view.unmount();
+    },
+  );
   it.each([false, true])("refreshes only the default loader and releases on unmount (custom=%s)", async (custom) => {
     const { playing, suspended } = facts(); const socket = new TestSocket();
     const opener = { closed: false, postMessage: vi.fn() }; vi.stubGlobal("opener", opener);

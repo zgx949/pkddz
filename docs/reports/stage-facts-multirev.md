@@ -18,16 +18,16 @@
 
 ## 2. 实现范围与行为
 
-| 文件 | 作者修改 |
-|---|---|
-| `web/src/stage/overlay/bridge.ts` | 实例内缓存、单调水位、完整结构去重、实例 subscribe/unsubscribe/dispose |
-| `web/src/stage/overlay/sync.ts` | 增加 ready/精确 WS 身份守卫的 `refresh`，当前时钟立即 draw |
-| `web/src/stage/StagePage.tsx` | 仅默认 loader 接 bridge.subscribe 及释放，保留自定义 loader 接口 |
-| `src/pkddz/show/overrides.py` | keyword-only `expected_base_rev: int = 1`，完整覆盖重编译 |
-| `web/src/stage/overlay/bridge.test.ts` | 原安全边界同时验证不通知订阅者，补缺 version/外层 game 身份探针 |
-| `web/src/stage/overlay/facts-refresh.test.tsx` | 水位、结构、时钟、生命周期与真实 React 接线回归 |
-| `tests/show/test_overrides_multirev.py` | 参数/目标零 TTS、全量替换、真实 RefereeTimeline 发布链及原事件保全 |
-| 本报告 | 独立作者卡，不改中央登记 |
+| 文件                                           | 作者修改                                                               |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| `web/src/stage/overlay/bridge.ts`              | 实例内缓存、单调水位、完整结构去重、实例 subscribe/unsubscribe/dispose |
+| `web/src/stage/overlay/sync.ts`                | 增加 ready/精确 WS 身份守卫的 `refresh`，当前时钟立即 draw             |
+| `web/src/stage/StagePage.tsx`                  | 仅默认 loader 接 bridge.subscribe 及释放，保留自定义 loader 接口       |
+| `src/pkddz/show/overrides.py`                  | keyword-only `expected_base_rev: int = 1`，完整覆盖重编译              |
+| `web/src/stage/overlay/bridge.test.ts`         | 原安全边界同时验证不通知订阅者，补缺 version/外层 game 身份探针        |
+| `web/src/stage/overlay/facts-refresh.test.tsx` | 水位、结构、时钟、生命周期与真实 React 接线回归                        |
+| `tests/show/test_overrides_multirev.py`        | 参数/目标零 TTS、全量替换、真实 RefereeTimeline 发布链及原事件保全     |
+| 本报告                                         | 独立作者卡，不改中央登记                                               |
 
 `Timeline.rev` 继续只代表覆盖发布代次。同 game/rev 的事实前缀可以增长，`maxEventSeq` 取全部 clips 的 event_seq 最大值，空集初值 -1。bridge 与 sync 共享在已批准 bridge 文件内的纯比较 helper：低水位直接忽略，同水位结构全等 no-op；对象键序无关，数组顺序和每个 own 字段均参与比较。同水位但内容不同仍按裁定接受。
 
@@ -41,21 +41,21 @@ bridge 的 origin、opener/source、精确五键、version=1、有限纯 JSON/sc
 
 ## 3. 新回归证据与边界
 
-| 验收项 | 作者实测 |
-|---|---|
-| 同 pair PLAYING→SUSPENDED | 使用已合后端样本的 seq≤4 前缀与 seq5 挂起事实；t2600 当前时钟刷新，播放/暂停两种状态均保持，身份/镜头保持，无 loading 通知、无新增 ready |
-| 时钟不重置 | 让 monotonic clock 前进而不执行 rAF，refresh 必须采样当前时刻；已排定帧不变，暂停 anchor 不变 |
-| 两道防旧水位 | bridge 单独验证缓存不回滚；sync 单独对更低前缀保持 snapshot 引用及零 draw |
-| 重复零重绘 | 重排全部 JSON 对象键序后再次投递，无通知/clock read/draw；同水位内容变化则恰好一次 draw，源对象随后突变不影响快照 |
-| 结构全等 | 比较任意嵌套 JSON、数组次序和 own `__proto__`/`constructor`；特殊键不丢失，数组次序变化可被发现 |
-| WS 独占选择 | waiting/loading/load-error、跨 game/rev、非法 schema 的 refresh 均不选局/加载；React 默认接线也拒跨 pair；注入 loader 不受 bridge 刷新影响 |
-| 安全边界 | 原 origin/source/extra/version/schema/Q017/循环/非有限 JSON 专测保留，新增 missing-version 和外层 game 不符，非法消息也零订阅通知 |
-| 生命周期 | 实例隔离、退订、重复退订、dispose 后订阅/捕获回调不生效；卸载移除 message listener；断连后 refresh 无效；原 pending-load/断连/StrictMode 专测继续通过 |
-| 默认兼容 | 原 test_overrides 默认 base2 拒绝仍通过；新参数拒 0/-1/bool/float/str/None/int 子类，版本不符零 TTS |
-| 目标预检 | base2 全量 edits 中先放合法台词、后放非法 seq/类型目标，仍零 TTS |
-| 完整替换 | rev2 含全部六类 edits，时长 21999ms；base2→rev3 只含新 marker 时 clips 完全等于原 base、时长回到 13598ms，原六类覆盖不累积，重放相等 |
-| 真实公开发布链 | tests/show 内临时真实 SQLite + 公开 show + 实际 RefereeTimeline/read/save/文件 IO：base1→rev2→base2→rev3；读取最终文件为 base2/空 edits；过期 base1 实际 RefereeError.status=409，文件字节不变 |
-| 原事件保全 | 纯编译事件逐项 model_dump_json 字节/hash 不变；真实链读取所有 events SQL 原始 TEXT 列为 bytes，含 payload_json/ts，前后逐列相同 |
+| 验收项                    | 作者实测                                                                                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 同 pair PLAYING→SUSPENDED | 使用已合后端样本的 seq≤4 前缀与 seq5 挂起事实；t2600 当前时钟刷新，播放/暂停两种状态均保持，身份/镜头保持，无 loading 通知、无新增 ready                                                       |
+| 时钟不重置                | 让 monotonic clock 前进而不执行 rAF，refresh 必须采样当前时刻；已排定帧不变，暂停 anchor 不变                                                                                                  |
+| 两道防旧水位              | bridge 单独验证缓存不回滚；sync 单独对更低前缀保持 snapshot 引用及零 draw                                                                                                                      |
+| 重复零重绘                | 重排全部 JSON 对象键序后再次投递，无通知/clock read/draw；同水位内容变化则恰好一次 draw，源对象随后突变不影响快照                                                                              |
+| 结构全等                  | 比较任意嵌套 JSON、数组次序和 own `__proto__`/`constructor`；特殊键不丢失，数组次序变化可被发现                                                                                                |
+| WS 独占选择               | waiting/loading/load-error、跨 game/rev、非法 schema 的 refresh 均不选局/加载；React 默认接线也拒跨 pair；注入 loader 不受 bridge 刷新影响                                                     |
+| 安全边界                  | 原 origin/source/extra/version/schema/Q017/循环/非有限 JSON 专测保留，新增 missing-version 和外层 game 不符，非法消息也零订阅通知                                                              |
+| 生命周期                  | 实例隔离、退订、重复退订、dispose 后订阅/捕获回调不生效；卸载移除 message listener；断连后 refresh 无效；原 pending-load/断连/StrictMode 专测继续通过                                          |
+| 默认兼容                  | 原 test_overrides 默认 base2 拒绝仍通过；新参数拒 0/-1/bool/float/str/None/int 子类，版本不符零 TTS                                                                                            |
+| 目标预检                  | base2 全量 edits 中先放合法台词、后放非法 seq/类型目标，仍零 TTS                                                                                                                               |
+| 完整替换                  | rev2 含全部六类 edits，时长 21999ms；base2→rev3 只含新 marker 时 clips 完全等于原 base、时长回到 13598ms，原六类覆盖不累积，重放相等                                                           |
+| 真实公开发布链            | tests/show 内临时真实 SQLite + 公开 show + 实际 RefereeTimeline/read/save/文件 IO：base1→rev2→base2→rev3；读取最终文件为 base2/空 edits；过期 base1 实际 RefereeError.status=409，文件字节不变 |
+| 原事件保全                | 纯编译事件逐项 model_dump_json 字节/hash 不变；真实链读取所有 events SQL 原始 TEXT 列为 bytes，含 payload_json/ts，前后逐列相同                                                                |
 
 真实链中的 PublicTimelineSource **仅为测试装配**，每次用公开 store.read_events/TypeAdapter 读原事件，再调公开 compile_timeline/apply_overrides；TTS 是现有确定性 FakeProvider，无真实语音/模型。它不冒充生产 G1 工厂、Control、共享引擎锁或 postcommit 接线。没有 server 生产修改。
 
@@ -67,28 +67,28 @@ bridge 的 origin、opener/source、精确五键、version=1、有限纯 JSON/sc
 
 Python 的实际环境前缀为 `env UV_PROJECT_ENVIRONMENT=/tmp/stage-facts-multirev-00a8e04-task41/env`，下表记作 `E`（完整真实数组仍在 commands.jsonl）。`R` 为本工作区根目录，前端 cwd 为 R/web。
 
-| 证据名 / cwd | 实际 argv（E 按上文展开） | exit | wall 秒 | 精确 HEAD | 结果 |
-|---|---|---:|---:|---|---|
-| final-web-related / R/web | `npm run test -- --run src/stage src/director src/timeline src/shared src/routes` | 0 | 13.631 | `a3a096565308d8b576531ab822615b313a8b3256` | 24 files / 293 passed |
-| final-typecheck / R/web | `npm run typecheck` | 0 | 2.401 | `a3a096565308d8b576531ab822615b313a8b3256` | tsc --noEmit |
-| final-build / R/web | `npm run build` | 0 | 7.943 | `a3a096565308d8b576531ab822615b313a8b3256` | typecheck + Vite，238 modules |
-| final-gen-check / R/web | `E npm run gen:types -- --check` | 0 | 0.775 | `a3a096565308d8b576531ab822615b313a8b3256` | 只读三产物，零 diff |
-| final-python-related / R | `E uv run pytest tests/show tests/server tests/test_code_rules.py tests/test_layering.py --basetemp=/tmp/stage-facts-multirev-00a8e04-task41/pytest-final-related` | 0 | 13.302 | `a3a096565308d8b576531ab822615b313a8b3256` | 457 passed |
-| final-format-check / R | `E uv run ruff format --check` | 0 | 0.148 | `a3a096565308d8b576531ab822615b313a8b3256` | 318 files formatted |
-| final-ruff-check / R | `E uv run ruff check` | 0 | 0.162 | `a3a096565308d8b576531ab822615b313a8b3256` | all checks passed |
-| final-mypy / R | `E uv run mypy src` | 0 | 0.484 | `a3a096565308d8b576531ab822615b313a8b3256` | 109 source files |
-| final-pytest-default / R | `E uv run pytest --basetemp=/tmp/stage-facts-multirev-00a8e04-task41/pytest-final-default` | 0 | 98.203 | `a3a096565308d8b576531ab822615b313a8b3256` | 3869 passed / 62 deselected（默认排除 live/slow/perf） |
-| length-check / R | `node /tmp/stage-facts-multirev-00a8e04-task41/length-check.mjs` | 0 | 0.274 | `a3a096565308d8b576531ab822615b313a8b3256` | 44 functions，27 行/2 参数上限 |
+| 证据名 / cwd              | 实际 argv（E 按上文展开）                                                                                                                                          | exit | wall 秒 | 精确 HEAD                                  | 结果                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---: | ------: | ------------------------------------------ | ------------------------------------------------------ |
+| final-web-related / R/web | `npm run test -- --run src/stage src/director src/timeline src/shared src/routes`                                                                                  |    0 |  13.631 | `a3a096565308d8b576531ab822615b313a8b3256` | 24 files / 293 passed                                  |
+| final-typecheck / R/web   | `npm run typecheck`                                                                                                                                                |    0 |   2.401 | `a3a096565308d8b576531ab822615b313a8b3256` | tsc --noEmit                                           |
+| final-build / R/web       | `npm run build`                                                                                                                                                    |    0 |   7.943 | `a3a096565308d8b576531ab822615b313a8b3256` | typecheck + Vite，238 modules                          |
+| final-gen-check / R/web   | `E npm run gen:types -- --check`                                                                                                                                   |    0 |   0.775 | `a3a096565308d8b576531ab822615b313a8b3256` | 只读三产物，零 diff                                    |
+| final-python-related / R  | `E uv run pytest tests/show tests/server tests/test_code_rules.py tests/test_layering.py --basetemp=/tmp/stage-facts-multirev-00a8e04-task41/pytest-final-related` |    0 |  13.302 | `a3a096565308d8b576531ab822615b313a8b3256` | 457 passed                                             |
+| final-format-check / R    | `E uv run ruff format --check`                                                                                                                                     |    0 |   0.148 | `a3a096565308d8b576531ab822615b313a8b3256` | 318 files formatted                                    |
+| final-ruff-check / R      | `E uv run ruff check`                                                                                                                                              |    0 |   0.162 | `a3a096565308d8b576531ab822615b313a8b3256` | all checks passed                                      |
+| final-mypy / R            | `E uv run mypy src`                                                                                                                                                |    0 |   0.484 | `a3a096565308d8b576531ab822615b313a8b3256` | 109 source files                                       |
+| final-pytest-default / R  | `E uv run pytest --basetemp=/tmp/stage-facts-multirev-00a8e04-task41/pytest-final-default`                                                                         |    0 |  98.203 | `a3a096565308d8b576531ab822615b313a8b3256` | 3869 passed / 62 deselected（默认排除 live/slow/perf） |
+| length-check / R          | `node /tmp/stage-facts-multirev-00a8e04-task41/length-check.mjs`                                                                                                   |    0 |   0.274 | `a3a096565308d8b576531ab822615b313a8b3256` | 44 functions，27 行/2 参数上限                         |
 
 首次准备使用原锁 `uv sync --locked --extra server --extra llm`（独立 env，0/0.530s）和 `npm ci --no-audit --no-fund --cache /tmp/stage-facts-multirev-00a8e04-task41/npm-cache`（0/3.186s）。未改依赖或锁；使用通常本机 uv 缓存，npm 缓存独立。已合前端测试本身另调用 uv 并生成 ignored `.venv`，日志保留，不声称零缓存写入。安装 SDK 不代表调用真实模型。
 
 保留的早期失败：
 
-| 证据名 / HEAD | 实际 argv | exit / wall | 原因与修复证据 |
-|---|---|---|---|
-| format-first / `00a8e04d876a3857d60097000920f7a6ee911240` + dirty WIP | `E uv run ruff format --check` | 1 / 0.605s | 新 Python 测试三处需要格式化；原文副本与 `format-mapping.diff` |
-| ruff-first / 同上 | `E uv run ruff check` | 1 / 0.604s | 同三处 E501；只对新增测试运行格式化，无豁免 |
-| typecheck-first / 同上 | `npm run typecheck` | 2 / 2.153s | 新测试 filter 丢非空 tuple 类型、故意非法空 clips 未标明 cast；原文副本与 `typefix-mapping.diff` |
+| 证据名 / HEAD                                                         | 实际 argv                      | exit / wall | 原因与修复证据                                                                                   |
+| --------------------------------------------------------------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
+| format-first / `00a8e04d876a3857d60097000920f7a6ee911240` + dirty WIP | `E uv run ruff format --check` | 1 / 0.605s  | 新 Python 测试三处需要格式化；原文副本与 `format-mapping.diff`                                   |
+| ruff-first / 同上                                                     | `E uv run ruff check`          | 1 / 0.604s  | 同三处 E501；只对新增测试运行格式化，无豁免                                                      |
+| typecheck-first / 同上                                                | `npm run typecheck`            | 2 / 2.153s  | 新测试 filter 丢非空 tuple 类型、故意非法空 clips 未标明 cast；原文副本与 `typefix-mapping.diff` |
 
 早期 stage-first 113 passed、show-first 29 passed、rules-first 42 passed、修正后的 typecheck/ruff，以及初始 clean 提交 `3329ec2065161d2f79012a763803c97ea44d1edd` 上的 293/457/3869 检查全部原样保留在 commands.jsonl/日志。dirty WIP 的 HEAD 字段只是当时实际基点，**不表示原提交未修改即可通过新测试**；其 tracked diff hash 未含尚未 add 的新文件，失败时新测试原文已另存。最终精确提交复跑才是交付通过依据。rebase 只引入中央 Q-025，仍在最终代码 SHA 重新完成全组检查。
 
@@ -106,10 +106,10 @@ Python 的实际环境前缀为 `env UV_PROJECT_ENVIRONMENT=/tmp/stage-facts-mul
 
 保护集合覆盖 engine/agents/store/server/cli、director/shared/routes/timeline/Vite、中央 QUESTIONS/PROGRESS/05、依赖声明和锁。未读取或修改未合 T21 分支。`git diff --check` 为0，最终 clean 与精确父链在 final-provenance.json。生成器运行 `--check`，三个实际工作文件均逐字节等于基点：
 
-| 生成产物 | SHA256 | git blob |
-|---|---|---|
-| web/src/shared/types.ts | `6171639d9a2cc140d22a89acd9b3a36fa1051d21aaf04eacae5456f30bb3ee95` | `469d97f144e8e5647fea2f556c775d3da67b4bf2` |
-| web/src/shared/contract-samples.ts | `53a7ab0bf7230f3096f9f2a872490ec97d5aa8c2d671bcddf437d2251012c45c` | `e5332acea07f23445cbc0a28aba8122f1ef13ee9` |
+| 生成产物                             | SHA256                                                             | git blob                                   |
+| ------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------ |
+| web/src/shared/types.ts              | `6171639d9a2cc140d22a89acd9b3a36fa1051d21aaf04eacae5456f30bb3ee95` | `469d97f144e8e5647fea2f556c775d3da67b4bf2` |
+| web/src/shared/contract-samples.ts   | `53a7ab0bf7230f3096f9f2a872490ec97d5aa8c2d671bcddf437d2251012c45c` | `e5332acea07f23445cbc0a28aba8122f1ef13ee9` |
 | web/src/shared/contracts.schema.json | `bca399751e3ab929a661702769322def8b3cafbd7de658e88abbc262c738d7ae` | `846eea2b14f21779e8f7bf7f6d213adb7790fdfb` |
 
 ## 6. 可重跑入口与后续独立验收
@@ -123,3 +123,53 @@ python3 /tmp/stage-facts-multirev-00a8e04-task41/rerun.py /tmp/stage-facts-multi
 wrapper 拒绝已存在证据目录，校验当前 src/tests/web 相对代码 SHA 无差异，不创建 worktree、不 commit/rebase、不启动服务/GUI。它按原锁准备新 env/npm cache，逐项跑上述前端、Python 定向/默认及质量检查，保留 argv/exit/耗时/实际 HEAD/环境/完整日志和三产物摘要，任一失败最终非零退出。wrapper 本轮做静态语法检查，不再作为第三次完整运行；实际子命令已有两组 clean 提交运行证据。`evidence.py` 是本轮实际 recorder/sealer，`verify.py` 为实际保护/历史/clean verifier，均在新证据目录。
 
 最终报告提交及新证据文件的摘要索引由该目录 `artifact-hashes.json` 和 `final-provenance.json` 提供。下一步仍由原独立联调者在含本报告的交付 SHA 重跑原双页同刻 t800 场景与既有矩阵，再由 Gemini 终审、协调者另授唯一 main 租约；作者不以本轮自测代替这些步骤。
+
+## 7. F2 / D1 最小收口追加记录（2026-11-29）
+
+上文为精确 `1ceaea4fdbe9dc8a338643c6172dae85a410c390` 的原125行作者交付记录，保留其语义、来源和历史失败；其中 a3/1ce 的 SHA、检查、证据目录均指当时交付。本节是新的作者修复记录，不把旧检查耗时记为本轮亲跑。
+
+本轮任务 `task_854982c56009` / `ctx_cfdcf3aab779`，同一作者工作区和 worker。完整审读最新 `/Users/lefthand/.orca/bots/bot/gemini-stage-facts-f2-ruling.md`（响应 `msg_23c4bb2e000b`，答 `msg_0895f953a1e1`）和 `/tmp/stage-facts-multirev-independent-1ceaea4/review.md`，只实施其 F2/D1 精确方案。起始精确1ce、clean，main为中央Q-025提交 `3bd656bd0a367afe2951ef9565b1d6daf3ad9dcc` 且已是本分支祖先；本轮正常追加提交，未 amend/reset、夹入未合T21或写main。
+
+### F2 原失败与精确修改
+
+在改代码前，复制原 `independent.test.ts`、`independent2.vitest.mjs` 与真实 A/B JSON 到全新 `/tmp/stage-facts-f2-1ceaea4/`。只适配绝对工作区、数据ROOT和缓存/输出路径，逐行差异为 `independent.test.ts.mechanical.diff`、`independent2.vitest.mjs.mechanical.diff`；原脚本、注释、测试逻辑和“应显示对局已挂起”的断言原封保留。clean 1ce 实跑 `baseline-original-two` 为 **exit1 / 1.543s，1过1败**，第二例仍显示PLAYING；同样的映射脚本在修复WIP上 `fixed-original-two` 为 **exit0 / 0.687s，2/2通过**。最终含本节及格式化报告的新tip再次亲跑原两条，精确HEAD和实际结果见下述最终记录。
+
+唯一生产修改为三个已批准文件：
+
+- `bridge.ts` 增加只读 `latest(identity)`：disposed 返回 undefined，否则精确 key 的 cache.get；不请求、不通知、不选择。
+- `StageSyncOptions` 增加可选 latest 回调；select 的 Promise 完成分支先通过原 disposed/abort/generation 和 loader Timeline 合法/身份检查，再取 latest，只有缓存也合法、同pair且 hasTimelineUpdate 为真才采用，随后仍是原一次 publish ready / draw / schedule。
+- `StagePage.tsx` 仅 `loader === undefined` 时传入 bridge.latest；原默认订阅条件不变，自定义loader不接 latest。
+
+没有修改 refresh 的 ready-only 守卫、TimelineLoader签名、PresentationClock、ready、postMessage或WS协议；没有 timer、延迟或轮询。选局/切rev仍仅由WS决定。本轮不是原生postMessage P2修复：原独立审查在1ce上的原生生产两包已通过，F2只指同JS turn同步dispatchEvent的 pending→ready 状态撕裂。
+
+唯一测试修改为 `web/src/stage/overlay/facts-refresh.test.tsx`，新增16例：latest未缓存/不同pair/disposed/只读；A→B在首次ready前追平且只draw一次、无中间旧ready、无额外ready请求；B→A旧包不回退；pending自定义loader独立；非法/跨game/rev/低水位/相等缓存回调不能绕过loader安全；非法loader先拒绝且不读latest；disposed及切代次取消不读latest。Stage WIP专测131项通过。
+
+新测试首轮 `stage-first` 为 **exit1 / 1.099s，130过1败**：作者把暂停时钟的 time() 误当作会读取 monotonic clock，新增测试的 read计数不成立。保留完整失败日志、`facts-refresh-before-clockcase.tsx` 和 `clockcase-mapping.diff`；改成 t2500播放中、monotonic前进100ms的输入后，仍保留原“恰好一次clock read/draw”断言，`stage-fixed` 为 **exit0 / 1.036s，131通过**。没有改原独立断言或生产逻辑洗绿。
+
+### D1 与最终精确tip检查
+
+原独立 D1 `final-author-report-format` **exit1 / 0.152s** 及其 diff/格式化副本、原125行报告均复制封存于新目录 `original/`，旧材料不覆盖。本轮仅本报告使用锁内 **Prettier 3.10.1** 机械格式化；`report-before-prettier.md`、`report-prettier-mechanical.diff` 保留本次机械变化。`report-format-equivalence.json` 验证原125行恰为追加前的字节前缀、机械格式化后的原文仍是最终报告前缀。无新formatter规则、依赖、锁或06修改。
+
+最终含完整报告的新tip及正常父链由新目录 `final-provenance.json` 的完整 `head` 给出，最终亲跑命令由 `commands.jsonl` 中 `final-*` 项和 `validation-summary.json` 分列 **实际 argv数组 / cwd / exit / 实测wall / 精确HEAD / clean状态 / 环境**。这些记录在本报告正常提交后产生，避免以仅代码SHA或dirty WIP代替最终报告tip验收；若失败保留原日志并追加正常修复，不覆盖失败记录。
+
+| 最终亲跑项        | 实际argv（cwd为工作区web，标注R者为仓库根）                                                                                                                                  | 证据                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 原独立两条        | `node node_modules/vitest/vitest.mjs --run --config /tmp/stage-facts-f2-1ceaea4/independent2.vitest.mjs`                                                                     | `final-original-two.log`                           |
+| 全相关前端        | `npm run test -- --run src/stage src/director src/timeline src/shared src/routes`                                                                                            | `final-web-related.log`                            |
+| 类型              | `npm run typecheck`                                                                                                                                                          | `final-typecheck.log`                              |
+| build             | `npm run build -- --outDir /tmp/stage-facts-f2-1ceaea4/dist`                                                                                                                 | `final-build.log`，不启动GUI/服务                  |
+| 三产物只读        | `npm run gen:types -- --check`                                                                                                                                               | `final-gen-check.log`，实际三文件与1ce逐字节相等   |
+| 本报告格式        | `node node_modules/prettier/bin/prettier.cjs --check ../docs/reports/stage-facts-multirev.md`                                                                                | `final-prettier-check.log`                         |
+| diff              | R: `git diff --check 1ceaea4fdbe9dc8a338643c6172dae85a410c390 HEAD`                                                                                                          | `final-diff-check.log`                             |
+| 必要规则/分层静态 | R: `uv run pytest tests/test_code_rules.py tests/test_layering.py --basetemp=/tmp/stage-facts-f2-1ceaea4/pytest-rules -o cache_dir=/tmp/stage-facts-f2-1ceaea4/pytest-cache` | `final-rules.log`                                  |
+| TS函数长度/参数   | R: `node /tmp/stage-facts-f2-1ceaea4/length-check.mjs`                                                                                                                       | `final-length-check.log` / `function-lengths.json` |
+
+所有运行由新 `evidence.py` 设置新目录的 UV_PROJECT_ENVIRONMENT / XDG / ruff / mypy缓存及 PYTHONDONTWRITEBYTECODE=1；准备只按原锁创建新env（`env-sync` 0/1.806s），沿用当前工作区已安装的锁内npm依赖，不使用任何旧证据树内env或执行旧脚本。`rerun.py` 在新的证据目录、已有clean checkout上重跑上述定向检查，不建worktree、不修改断言、不跑GUI或全仓Python。
+
+### 材料保全、保护对象与复用边界
+
+起始封存原联调全树23,211条，SHA256 `046cebda80c290e26e2887302506216bc3e794956bae41e356bfef2d889bd661`；作者全树34,886条，SHA256 `c47cedfd33ff522aef27bd6e2eb59392d852e4bc4be952472399491516ed8d48`；独立新审全树29,984条，SHA256 `f9c898c93232a08510b88bb69e14f91363f4aa79917f44a05f9a9f3d01352299`。新目录 `old/author/independent-before.json` 与对应 `*-after.json` 逐字节比较；全部原脚本/原断言/失败/manifest不覆盖，不清理旧资源，输入原文hash另在 inputs.json。
+
+`final-provenance.json` 逐项核验原独立审查列出的444保护对象，并额外核验所有本轮非白名单tracked文件、`src/pkddz/show/overrides.py`、`tests/show/test_overrides_multirev.py` 与精确1ce的blob/工作字节相等。作者delta仅三个生产文件、一个stage测试和本报告；生成三产物零diff。Python源码、tests及配置整树均与1ce等价，故按最新裁定诚实复用 **1ce独立457项**（13.825s，exit0）和 **a3作者3869 passed /62 deselected**（98.203s，exit0）；本轮不重复show/server或无关全仓，复用原argv/log/hash在 `reused-python.json`。规则/分层42项是本轮必要静态检查，单独记账。
+
+本轮无GUI/探锁/唤醒/等解锁/服务端口/生产烟验、push/PR/helper/cleanup/真实供应商/付费/live/slow/perf。仍待 `ctx_80cd6ca92641` 同一事项41审查者在新精确SHA复核原两条、相关前端及轻量生产build烟验（同pair t800、原生pending双包、controls0、stage WS上行0、HMR0），不重跑全6场景或原生前台100ms/FPS/OBS。作者自测不宣布独立关闭；之后才交Gemini整卡终审与唯一main租约，当前不启动G1/G3/serve/运行时/媒体，不宣称M5。

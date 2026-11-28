@@ -91,6 +91,11 @@ class TimelineBridge {
     if (cached !== undefined) return Promise.resolve(cached);
     return this.wait(identity, signal);
   };
+  /** Read accepted facts without requesting, selecting, or notifying subscribers. */
+  latest = (identity: Readonly<TimelineIdentity>): Timeline | undefined => {
+    if (this.disposed) return undefined;
+    return this.cache.get(identityKey(identity));
+  };
   private wait(identity: Readonly<TimelineIdentity>, signal: AbortSignal): Promise<Timeline> {
     const key = identityKey(identity);
     return new Promise((resolve, reject) => {

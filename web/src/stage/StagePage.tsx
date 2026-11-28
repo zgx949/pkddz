@@ -31,9 +31,11 @@ export function StagePage({ search, loader, socket, clock }: StagePageProps) {
   const [snapshot, setSnapshot] = useState<StageSnapshot | null>(null);
   useEffect(() => {
     const bridge = createTimelineBridge(window);
+    let latest: typeof bridge.latest | undefined;
+    if (loader === undefined) latest = bridge.latest;
     const sync = new StageSync({ render: mode === "render", loader: loader ?? bridge.load,
       socket: socket ?? (() => localStageSocket(window.location)), clock,
-      onOpen: bridge.ready });
+      onOpen: bridge.ready, latest });
     const unsubscribe = sync.subscribe(() => setSnapshot(sync.getSnapshot()));
     let unsubscribeBridge = () => {};
     if (loader === undefined) {

@@ -26,6 +26,7 @@ export interface StageSnapshot {
 export interface StageSyncOptions {
   readonly render: boolean;
   readonly loader: TimelineLoader;
+  readonly latest?: (identity: Readonly<TimelineIdentity>) => Timeline | undefined;
   readonly socket?: SocketFactory;
   readonly clock?: StageClock;
   readonly onOpen?: () => void;
@@ -128,6 +129,11 @@ export class StageSync {
         if (this.disposed || pending.signal.aborted || generation !== this.generation) return;
         if (!isStageTimeline(timeline) || timeline.game_id !== identity.game_id
           || timeline.rev !== identity.timeline_rev) throw new Error("Mismatched Timeline");
+        // Deliveries accepted while loading must catch up before the first ready.
+        const cached = this.options.latest?.(identity);
+        if (cached !== undefined && isStageTimeline(cached)
+          && cached.game_id === identity.game_id && cached.rev === identity.timeline_rev
+          && hasTimelineUpdate(cached, timeline)) timeline = cached;
         this.publish({ timeline: immutableCopy(timeline),
           status: this.disconnected ? "disconnected" : "ready" });
         this.draw(); this.schedule();
