@@ -75,7 +75,7 @@ clips 回到基础内容；过期base1为409且覆盖文件字节不变。
 
 仓外 `probe.py` 另通过本轮自己创建的127.0.0.1临时端口、真实 uvicorn/TCP HTTP重复上述
 业务链，并保存每个HTTP状态、内容类型、字节数/sha256、事件前后摘要与追加行。
-代码提交上的 `code-tcp-probe` exit0、0.722s，12个实际请求；最终tip再亲跑一次，
+代码提交上的 `code-tcp-probe` exit0、0.722s，11个实际请求；最终tip再亲跑一次，
 结果位于 `tcp-final/proof.json`。脚本有文件/HTTP业务断言，非只以工具exit0判成功；
 完成后只关闭自己的HTTP连接、socket、服务线程，并断言线程已停。
 
@@ -111,7 +111,7 @@ tracked diff摘要、日志sha256；后期另加全部工作源文件内容聚�
 | pre-ruff：uv run ruff check                      | exit0 / 0.042s                             |
 | pre-mypy：uv run mypy src                        | 127源码文件 / exit0 / 1.125s               |
 | wip-protection：非白名单及根身份                 | 487保护文件、232既有根/SDK导出身份 / exit0 |
-| code-tcp-probe：真实TCP G3链                     | 12业务请求 / exit0 / 0.722s                |
+| code-tcp-probe：真实TCP G3链                     | 11业务请求 / exit0 / 0.722s                |
 
 保留的原失败：first-ruff为导入顺序、未使用导入、返回类型/行宽；
 ruff-fix-initial为测试语句数，提取具名核验函数解决；integration-first为测试误用
