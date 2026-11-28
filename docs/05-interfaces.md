@@ -1,4 +1,4 @@
-# 05 接口契约（v0.5）
+# 05 接口契约（v0.6）
 
 > 本文档是编码 agent 必须遵守的**字段级契约**。修改需经架构师批准并升版本号。
 > 所有 JSON 字段使用 snake_case；时间单位毫秒；牌面编码见 §1。
@@ -216,9 +216,122 @@ player_token：`secrets.token_urlsafe(32)`，库中只存 SHA-256；与 (game_id
 ```
 - 服务端 → 导演台：`{"type": "event", "game_id", "event": {...}}`（实时对局时推送新事件）。
 
+**Q-019 握手、来源与权限（v0.6）：** 依据 Gemini `msg_eeacda60113e`
+（答 `msg_d603d01541b7`），不新增认证消息类型，全部在握手和连接角色层处理。
+
+1. URL 必须显式带唯一 query 参数 `role=director` 或 `role=stage`；缺省、重复或非法值
+   拒绝握手，不猜角色。token 禁止放入 URL query，避免进入访问日志/浏览器历史。
+2. director 使用 §4.2 同一个独立 `.env` `referee_token`，以 `hmac.compare_digest` 常时比较。
+   浏览器通过 `Sec-WebSocket-Protocol` 列表 `["pkddz-sync.v1", "pkddz-auth.<referee_token>"]`
+   传凭证；服务端只回显 `pkddz-sync.v1`，绝不回显或记录 `pkddz-auth.*`。
+   非浏览器/测试/CLI 可用 `Authorization: Bearer <referee_token>`，可附或不附
+   `Sec-WebSocket-Protocol: pkddz-sync.v1`；附带时只回显 sync 协议。两种凭证若同时提供
+   必须完全一致，否则拒绝。player_token、空或错误凭证均拒绝，不降级为 stage。
+3. stage 仅允许对端为 `127.0.0.1`、`::1`、`localhost` 或本地 ASGI `testclient` 的匿名只读
+   连接，不信任 `X-Forwarded-For`；非本机拒绝。不新增 stage 常驻密钥，额外携带有效
+   referee_token 仍按 stage 锁定只读，不能升权。
+4. 有 Origin 时，只允许 `http` / `https` 且 hostname 为 `localhost`、`127.0.0.1` 或 `::1`
+   （IPv6 authority 为 `[::1]`），任意端口，兼容本机 Vite `:5173` 和本机部署同源端口；
+   其它 Origin 拒绝。缺 Origin 的 CLI/测试/脚本仅当对端为上述本机地址（含 testclient）
+   时放行，非本机且无 Origin 拒绝。
+
+| 时点 | 拒绝条件 | 状态/关闭码 |
+|---|---|---|
+| accept 前 | 缺省、重复或非法 role | HTTP 400 |
+| accept 前 | director 缺/错凭证或使用 player_token | HTTP 401 |
+| accept 前 | 非法 Origin 或非本机 stage | HTTP 403 |
+| 已建连 | 非文本帧或非法 JSON | WS 1003（Unsupported Data），不广播 |
+| 已建连 | stage 上行消息，或 director 消息不符合冻结 Schema/允许方向 | WS 1008（Policy Violation），不广播 |
+
+| 可信角色 | 客户端可发送 | 可接收 |
+|---|---|---|
+| director | playhead、camera_override、load；校验通过后广播给全部已连接 stage | 仅服务端推送的 event |
+| stage | 无，严格只读，任意上行消息按策略关闭且不广播 | 仅导演台转发的 playhead、camera_override、load，不接收 event |
+
+§4.2 HTTP 路由保持不变，不新增匿名 timeline HTTP；舞台如需匿名只读加载时间轴，须在
+后续联调另行冻结契约。消息字段按以下唯一 WsMessage 联合（全部字段必填，extra forbid）：
+
+| type | 字段与边界 |
+|---|---|
+| playhead | `type="playhead"`、非空 `game_id: str`、`timeline_rev: int>=1`、`playing: bool`、`t_ms: int>=0`、`rate: number`（0.5≤rate≤8.0）、`sent_at: int>=0` |
+| camera_override | `type="camera_override"`、`camera: CameraPreset\|null`；null 清除手动覆盖，恢复跟随 camera 轨；非 null 切指定预设 |
+| load | `type="load"`、非空 `game_id: str`、`timeline_rev: int>=1` |
+| event | `type="event"`、非空 `game_id: str`、`event: Event`（§2 的真实十类事件联合）；外层 game_id 必须等于 event.game_id，仅服务端→director |
+
+CameraPreset 见 §5。机器入口为 `wire-v0.6.schema.json#/$defs/WsMessage`（相对于
+`docs/schemas/`）；Schema 只校验消息形状，握手、Origin、角色和方向权限仍由本节约束。
+
 ---
 
 ## 5. 时间轴（show/）
+
+**Q-020 完整字段契约与唯一机器源（v0.6）：** Gemini `msg_eeacda60113e`
+（答 `msg_d603d01541b7`）批准的权威文件为 `docs/schemas/wire-v0.6.schema.json`，
+Draft 2020-12，`$id=urn:pkddz:wire:v0.6`；六个命名入口为 `$defs/Timeline`、`Clip`、
+`Marker`、`OverrideFile`、`WsMessage`、`OverlayPayload`。根 oneOf 也接受这六类对象。
+T-28 须在该文件实际落 main 后，连同只读导出的真实 Event 和 RefereeView 确定性生成类型，
+禁止手写 TS 或 any；本文不复制 RefereeView。下列新表补齐既有示例（含省略号的示例只是摘录），
+原 Q-017 overlay 条款、完整示例和 Q-018 响应字节保持不变。
+
+新增协议结构对象均 `additionalProperties=false`（extra forbid），所有列明字段均必填、
+不隐式允许 null；只有下述明确 nullable 字段可为 null。sfx 的通用 JSON 内容、递归 JsonValue
+及原样引入的真实 Event 中既有任意 JSON 容器保留其定义。所有数值须有限：标准 JSON 输入
+拒绝 NaN/Infinity，解码溢出产生的非有限值也须由运行时拒绝；不新增任意巨大数值上限。
+Schema 的 integer 为数学整数且排除 bool；真实 Event 仍按自身 StrictInt 等运行时规则核验。
+
+| 基础枚举 | 唯一取值 |
+|---|---|
+| SeatIndex | 整数 0、1、2 |
+| CameraPreset | wide、top、closeup_0、closeup_1、closeup_2 |
+| AnimName | idle、think、play_card、smug、shocked、win、lose |
+| FxName | bomb、rocket、plane、spring、alert_two、alert_one |
+| TrackName | camera、anim:0、anim:1、anim:2、fx、overlay、subtitle、audio:0、audio:1、audio:2、sfx、pause |
+
+| 对象 | 全部必填字段与边界 |
+|---|---|
+| Timeline | 非空 `game_id: str`、`rev: int>=1`、`duration_ms: int>=0`、`seats: SeatPresentation[3]`、非空 `clips: Clip[]`、`markers: Marker[]`（无标记为 []） |
+| SeatPresentation | `seat: SeatIndex`、`agent_id: str`、`display_name: str`、`character: str`、`voice: str` |
+| Marker | `t_ms: int>=0`、`label: str`、`kind="highlight"`；当前唯一值，default 注解为 highlight，仍必填 |
+| Clip 公共外层 | 非空 `id: str`、`event_seq: int>=0`、`track: TrackName`、`start_ms: int>=0`、`duration_ms: int>=0`、`payload`；按 track 严格判别 |
+
+Timeline 的 seats 必须唯一且精确覆盖 0/1/2；clips 至少含 start_ms=0 的初始 overlay。
+各轨 payload 唯一对应如下，除 sfx 内容预留外均 extra forbid：
+
+| track | payload 全部必填字段 |
+|---|---|
+| camera | `preset: CameraPreset`、`transition_ms: int>=0` |
+| anim:0 / anim:1 / anim:2 | `anim: AnimName` |
+| audio:0 / audio:1 / audio:2 | `src: str`、`envelope: str`；保留 T-27 音频约束 |
+| subtitle | `seat: SeatIndex`、`text: str`；保留 T-27 字幕与音频约束 |
+| overlay | 原 Q-017 的固定八字段 OverlayPayload，原样沿用下文全部语义 |
+| fx | `fx: FxName` |
+| pause | 固定空对象 `{}`，留白时长仅由 Clip.duration_ms 承载 |
+| sfx | 保守预留通用 JSON 对象；additionalProperties 引用递归 JsonValue，TS 为 `Record<string, JsonValue>`，不得推断固定素材子字段，未来升版本再收紧 |
+
+JsonValue 为 null / boolean / 有限 number / string / JsonValue 数组 / 字符串键 JsonValue
+对象的递归联合，不是 any。OverrideFile 顶层仅 `base_rev: int>=1` 与 `edits: OverrideEdit[]`
+（允许 []），均必填；OverrideEdit 按 op 六选一，每支均有必填 `event_seq: int>=0`、extra forbid：
+
+| op | 该分支另需字段 |
+|---|---|
+| set_camera | `preset: CameraPreset` |
+| set_taunt | `text: str` |
+| insert_pause | `after: bool`、`duration_ms: int>=0` |
+| slowmo | `rate: number`（0<rate≤1） |
+| set_think_ms | `duration_ms: int>=0` |
+| add_marker | `label: str` |
+
+机器源的 Event 联合及所需 32 个定义来自真实 `TypeAdapter(Event).json_schema()` 的只读导出，
+不手写或改 engine。联合外层另标明 TypeAdapter 实际要求的 type 判别标签；导出模型中的
+默认值注解不等于联合可省略标签。UTC ts、seat_map 等真实自定义验证仍须真实 TypeAdapter，
+JSON Schema 不能替代全部模型语义。
+
+**结构验证与语义验证分工：** Schema 校验字段/必填/额外字段/类型/枚举/数值边界、手牌
+规范字符模式、初始 overlay 的存在等；语义核验仍须检查三席唯一、hands 字符数与 cards_left
+一致、status/活动回合与 turn_id/seat 成对规则、原 last_move 保留及正式分、event.game_id
+与外层一致，以及 overlay 首尾连续/不重叠/零时长特例/seek 端点/编辑后重算。真实 Event 的
+自定义验证、手牌/动作和事件前缀一致性也不由普通 Schema 全部保证。权威文件用 $comment
+明确这些必需语义；不得把仅通过 JSON Schema 当成完整契约验收。
 
 ```json
 {

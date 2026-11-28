@@ -891,6 +891,26 @@ T-17 作者不改 05。本次是字段许可，不宣称工具代码完成或已
 此处只补来源及下一阶段：先将已审 Q-018/v0.5 落 main，v0.6 须另任务准备、精确文档核对
 并另获合入许可；本任务不改 §4.3 握手/消息 wire，不新增权威机器 Schema，不宣称 T-24 完成。
 
+**本次 v0.6 正式冻结（Q-019，2026-11-28）：** 完整依据 Gemini `msg_eeacda60113e`
+（答协调者请求 `msg_d603d01541b7`），本次在已合 v0.5 后分支准备 05 v0.6；上文待答及
+等待下一任务的状态保留为历史，不等于此分支已合 main 或 T-24 代码获准完成。
+
+1. URL 必须显式带唯一 role=director/stage，缺省/重复/非法拒绝；token 禁止入 URL query。
+   director 对应 §4.2 独立 referee_token，以 hmac.compare_digest 常时比较；浏览器用
+   Sec-WebSocket-Protocol 列表 pkddz-sync.v1 与 pkddz-auth.<token>，非浏览器可用 Bearer，
+   Bearer 可附或不附 sync 子协议。两方式同时提供必须完全一致；只回显 sync，不回显或记录
+   auth 子协议；player_token、空或错凭证拒绝且不降级 stage，不新增认证消息类型。
+2. stage 只允许对端 127.0.0.1/::1/localhost/本地 ASGI testclient 匿名只读，非本机拒绝，
+   不信任 X-Forwarded-For，不另造常驻密钥；带有效 referee_token 仍不能升权。
+   有 Origin 时只允许 http/https 且主机为 localhost/127.0.0.1/::1（任意端口）；无 Origin
+   只允许上述本机对端，非本机拒绝。
+3. accept 前缺/重复/非法 role 为 HTTP400，director 凭证缺/错/player 为401，非法 Origin
+   或非本机 stage 为403；建连后非文本帧/非法 JSON 为1003，stage 上行或 director 不符合
+   Schema/允许方向为1008；违规消息不广播。
+4. director 只发送 playhead/camera_override/load，校验后广播给全部 stage；stage 无发送权，
+   只收这三类控制广播、不收 event；event 仅 server→director。消息形状采用 Q-020 四分支，
+   Schema 验形状不替代角色/方向权限。§4.2 HTTP 路由不变，匿名 timeline HTTP 须后续另议。
+
 ## Q-020 [T-28 / item26] Timeline 等命名 Schema 的唯一权威源
 
 **状态：待 Gemini 答复，尚未获字段追加授权（2026-11-28）。** 来源为原 worker
@@ -909,3 +929,45 @@ override op 判别联合、四类 WS（含 event）的必填/可选/extra/null/�
 （答 `msg_d603d01541b7`）；上文待答为当时历史。获准的下一阶段为 v0.6 文档及权威机器
 Schema，须在 v0.5 实际合入后另任务准备、精确核对并另授合入；本轮不落该 Schema、
 不改 §5/Q-017 或其余 wire，不以未合类型文件放行 T-28，也不宣称 T-25/T-28 已验收。
+
+**本次 v0.6 正式冻结（Q-020，2026-11-28）：** 同一 Gemini `msg_eeacda60113e`
+（答 `msg_d603d01541b7`）为唯一完整依据。新增 `docs/schemas/wire-v0.6.schema.json`，
+Draft 2020-12 / urn:pkddz:wire:v0.6，六命名出口 Timeline/Clip/Marker/OverrideFile/WsMessage/
+OverlayPayload；以下完整边界同步 05 §4.3/§5，旧待答历史保留。
+
+1. 结构对象全部字段必填、extra forbid（additionalProperties=false），仅明确列出的值允许
+   null；sfx 通用内容、递归 JsonValue 和真实 Event 既有任意 JSON 容器保留原定义。
+   所有数值有限，输入拒 NaN/Infinity，运行时拒非有限及解码溢出，不添加任意巨大上限。
+   Schema integer 排除 bool；真实 Event 严格类型及自定义验证仍由实际 TypeAdapter 负责。
+2. SeatIndex 为整数0/1/2；CameraPreset=wide/top/closeup_0/closeup_1/closeup_2，
+   AnimName=idle/think/play_card/smug/shocked/win/lose，
+   FxName=bomb/rocket/plane/spring/alert_two/alert_one；12轨为 camera、anim:0/1/2、fx、
+   overlay、subtitle、audio:0/1/2、sfx、pause，不增枚举。
+3. Timeline：非空 game_id、rev整数≥1、duration_ms整数≥0、固定3个 SeatPresentation、
+   非空 Clip 数组、Marker 数组（无标记=[]）；seat 必须唯一覆盖0/1/2，至少含初始 overlay。
+   SeatPresentation 必有 seat及字符串agent_id/display_name/character/voice；Marker 必有
+   t_ms整数≥0、label字符串、kind唯一highlight（default注解不免除必填）。
+4. Clip 六外层字段均必填：非空id、event_seq整数≥0、track、start_ms整数≥0、duration_ms
+   整数≥0及payload，严格按12轨判别。camera={preset,transition_ms整数≥0}，anim={anim}，
+   audio={src字符串,envelope字符串}，subtitle={seat,text字符串}，fx={fx}，pause={}，
+   留白只由外层时长承载；overlay 原样 Q-017 八字段/全部语义。sfx 是递归JsonValue对象，
+   TS为Record<string,JsonValue>，禁止any或推断固定素材字段，待未来升版再收紧。
+5. OverrideFile 必有 base_rev整数≥1、edits数组（允许空）；六个op严格联合，每支必有
+   event_seq整数≥0：set_camera另需preset；set_taunt需text字符串；insert_pause需after布尔/
+   duration_ms整数≥0；slowmo需有限rate（0<rate≤1）；set_think_ms需duration_ms整数≥0；
+   add_marker需label字符串，均禁止extra。
+6. WsMessage 四分支全部字段必填/extra forbid：playhead含type、非空game_id、timeline_rev
+   整数≥1、playing布尔、t_ms整数≥0、rate有限数0.5～8、sent_at整数≥0；camera_override含
+   type/camera（CameraPreset或null，null清手动覆盖）；load含type/非空game_id/timeline_rev
+   整数≥1；event含type/非空game_id/真实Event，外层game_id须与事件一致。
+7. Event 十分支和所需32定义只读导出真实 TypeAdapter(Event)，不手写猜事件、不改engine；
+   联合要求type标签，现有模型的default注解不取消判别标签要求。UTC时间、seat_map和事件
+   自定义验证仍调用真实类型；RefereeView须由T-28只读真实TypedDict导出，本文件不造副本。
+8. Schema 验结构不等于全语义：仍独立核验三席唯一、手牌文本长度/张数、状态与活动回合/
+   turn_id/seat配对、last_move保留及正式分、event.game_id一致、overlay连续/不重叠/
+   零时长/seek端点/所有编辑后重算；机器源$comment显式列出，不虚称Schema全部强制。
+   T-27音频/字幕原约束保持；Q-017/Q-018既有字节原样保留。
+9. 本轮只改05标题v0.6、§4.3和§5新增表、Q-019/Q-020追加记录、机器源及本次短报告，
+   无main租约、不写PROGRESS。待独立Schema/文档精确复核并另授租约后才能合入；T-28仍须
+   等权威机器文件真实落main，再以Event/RefereeView/机器源确定性生成types.ts且重复零diff。
+   T-24/T-25/T-28现存实现不是契约来源，本记录不宣称其代码已交付通过或完成。

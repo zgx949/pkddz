@@ -1,0 +1,2312 @@
+{
+  "$comment": "Generated deterministically from the frozen ruling plus read-only TypeAdapter(Event) export on main cf967a78d0498b2911400c05acee109156cb96f2; event definitions SHA256 46dd67f402347c8ce55bc1317a9a0330b9c39f66cea81dbc00327f83f0ec3946. Real Event definitions, including arbitrary JSON containers/defaults, are unchanged. Q017/Q018 remain normative. Decode standard JSON without NaN/Infinity and reject non-finite numbers (including overflow) at runtime; no arbitrary numeric ceilings are added. JSON Schema integer is mathematical integer, excludes booleans; the real Event TypeAdapter also enforces its strict runtime types and custom validators. Comments identify mandatory semantics beyond ordinary structural schema validation. RefereeView is not copied here: T28 must export the actual TypedDict read-only.",
+  "$defs": {
+    "ActionPlayed": {
+      "additionalProperties": false,
+      "description": "动作接受事件，PASS 也保留在历史中。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ActionPlayedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "ActionPlayed",
+          "default": "ActionPlayed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "ActionPlayed",
+      "type": "object"
+    },
+    "ActionPlayedPayload": {
+      "additionalProperties": false,
+      "description": "保存被接受的动作、具体牌及不参与规则运算的演出信息。",
+      "properties": {
+        "card_ids": {
+          "$ref": "#/$defs/pkddz__engine__events__CardIds__1"
+        },
+        "emotion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Emotion"
+        },
+        "move": {
+          "$ref": "#/$defs/WireMove"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatValue"
+        },
+        "taunt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Taunt"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id",
+        "seat",
+        "request_id",
+        "move",
+        "card_ids",
+        "taunt",
+        "emotion",
+        "reason"
+      ],
+      "title": "ActionPlayedPayload",
+      "type": "object"
+    },
+    "ActionRejected": {
+      "additionalProperties": false,
+      "description": "动作拒绝事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ActionRejectedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "ActionRejected",
+          "default": "ActionRejected",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "ActionRejected",
+      "type": "object"
+    },
+    "ActionRejectedPayload": {
+      "additionalProperties": false,
+      "description": "记录提交被拒绝的事实，不在折叠时执行判罚。",
+      "properties": {
+        "attempts_left": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "reason_code": {
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatValue"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id",
+        "seat",
+        "request_id",
+        "raw",
+        "reason_code",
+        "message",
+        "attempts_left"
+      ],
+      "title": "ActionRejectedPayload",
+      "type": "object"
+    },
+    "AddMarkerEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "op": {
+          "const": "add_marker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "label"
+      ],
+      "type": "object"
+    },
+    "Anim0Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AnimPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "anim:0",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "Anim1Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AnimPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "anim:1",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "Anim2Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AnimPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "anim:2",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "AnimName": {
+      "enum": [
+        "idle",
+        "think",
+        "play_card",
+        "smug",
+        "shocked",
+        "win",
+        "lose"
+      ],
+      "type": "string"
+    },
+    "AnimPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "anim": {
+          "$ref": "#/$defs/AnimName"
+        }
+      },
+      "required": [
+        "anim"
+      ],
+      "type": "object"
+    },
+    "Audio0Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AudioPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "audio:0",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "Audio1Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AudioPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "audio:1",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "Audio2Clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AudioPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "audio:2",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "AudioPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "envelope": {
+          "type": "string"
+        },
+        "src": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "src",
+        "envelope"
+      ],
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "description": "TurnStarted 中的预算快照；扣费和时钟行为属于 T-11。",
+      "properties": {
+        "queries_left": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "submits_left": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "time_left_ms": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "time_left_ms",
+        "queries_left",
+        "submits_left"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "CameraClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CameraPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "camera",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "CameraOverrideMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "camera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraPreset"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "camera_override",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "camera"
+      ],
+      "type": "object"
+    },
+    "CameraPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "$ref": "#/$defs/CameraPreset"
+        },
+        "transition_ms": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "preset",
+        "transition_ms"
+      ],
+      "type": "object"
+    },
+    "CameraPreset": {
+      "enum": [
+        "wide",
+        "top",
+        "closeup_0",
+        "closeup_1",
+        "closeup_2"
+      ],
+      "type": "string"
+    },
+    "CardsLeft": {
+      "additionalProperties": false,
+      "properties": {
+        "0": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "1": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "2": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "0",
+        "1",
+        "2"
+      ],
+      "type": "object"
+    },
+    "Clip": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CameraClip"
+        },
+        {
+          "$ref": "#/$defs/Anim0Clip"
+        },
+        {
+          "$ref": "#/$defs/Anim1Clip"
+        },
+        {
+          "$ref": "#/$defs/Anim2Clip"
+        },
+        {
+          "$ref": "#/$defs/FxClip"
+        },
+        {
+          "$ref": "#/$defs/OverlayClip"
+        },
+        {
+          "$ref": "#/$defs/SubtitleClip"
+        },
+        {
+          "$ref": "#/$defs/Audio0Clip"
+        },
+        {
+          "$ref": "#/$defs/Audio1Clip"
+        },
+        {
+          "$ref": "#/$defs/Audio2Clip"
+        },
+        {
+          "$ref": "#/$defs/SfxClip"
+        },
+        {
+          "$ref": "#/$defs/PauseClip"
+        }
+      ]
+    },
+    "Dealt": {
+      "additionalProperties": false,
+      "description": "发牌事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DealtPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "Dealt",
+          "default": "Dealt",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "Dealt",
+      "type": "object"
+    },
+    "DealtPayload": {
+      "additionalProperties": false,
+      "description": "保存三家手牌及已包含于地主手牌的公开底牌。",
+      "properties": {
+        "bottom": {
+          "$ref": "#/$defs/pkddz__engine__events__CardIds__2"
+        },
+        "hands": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/pkddz__engine__events__CardIds__1"
+            },
+            {
+              "$ref": "#/$defs/pkddz__engine__events__CardIds__1"
+            },
+            {
+              "$ref": "#/$defs/pkddz__engine__events__CardIds__1"
+            }
+          ],
+          "title": "Hands",
+          "type": "array"
+        },
+        "landlord_seat": {
+          "maximum": 0,
+          "minimum": 0,
+          "title": "Landlord Seat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hands",
+        "bottom",
+        "landlord_seat"
+      ],
+      "title": "DealtPayload",
+      "type": "object"
+    },
+    "Event": {
+      "$comment": "The ten-branch union and all referenced event definitions are exported verbatim from pydantic.TypeAdapter(pkddz.engine.events.Event), validation mode. The wrapper requires the discriminator type: TypeAdapter requires this tag even though individual event model schemas annotate literal type defaults. Custom runtime validators (UTC ts, exact seat_map keys and event fold semantics) still require the real TypeAdapter/fold.",
+      "allOf": [
+        {
+          "discriminator": {
+            "mapping": {
+              "ActionPlayed": "#/$defs/ActionPlayed",
+              "ActionRejected": "#/$defs/ActionRejected",
+              "Dealt": "#/$defs/Dealt",
+              "GameCreated": "#/$defs/GameCreated",
+              "GameFinished": "#/$defs/GameFinished",
+              "GameForfeited": "#/$defs/GameForfeited",
+              "ToolCalled": "#/$defs/ToolCalled",
+              "TurnResumed": "#/$defs/TurnResumed",
+              "TurnStarted": "#/$defs/TurnStarted",
+              "TurnSuspended": "#/$defs/TurnSuspended"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GameCreated"
+            },
+            {
+              "$ref": "#/$defs/Dealt"
+            },
+            {
+              "$ref": "#/$defs/TurnStarted"
+            },
+            {
+              "$ref": "#/$defs/ToolCalled"
+            },
+            {
+              "$ref": "#/$defs/ActionRejected"
+            },
+            {
+              "$ref": "#/$defs/ActionPlayed"
+            },
+            {
+              "$ref": "#/$defs/TurnSuspended"
+            },
+            {
+              "$ref": "#/$defs/TurnResumed"
+            },
+            {
+              "$ref": "#/$defs/GameFinished"
+            },
+            {
+              "$ref": "#/$defs/GameForfeited"
+            }
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EventMessage": {
+      "$comment": "game_id must equal event.game_id (semantic comparison). Server to director only; role/direction authorization is defined by section 4.3.",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "game_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "game_id",
+        "event"
+      ],
+      "type": "object"
+    },
+    "EventRulesConfig": {
+      "additionalProperties": false,
+      "description": "05 §6.3 的配置字段；与 core.RulesConfig 的内部表示分离。",
+      "properties": {
+        "allow_four_with_two": {
+          "title": "Allow Four With Two",
+          "type": "boolean"
+        },
+        "allow_rocket_as_pair_kicker": {
+          "title": "Allow Rocket As Pair Kicker",
+          "type": "boolean"
+        },
+        "kicker_same_rank_as_main": {
+          "title": "Kicker Same Rank As Main",
+          "type": "boolean"
+        },
+        "plane_wings_allow_bomb_cards": {
+          "title": "Plane Wings Allow Bomb Cards",
+          "type": "boolean"
+        },
+        "version": {
+          "default": "r1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kicker_same_rank_as_main",
+        "plane_wings_allow_bomb_cards",
+        "allow_four_with_two",
+        "allow_rocket_as_pair_kicker"
+      ],
+      "title": "EventRulesConfig",
+      "type": "object"
+    },
+    "FrozenJson": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/FrozenJson"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/FrozenJson"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "FxClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/FxPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "fx",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "FxName": {
+      "enum": [
+        "bomb",
+        "rocket",
+        "plane",
+        "spring",
+        "alert_two",
+        "alert_one"
+      ],
+      "type": "string"
+    },
+    "FxPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "fx": {
+          "$ref": "#/$defs/FxName"
+        }
+      },
+      "required": [
+        "fx"
+      ],
+      "type": "object"
+    },
+    "GameCreated": {
+      "additionalProperties": false,
+      "description": "建局事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GameCreatedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "GameCreated",
+          "default": "GameCreated",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "GameCreated",
+      "type": "object"
+    },
+    "GameCreatedPayload": {
+      "additionalProperties": false,
+      "description": "保存牌组、轮座、选手及规则版本等建局事实。",
+      "properties": {
+        "deal_id": {
+          "title": "Deal Id",
+          "type": "string"
+        },
+        "dealset_id": {
+          "title": "Dealset Id",
+          "type": "string"
+        },
+        "perm_idx": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Perm Idx",
+          "type": "integer"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "rules_config": {
+          "$ref": "#/$defs/EventRulesConfig"
+        },
+        "rules_version": {
+          "title": "Rules Version",
+          "type": "string"
+        },
+        "seat_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Seat Map",
+          "type": "object"
+        }
+      },
+      "required": [
+        "deal_id",
+        "dealset_id",
+        "perm_idx",
+        "seat_map",
+        "rules_version",
+        "rules_config",
+        "prompt_version"
+      ],
+      "title": "GameCreatedPayload",
+      "type": "object"
+    },
+    "GameFinished": {
+      "additionalProperties": false,
+      "description": "正常结束事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GameFinishedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "GameFinished",
+          "default": "GameFinished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "GameFinished",
+      "type": "object"
+    },
+    "GameFinishedPayload": {
+      "additionalProperties": false,
+      "description": "记录已结算的正常结束结果；分数原样保留。",
+      "properties": {
+        "anti_spring": {
+          "title": "Anti Spring",
+          "type": "boolean"
+        },
+        "bombs": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "rockets": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "scores": {
+          "$ref": "#/$defs/Scores"
+        },
+        "spring": {
+          "title": "Spring",
+          "type": "boolean"
+        },
+        "winner_side": {
+          "$ref": "#/$defs/WinnerSide"
+        }
+      },
+      "required": [
+        "winner_side",
+        "scores",
+        "bombs",
+        "rockets",
+        "spring",
+        "anti_spring"
+      ],
+      "title": "GameFinishedPayload",
+      "type": "object"
+    },
+    "GameForfeited": {
+      "additionalProperties": false,
+      "description": "判负结束事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GameForfeitedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "GameForfeited",
+          "default": "GameForfeited",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "GameForfeited",
+      "type": "object"
+    },
+    "GameForfeitedPayload": {
+      "additionalProperties": false,
+      "description": "记录外部判罚的结果，不重新执行计分或判罚。",
+      "properties": {
+        "cause": {
+          "enum": [
+            "illegal_twice",
+            "timeout",
+            "tool_budget",
+            "no_submit"
+          ],
+          "title": "Cause",
+          "type": "string"
+        },
+        "fault_agent": {
+          "title": "Fault Agent",
+          "type": "string"
+        },
+        "fault_seat": {
+          "$ref": "#/$defs/SeatValue"
+        },
+        "scores": {
+          "$ref": "#/$defs/Scores"
+        },
+        "winner_side": {
+          "$ref": "#/$defs/WinnerSide"
+        }
+      },
+      "required": [
+        "fault_seat",
+        "fault_agent",
+        "cause",
+        "winner_side",
+        "scores"
+      ],
+      "title": "GameForfeitedPayload",
+      "type": "object"
+    },
+    "HandText": {
+      "$comment": "Q017 canonical rank-ordered hand text; empty hand is the empty string, never PASS. Each cards_left seat value must equal this string length, checked semantically.",
+      "pattern": "^3{0,4}4{0,4}5{0,4}6{0,4}7{0,4}8{0,4}9{0,4}T{0,4}J{0,4}Q{0,4}K{0,4}A{0,4}2{0,4}X{0,1}D{0,1}(?![\\s\\S])",
+      "type": "string"
+    },
+    "HandsText": {
+      "additionalProperties": false,
+      "properties": {
+        "0": {
+          "$ref": "#/$defs/HandText"
+        },
+        "1": {
+          "$ref": "#/$defs/HandText"
+        },
+        "2": {
+          "$ref": "#/$defs/HandText"
+        }
+      },
+      "required": [
+        "0",
+        "1",
+        "2"
+      ],
+      "type": "object"
+    },
+    "InsertPauseEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "boolean"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "insert_pause",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "after",
+        "duration_ms"
+      ],
+      "type": "object"
+    },
+    "JsonValue": {
+      "$comment": "Only standard JSON values; number values must be finite. Reject NaN/Infinity tokens and numeric overflow in decoding/runtime validation. Do not generate TypeScript any.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "LastMove": {
+      "additionalProperties": false,
+      "properties": {
+        "move": {
+          "$ref": "#/$defs/NonPassMove"
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatIndex"
+        }
+      },
+      "required": [
+        "seat",
+        "move"
+      ],
+      "type": "object"
+    },
+    "LoadMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "timeline_rev": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "load",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "game_id",
+        "timeline_rev"
+      ],
+      "type": "object"
+    },
+    "Marker": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "highlight",
+          "default": "highlight",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "t_ms": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "t_ms",
+        "label",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "NonNegative": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "NonPassMove": {
+      "$comment": "Reuse the existing four-field WireMove; classify/text/rank/length agreement is validated by existing core rules. Rocket main_rank stays 14 under Q004.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/WireMove"
+        },
+        {
+          "properties": {
+            "kind": {
+              "not": {
+                "const": "pass"
+              }
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "OverlayClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/OverlayPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "overlay",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "OverlayPayload": {
+      "$comment": "Q017 remains normative and unchanged. Additional semantic checks are mandatory: official landlord seat 0; cards_left equals hand text length; turn_id and seat are jointly non-null only for an open PLAYING turn or its SUSPENDED turn, otherwise jointly null; CREATED hands/counts are empty/zero; last_move is the pending non-PASS move, retained through one PASS/pause/terminal states and cleared by two PASS; nonterminal scores are [0,0,0] and terminal scores are the official event scores, never show scores.",
+      "additionalProperties": false,
+      "properties": {
+        "cards_left": {
+          "$ref": "#/$defs/CardsLeft"
+        },
+        "hands": {
+          "$ref": "#/$defs/HandsText"
+        },
+        "landlord_seat": {
+          "$ref": "#/$defs/SeatIndex"
+        },
+        "last_move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastMove"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scores": {
+          "$ref": "#/$defs/Scores"
+        },
+        "seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeatIndex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "CREATED",
+            "DEALT",
+            "PLAYING",
+            "SUSPENDED",
+            "FINISHED",
+            "FORFEITED"
+          ],
+          "type": "string"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "landlord_seat",
+        "turn_id",
+        "seat",
+        "hands",
+        "cards_left",
+        "last_move",
+        "scores"
+      ],
+      "type": "object"
+    },
+    "OverrideEdit": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SetCameraEdit"
+        },
+        {
+          "$ref": "#/$defs/SetTauntEdit"
+        },
+        {
+          "$ref": "#/$defs/InsertPauseEdit"
+        },
+        {
+          "$ref": "#/$defs/SlowmoEdit"
+        },
+        {
+          "$ref": "#/$defs/SetThinkMsEdit"
+        },
+        {
+          "$ref": "#/$defs/AddMarkerEdit"
+        }
+      ]
+    },
+    "OverrideFile": {
+      "additionalProperties": false,
+      "properties": {
+        "base_rev": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/OverrideEdit"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "base_rev",
+        "edits"
+      ],
+      "type": "object"
+    },
+    "PatternKind": {
+      "description": "冻结接口 §2 的牌型名，声明顺序与契约一致。",
+      "enum": [
+        "pass",
+        "single",
+        "pair",
+        "triple",
+        "triple_with_single",
+        "triple_with_pair",
+        "straight",
+        "pair_straight",
+        "plane",
+        "plane_with_singles",
+        "plane_with_pairs",
+        "four_with_two_singles",
+        "four_with_two_pairs",
+        "bomb",
+        "rocket"
+      ],
+      "title": "PatternKind",
+      "type": "string"
+    },
+    "PauseClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PausePayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "pause",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "PausePayload": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "PlayheadMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "playing": {
+          "type": "boolean"
+        },
+        "rate": {
+          "maximum": 8.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "sent_at": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeline_rev": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "playhead",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "game_id",
+        "timeline_rev",
+        "playing",
+        "t_ms",
+        "rate",
+        "sent_at"
+      ],
+      "type": "object"
+    },
+    "Scores": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "type": "array"
+    },
+    "Seat": {
+      "description": "三个按出牌顺序排列的座位；正式赛地主固定为 0。",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "title": "Seat",
+      "type": "integer"
+    },
+    "SeatIndex": {
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "type": "integer"
+    },
+    "SeatPresentation": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "character": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatIndex"
+        },
+        "voice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "seat",
+        "agent_id",
+        "display_name",
+        "character",
+        "voice"
+      ],
+      "type": "object"
+    },
+    "SeatValue": {
+      "$ref": "#/$defs/Seat"
+    },
+    "SetCameraEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "set_camera",
+          "type": "string"
+        },
+        "preset": {
+          "$ref": "#/$defs/CameraPreset"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "preset"
+      ],
+      "type": "object"
+    },
+    "SetTauntEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "set_taunt",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "text"
+      ],
+      "type": "object"
+    },
+    "SetThinkMsEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "set_think_ms",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "duration_ms"
+      ],
+      "type": "object"
+    },
+    "SfxClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SfxPayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "sfx",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "SfxPayload": {
+      "$comment": "Conservative reserved JSON object. No sound asset subfields are frozen; consumers must not infer fields. TypeScript Record<string, JsonValue>.",
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "type": "object"
+    },
+    "SlowmoEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "slowmo",
+          "type": "string"
+        },
+        "rate": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "event_seq",
+        "rate"
+      ],
+      "type": "object"
+    },
+    "SubtitleClip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "event_seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SubtitlePayload"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track": {
+          "const": "subtitle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_seq",
+        "track",
+        "start_ms",
+        "duration_ms",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "SubtitlePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "$ref": "#/$defs/SeatIndex"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "seat",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Timeline": {
+      "$comment": "Schema checks three seat entries and the presence of an overlay at start_ms=0. Mandatory semantic checks still require unique seats covering 0/1/2 and Q017 exact overlay coverage: ordered, nonoverlapping, no gaps, first start 0, final end duration_ms; duration 0 retains exactly one zero-duration initial overlay. Evaluate left-closed/right-open except the timeline endpoint selects the last overlay; recompute coverage after every timing edit. This schema does not by itself prove these cross-item/time/state invariants.",
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "contains": {
+            "properties": {
+              "start_ms": {
+                "const": 0
+              },
+              "track": {
+                "const": "overlay",
+                "type": "string"
+              }
+            },
+            "required": [
+              "track",
+              "start_ms"
+            ],
+            "type": "object"
+          },
+          "items": {
+            "$ref": "#/$defs/Clip"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "game_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "markers": {
+          "items": {
+            "$ref": "#/$defs/Marker"
+          },
+          "type": "array"
+        },
+        "rev": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "seats": {
+          "items": {
+            "$ref": "#/$defs/SeatPresentation"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_id",
+        "rev",
+        "duration_ms",
+        "seats",
+        "clips",
+        "markers"
+      ],
+      "type": "object"
+    },
+    "ToolCalled": {
+      "additionalProperties": false,
+      "description": "工具调用事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ToolCalledPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "ToolCalled",
+          "default": "ToolCalled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "ToolCalled",
+      "type": "object"
+    },
+    "ToolCalledPayload": {
+      "additionalProperties": false,
+      "description": "保存一次工具调用的事实，参数容器递归冻结。",
+      "properties": {
+        "args": {
+          "$ref": "#/$defs/FrozenJson"
+        },
+        "ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatValue"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id",
+        "seat",
+        "tool",
+        "args",
+        "ok",
+        "ms"
+      ],
+      "title": "ToolCalledPayload",
+      "type": "object"
+    },
+    "TrackName": {
+      "enum": [
+        "camera",
+        "anim:0",
+        "anim:1",
+        "anim:2",
+        "fx",
+        "overlay",
+        "subtitle",
+        "audio:0",
+        "audio:1",
+        "audio:2",
+        "sfx",
+        "pause"
+      ],
+      "type": "string"
+    },
+    "TurnResumed": {
+      "additionalProperties": false,
+      "description": "恢复事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnResumedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "TurnResumed",
+          "default": "TurnResumed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "TurnResumed",
+      "type": "object"
+    },
+    "TurnResumedPayload": {
+      "additionalProperties": false,
+      "description": "记录原回合恢复，不创建新回合。",
+      "properties": {
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id"
+      ],
+      "title": "TurnResumedPayload",
+      "type": "object"
+    },
+    "TurnStarted": {
+      "additionalProperties": false,
+      "description": "开始回合事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnStartedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "TurnStarted",
+          "default": "TurnStarted",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "TurnStarted",
+      "type": "object"
+    },
+    "TurnStartedPayload": {
+      "additionalProperties": false,
+      "description": "保存回合首出 / 跟牌条件及预算快照。",
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        },
+        "deadline_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "lead": {
+          "title": "Lead",
+          "type": "boolean"
+        },
+        "prev_move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WireMove"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prev_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeatValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seat": {
+          "$ref": "#/$defs/SeatValue"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id",
+        "seat",
+        "lead",
+        "prev_move",
+        "prev_seat",
+        "deadline_ms",
+        "budget"
+      ],
+      "title": "TurnStartedPayload",
+      "type": "object"
+    },
+    "TurnSuspended": {
+      "additionalProperties": false,
+      "description": "暂停事件。",
+      "properties": {
+        "game_clock_ms": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnSuspendedPayload"
+        },
+        "seq": {
+          "$ref": "#/$defs/NonNegative"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "type": {
+          "const": "TurnSuspended",
+          "default": "TurnSuspended",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "seq",
+        "ts",
+        "game_clock_ms",
+        "payload"
+      ],
+      "title": "TurnSuspended",
+      "type": "object"
+    },
+    "TurnSuspendedPayload": {
+      "additionalProperties": false,
+      "description": "记录平台或人工暂停的原因。",
+      "properties": {
+        "cause": {
+          "enum": [
+            "provider_error",
+            "manual",
+            "budget_exhausted_tournament"
+          ],
+          "title": "Cause",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "turn_id",
+        "cause",
+        "detail"
+      ],
+      "title": "TurnSuspendedPayload",
+      "type": "object"
+    },
+    "WinnerSide": {
+      "enum": [
+        "landlord",
+        "farmers"
+      ],
+      "type": "string"
+    },
+    "WireMove": {
+      "additionalProperties": false,
+      "description": "冻结的四字段 Move；语义由 apply 按该局规则核验。",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PatternKind"
+        },
+        "length": {
+          "minimum": 1,
+          "title": "Length",
+          "type": "integer"
+        },
+        "main_rank": {
+          "title": "Main Rank",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "main_rank",
+        "length",
+        "text"
+      ],
+      "title": "WireMove",
+      "type": "object"
+    },
+    "WsMessage": {
+      "$comment": "Message shape only. Section 4.3 separately enforces handshake, Origin, roles and direction: only director sends controls; only server sends event to directors; stage is read-only and never receives event.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PlayheadMessage"
+        },
+        {
+          "$ref": "#/$defs/CameraOverrideMessage"
+        },
+        {
+          "$ref": "#/$defs/LoadMessage"
+        },
+        {
+          "$ref": "#/$defs/EventMessage"
+        }
+      ]
+    },
+    "pkddz__engine__events__CardIds__1": {
+      "items": {
+        "exclusiveMaximum": 54,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "pkddz__engine__events__CardIds__2": {
+      "items": {
+        "exclusiveMaximum": 54,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    }
+  },
+  "$id": "urn:pkddz:wire:v0.6",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Authoritative Q019/Q020 wire shapes, Gemini msg_eeacda60113e (reply to msg_d603d01541b7). The six public entry points are in $defs and are also accepted by the root oneOf.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Timeline"
+    },
+    {
+      "$ref": "#/$defs/Clip"
+    },
+    {
+      "$ref": "#/$defs/Marker"
+    },
+    {
+      "$ref": "#/$defs/OverrideFile"
+    },
+    {
+      "$ref": "#/$defs/WsMessage"
+    },
+    {
+      "$ref": "#/$defs/OverlayPayload"
+    }
+  ],
+  "title": "pkddz wire v0.6"
+}
