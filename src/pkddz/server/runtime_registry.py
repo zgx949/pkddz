@@ -204,6 +204,8 @@ class RuntimeRegistry:
         self._lease.enter_context(runner_lease(database))
         self._games: dict[str, GameRuntime] = {}
         self._hub: SyncHub | None = None
+        self._closing = False
+        self._close_lock = asyncio.Lock()
         self._closed = False
 
     @classmethod
@@ -226,8 +228,8 @@ class RuntimeRegistry:
         self._hub = hub
 
     def _require_open(self) -> None:
-        if self._closed:
-            raise GameBoundaryError("运行时注册表已关闭")
+        if self._closing or self._closed:
+            raise GameBoundaryError("运行时注册表正在关闭或已关闭")
 
     def game(self, game_id: str) -> GameRuntime:
         """按真实局 ID 取得唯一运行时；需先完成显式 hub 绑定。"""
@@ -261,11 +263,21 @@ class RuntimeRegistry:
         return await self.game(game_id).resume_manual()
 
     async def close(self) -> None:
-        """通知收尾完成后释放租约并关闭真实连接；取消等待仍持租约可重试。"""
+        """封闭准入后排空通知并关闭连接、释放租约；取消后可重试。
+
+        调用方须先停止持续写者并排干已开始的入口；已暴露的 runtime/session/engine
+        不受 registry 准入门约束，本接口不强制停止 BaseAgent 或任意新提交。
+        """
         if self._closed:
             return
-        for game in self._games.values():
-            await game.engine.drain_notifications()
-        self._closed = True
-        self._lease.close()
-        self.database.close()
+        # 首个 await 前封闭准入；取消等待不重开，保证待关闭集合保持稳定。
+        self._closing = True
+        async with self._close_lock:
+            if self._closed:
+                return
+            for game in self._games.values():
+                await game.engine.drain_notifications()
+            # 专用关闭锁不与任何工具/引擎锁嵌套，且租约保持至实际连接关闭。
+            self.database.close()
+            self._lease.close()
+            self._closed = True
