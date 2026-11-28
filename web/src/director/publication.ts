@@ -84,7 +84,7 @@ export class PublicationLedger {
         ? draftAfterReload(state, timeline) : {};
     }
     if (pending.confirmedRev !== null && timeline.rev >= pending.confirmedRev)
-      return this.reconciled(pending, timeline, selection);
+      return this.reconciled(state, pending, timeline, selection);
     return this.unresolved(state, timeline, pending);
   }
   private unresolved(
@@ -111,6 +111,7 @@ export class PublicationLedger {
     };
   }
   private reconciled(
+    state: DirectorSnapshot,
     pending: PublicationBarrier,
     timeline: Timeline,
     selection: number,
@@ -118,6 +119,16 @@ export class PublicationLedger {
     this.entries.delete(pending.game);
     const own = selection === pending.selection &&
       timeline.rev === pending.confirmedRev;
+    if (!own && state.documentKnown && state.dirty &&
+      state.timeline?.rev === timeline.rev && state.draft?.base_rev === timeline.rev)
+      return {
+        publicationBarrier: null,
+        publication: null,
+        recoveryFile: pending.document,
+        editable: true,
+        savedFile: null,
+        notice: "原 PUT 已核对；保留此选择显式导入的候选草稿，尚未发布，请核对后保存",
+      };
     return {
       publicationBarrier: null,
       publication: null,

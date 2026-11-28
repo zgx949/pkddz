@@ -158,6 +158,33 @@ describe("F1 request termination across page lifecycle boundaries", () => {
       expect(a.save).toHaveBeenCalledTimes(2);
     } finally { c.dispose(); }
   });
+  it("retains a new explicit candidate through a late ACK and matching GET", async () => {
+    const { controller: c, adapter: a } = await setup();
+    const pending = deferred<number>();
+    a.save.mockReturnValueOnce(pending.promise);
+    try {
+      const saving = c.save(); await c.load(game);
+      a.current = sample.combined; await c.reload();
+      const candidate: OverrideFile = {
+        base_rev: 2,
+        edits: [...sample.document.edits, {
+          op: "add_marker", event_seq: 4, label: "new explicit candidate",
+        }],
+      };
+      c.importFile(JSON.stringify(candidate));
+      pending.resolve(2); await saving;
+      expect(c.snapshot().draft).toEqual(candidate);
+      await c.reload();
+      expect(c.snapshot().draft).toEqual(candidate);
+      expect(c.snapshot()).toMatchObject({
+        documentKnown: true, editable: true, dirty: true,
+        savedFile: null, publicationBarrier: null,
+      });
+      expect(c.snapshot().notice).not.toContain("已保存");
+      expect(c.snapshot().recoveryFile).toEqual(sample.document);
+      expect(a.save).toHaveBeenCalledTimes(1);
+    } finally { c.dispose(); }
+  });
   it("allows another game's request without erasing the first game's unknown outcome", async () => {
     const { controller: c, adapter: a } = await setup();
     a.save.mockRejectedValue(new DirectorError("unknown", "uncertain"));
