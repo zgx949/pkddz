@@ -2,6 +2,7 @@
 
 import json
 import logging
+import string
 
 from mcp import types
 from mcp.server.lowlevel.server import Server
@@ -15,6 +16,8 @@ from pydantic_core import from_json
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import Message, Receive, Scope, Send
+
+from pkddz.agents.mcp_json import replace_method_literal
 
 _LOGGER = logging.getLogger(__name__)
 _ERROR_MESSAGES = {
@@ -237,6 +240,8 @@ def _unknown_method(
     if not isinstance(message, types.JSONRPCRequest | types.JSONRPCNotification):
         return False
     name = message.method
+    if not name:
+        return False
     if name in methods.SPEC_CLIENT_METHODS | methods.SPEC_CLIENT_NOTIFICATION_METHODS:
         return False
     return (
@@ -255,12 +260,24 @@ def _method_body(
         or server.get_notification_handler(_UNSUPPORTED_METHOD) is not None
     ):
         raise RuntimeError("MCP diagnostic method must remain unregistered")
-    value = json.loads(body)
     # 未注册方法在 SDK 中只会被忽略或返回 method-not-found；id/params 原值保留。
     # 有 id 的请求仍是请求，正常通知/取消/进度和全部已知方法逐字委托 SDK。
-    value["method"] = _UNSUPPORTED_METHOD
     _LOGGER.debug("Normalized unsupported MCP protocol method")
-    return json.dumps(value).encode()
+    if not isinstance(message, types.JSONRPCRequest | types.JSONRPCNotification):
+        raise RuntimeError("MCP method unavailable")
+    return replace_method_literal(body, _diagnostic_method(server, message.method))
+
+
+def _diagnostic_method(server: Server[object], method: str) -> str:
+    if len(method) >= len(_UNSUPPORTED_METHOD):
+        return _UNSUPPORTED_METHOD
+    for candidate in "_" + string.ascii_letters + string.digits:
+        if (
+            server.get_request_handler(candidate) is None
+            and server.get_notification_handler(candidate) is None
+        ):
+            return candidate
+    raise RuntimeError("MCP diagnostic method unavailable")
 
 
 def _ignored_response(
@@ -295,7 +312,10 @@ def _json_content_type(request: Request) -> bool:
 
 
 def _method_scope(
-    scope: Scope, size: int, message: types.JSONRPCMessage | None
+    scope: Scope,
+    size: int,
+    message: types.JSONRPCMessage | None,
+    server: Server[object],
 ) -> Scope:
     adjusted = _headers(scope, size)
     if not isinstance(message, types.JSONRPCRequest | types.JSONRPCNotification):
@@ -303,15 +323,20 @@ def _method_scope(
     return {
         **adjusted,
         "headers": [
-            _routing_header(item, message.method) for item in adjusted["headers"]
+            _routing_header(
+                item, message.method, _diagnostic_method(server, message.method)
+            )
+            for item in adjusted["headers"]
         ],
     }
 
 
-def _routing_header(item: tuple[bytes, bytes], method: str) -> tuple[bytes, bytes]:
+def _routing_header(
+    item: tuple[bytes, bytes], method: str, label: str
+) -> tuple[bytes, bytes]:
     key, value = item
     if key.lower() == b"mcp-method" and value.decode("latin-1") == method:
-        return key, _UNSUPPORTED_METHOD.encode()
+        return key, label.encode()
     return item
 
 
@@ -340,7 +365,7 @@ class SafeMcpInput:
             return
         safe = _method_body(self._manager.app, body, message)
         if safe != body:
-            scope = _method_scope(scope, len(safe), message)
+            scope = _method_scope(scope, len(safe), message, self._manager.app)
         replay = _InputReplay(safe, receive)
         await self._manager.handle_request(scope, replay, send)
 
