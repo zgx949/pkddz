@@ -103,8 +103,8 @@ async def check_factory_headers(adapter, monkeypatch, caplog):
             200, json=reply(adapter.name, (), text="normal"), request=request
         )
 
-    client = httpx2.AsyncClient(transport=httpx2.MockTransport(handle), trust_env=False)
-    monkeypatch.setattr(SDKHTTP, "live", lambda: SDKHTTP(client, owned=True))
+    binding = SDKHTTP.from_transport(httpx2.MockTransport(handle), owned=True)
+    monkeypatch.setattr(SDKHTTP, "live", lambda: binding)
     provider = adapter.factory(adapter.config)
     try:
         caplog.set_level(logging.DEBUG)

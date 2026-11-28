@@ -70,12 +70,13 @@ class GeminiProvider:
         self.session.begin(request)
         self.http.capture.response = {}
         self.http.capture.is_invalid = False
-        self.http.guard.error = None
+        self.http.guard.reset()
         try:
             raw = await self._request(request)
             response, blocks = self._response(request, raw)
             return self.session.finish(request, response, blocks)
         finally:
+            self.http.guard.pending.clear()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
@@ -183,7 +184,7 @@ class GeminiProvider:
         return frozenset(str(tool["name"]) for tool in declarations)
 
     async def aclose(self) -> None:
-        """关闭官方拥有的同步/异步池，及本适配器拥有的注入 HTTP 池。"""
+        """关闭官方池与自建 client；inner transport 遵守显式所有权。"""
         if self.session.is_busy:
             raise SDKError("请先取消并等待在途请求结束")
         self.session.is_closed = True

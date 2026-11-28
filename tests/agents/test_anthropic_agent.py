@@ -4,9 +4,18 @@ import sdk_edge_contract
 import sdk_fix_contract
 import sdk_fixtures
 import sdk_integration
+import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_final_transport_attack = sdk_transport_contract.check_attack
+test_final_transport_observer = sdk_transport_contract.check_observer
+test_transport_borrowed_rebind = sdk_transport_contract.check_borrowed_rebind
+test_transport_owned_close = sdk_transport_contract.check_owned_close
+test_transport_snapshot_once = sdk_transport_contract.check_snapshot_one_use
+test_transport_late_cancel = sdk_transport_contract.check_cancelled_late_hook
+test_transport_real_round = sdk_transport_contract.check_real_round
 
 test_native_tools = sdk_contract.test_sdk_serializes_native_tools_text_calls_and_results
 test_platform_errors = sdk_contract.test_platform_mapping_has_exactly_one_http_attempt

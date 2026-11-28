@@ -8,6 +8,7 @@ from decimal import Decimal
 import httpx2
 import pytest
 from sdk_fixtures import KEY, PRICE, continued, invocation, reply
+from sdk_transport_support import TrackedTransport
 
 from pkddz.agents.agent_cost import Usage
 from pkddz.agents.agent_types import ProviderFailure, RetryableProviderError
@@ -309,8 +310,10 @@ async def test_close_and_borrowed_client_ownership(adapter):
     assert adapter.http.client.is_closed
     with pytest.raises(SDKError):
         await adapter.provider.complete(adapter.request())
-    client = httpx2.AsyncClient(transport=httpx2.MockTransport(adapter.handle))
-    borrowed = adapter.provider_class(adapter.config, SDKHTTP(client, owned=False))
+    transport = TrackedTransport(adapter.handle)
+    binding = SDKHTTP.from_transport(transport, owned=False)
+    borrowed = adapter.provider_class(adapter.config, binding)
     await borrowed.aclose()
-    assert not client.is_closed
-    await client.aclose()
+    assert binding.client.is_closed
+    assert not transport.is_closed
+    await transport.aclose()

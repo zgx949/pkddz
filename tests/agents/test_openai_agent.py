@@ -1,12 +1,23 @@
 import pytest
 import sdk_contract
+import sdk_count_contract
 import sdk_edge_contract
 import sdk_fix_contract
 import sdk_fixtures
 import sdk_integration
+import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_final_transport_attack = sdk_transport_contract.check_attack
+test_final_transport_observer = sdk_transport_contract.check_observer
+test_transport_borrowed_rebind = sdk_transport_contract.check_borrowed_rebind
+test_transport_owned_close = sdk_transport_contract.check_owned_close
+test_transport_bare_client = sdk_transport_contract.check_bare_client_rejected
+test_transport_snapshot_once = sdk_transport_contract.check_snapshot_one_use
+test_transport_late_cancel = sdk_transport_contract.check_cancelled_late_hook
+test_transport_real_round = sdk_transport_contract.check_real_round
 
 test_native_tools = sdk_contract.test_sdk_serializes_native_tools_text_calls_and_results
 test_platform_errors = sdk_contract.test_platform_mapping_has_exactly_one_http_attempt
@@ -94,3 +105,41 @@ async def test_fix_wrong_target(adapter, attack):
 
 async def test_fix_sdk_wrong_target(adapter):
     await sdk_fix_contract.check_sdk_wrong_target(adapter)
+
+
+@pytest.mark.parametrize("field", sdk_count_contract.OUTPUT_FIELDS)
+@pytest.mark.parametrize("problem", sdk_count_contract.PROBLEMS)
+async def test_inclusive_output_count(adapter, field, problem, tmp_path):
+    await sdk_count_contract.check_output(adapter, field, problem, tmp_path)
+
+
+@pytest.mark.parametrize("field", ["text_tokens", "cached_tokens"])
+@pytest.mark.parametrize("problem", sdk_count_contract.PROBLEMS)
+async def test_inclusive_prompt_count(adapter, field, problem, tmp_path):
+    await sdk_count_contract.check_prompt(adapter, field, problem, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "details", [None, {}, dict.fromkeys(sdk_count_contract.OUTPUT_FIELDS, 37)]
+)
+async def test_nullable_or_overlapping_output_details(adapter, details, tmp_path):
+    await sdk_count_contract.check_round(
+        adapter, sdk_count_contract.document(details), "nullable", tmp_path
+    )
+
+
+async def test_omitted_output_details(adapter, tmp_path):
+    response = sdk_count_contract.document({})
+    response["usage"].pop("completion_tokens_details")
+    await sdk_count_contract.check_round(adapter, response, "missing", tmp_path)
+
+
+@pytest.mark.parametrize("variant", ["missing", "null", "empty"])
+async def test_unavailable_cached_input_stays_unknown(adapter, variant, tmp_path):
+    response = sdk_count_contract.document({})
+    response["usage"]["prompt_tokens_details"] = None
+    if variant == "missing":
+        response["usage"].pop("prompt_tokens_details")
+    elif variant == "empty":
+        response["usage"]["prompt_tokens_details"] = {}
+    await sdk_count_contract.check_round(adapter, response, "missing-cached", tmp_path)

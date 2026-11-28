@@ -37,7 +37,7 @@ class OpenAIProvider:
     """固定局/席/模型的单次官方调用；HTTP 绑定必须显式注入。
 
     先调用 preflight 再创建 SDKHTTP.live/offline，再构造本实例；构造也重复
-    校验。SDKHTTP.owned=False 时借出客户端由调用方关闭。无后台重试。
+    校验。SDKHTTP.owned=False 时借出的 inner transport 由调用方关闭。无后台重试。
     """
 
     @staticmethod
@@ -77,12 +77,13 @@ class OpenAIProvider:
         self.session.begin(request)
         self.http.capture.response = {}
         self.http.capture.is_invalid = False
-        self.http.guard.error = None
+        self.http.guard.reset()
         try:
             raw = await self._request(request)
             response = self._response(raw)
             return self.session.finish(request, response, [])
         finally:
+            self.http.guard.pending.clear()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
@@ -167,7 +168,7 @@ class OpenAIProvider:
         return ToolInvocation(identifier, name, arguments(function.get("arguments")))
 
     async def aclose(self) -> None:
-        """阻止新调用并关闭拥有的 HTTP 资源；借用绑定不关闭。"""
+        """阻止新调用并关闭自建 client；借用的 inner transport 不关闭。"""
         if self.session.is_busy:
             raise SDKError("请先取消并等待在途请求结束")
         self.session.is_closed = True

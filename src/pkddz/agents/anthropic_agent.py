@@ -74,7 +74,7 @@ class AnthropicProvider:
         self.session.begin(request)
         self.http.capture.response = {}
         self.http.capture.is_invalid = False
-        self.http.guard.error = None
+        self.http.guard.reset()
         try:
             raw = await self._request(request)
             response = self._response(raw)
@@ -83,6 +83,7 @@ class AnthropicProvider:
                 blocks = objects(raw.get("content", []))
             return self.session.finish(request, response, blocks)
         finally:
+            self.http.guard.pending.clear()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
@@ -155,7 +156,7 @@ class AnthropicProvider:
         return ToolInvocation(identifier, name, finite_object(block.get("input")))
 
     async def aclose(self) -> None:
-        """取消并 await 在途请求后关闭；不关闭借用的 HTTP 客户端。"""
+        """取消并 await 在途请求后关闭 client；不关闭借用的 inner transport。"""
         if self.session.is_busy:
             raise SDKError("请先取消并等待在途请求结束")
         self.session.is_closed = True

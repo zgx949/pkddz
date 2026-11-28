@@ -50,6 +50,11 @@ def detail_object(value: object, fields: tuple[str, ...]) -> JsonObject:
     return data
 
 
+def within_total(data: JsonObject, total: int) -> bool:
+    """已包含于总数的每个分项不得超过总数；不推断互斥或分项总和。"""
+    return all(count(value) <= total for value in data.values())
+
+
 def zero_object(data: JsonObject, field: str, fields: tuple[str, ...]) -> bool:
     """可选/nullable 对象存在时，内部必填整数必须齐全且全部为零。"""
     value = data.get(field)

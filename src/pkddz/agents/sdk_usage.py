@@ -8,6 +8,7 @@ from pkddz.agents.sdk_usage_fields import (
     detail_object,
     optional_count,
     text_breakdown,
+    within_total,
     zero_fields,
     zero_object,
 )
@@ -48,7 +49,11 @@ def openai_usage(raw: JsonObject) -> Usage | None:
         count(usage.get("completion_tokens")),
         count(prompt.get("cached_tokens")),
     )
-    if count(usage.get("total_tokens")) != result.input_tokens + result.output_tokens:
+    if (
+        count(usage.get("total_tokens")) != result.input_tokens + result.output_tokens
+        or not within_total(prompt, result.input_tokens)
+        or not within_total(output, result.output_tokens)
+    ):
         return None
     return result
 
