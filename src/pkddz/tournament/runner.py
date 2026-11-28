@@ -15,7 +15,7 @@ from pkddz.engine import GameStatus
 from pkddz.store import open_database
 from pkddz.tournament._bot import ConfiguredBot, bot_step
 from pkddz.tournament._demo import prepare_demo
-from pkddz.tournament._lease import runner_lease
+from pkddz.tournament._lease import checked_database_path, runner_lease
 from pkddz.tournament._lifecycle import (
     ScheduledGame,
     create_scheduled,
@@ -223,10 +223,6 @@ async def _execute(
     )
     succeeded = False
     try:
-        if driver.engine.state.status == GameStatus.SUSPENDED:
-            driver.resume()
-        if driver.engine.state.status == GameStatus.DEALT:
-            await driver.engine.start()
         await _play(binding, driver)
         succeeded = driver.engine.state.status in _TERMINAL
         return driver.engine.state.status
@@ -235,15 +231,31 @@ async def _execute(
             driver.suspend()
 
 
-async def _play(binding: _Binding, driver: bots.BotDriver) -> None:
-    agents = {agent.id: agent for agent in binding.track.agents}
+async def _play(binding: _Binding, driver: ConfiguredBot) -> None:
+    await _step(binding, driver)
     while driver.engine.state.status == GameStatus.PLAYING:
-        seat = str(int(driver.engine.state.next_seat))
-        agent = agents[driver.engine.state.created.payload.seat_map[seat]]
-        async with binding.limits[agent.provider]:
-            await binding.hooks.step(driver, agent)
-        # BotDriver 的 SQLite 提交不挂起；显式让出事件循环形成真实局间交替执行。
-        await asyncio.sleep(0)
+        await _step(binding, driver)
+
+
+async def _step(binding: _Binding, driver: ConfiguredBot) -> None:
+    agents = {agent.id: agent for agent in binding.track.agents}
+    seat = str(int(driver.engine.state.next_seat))
+    agent = agents[driver.engine.state.created.payload.seat_map[seat]]
+    capacity = binding.limits[agent.provider]
+    # Gemini A1：仅 acquire 区间免时；取消时维持冻结，外层按真实状态持久化。
+    driver.begin_capacity_wait()
+    await capacity.acquire()
+    try:
+        driver.finish_capacity_wait()
+        if driver.engine.state.status == GameStatus.DEALT:
+            await driver.engine.start()
+        if driver.engine.state.status == GameStatus.SUSPENDED:
+            driver.resume()
+        await binding.hooks.step(driver, agent)
+    finally:
+        capacity.release()
+    # 此让出及 step 内的耗时均计费，不能被当成供应商排队退款。
+    await asyncio.sleep(0)
 
 
 async def run_file(path: Path, database: Path, root: Path) -> RunResult:
@@ -252,6 +264,7 @@ async def run_file(path: Path, database: Path, root: Path) -> RunResult:
     if path.resolve() == demo_path:
         prepare_demo(root)
     track = load_track(path, root=root)
+    database = checked_database_path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     with closing(open_database(database)) as connection:
         return await run_track(connection, track)

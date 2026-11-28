@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from pkddz.agents import bots
 from pkddz.core import Move
-from pkddz.engine import ExecutionContext, GameState, TurnBudget
+from pkddz.engine import ExecutionContext, GameState, GameStatus, TurnBudget
 from pkddz.tournament.config import AgentConfig, BudgetConfig, ConfigError
 
 
@@ -15,12 +15,27 @@ class _Clock:
     def __init__(self, elapsed_ms: int) -> None:
         self._origin = time.monotonic_ns()
         self._elapsed = elapsed_ms
+        self._excluded_ns = 0
+        self._waiting_ns: int | None = None
 
     def now(self) -> int:
-        return self._elapsed + (time.monotonic_ns() - self._origin) // 1_000_000
+        sampled_ns = self._waiting_ns
+        if sampled_ns is None:
+            sampled_ns = time.monotonic_ns()
+        elapsed_ns = sampled_ns - self._origin - self._excluded_ns
+        return self._elapsed + elapsed_ns // 1_000_000
 
     def wait(self, milliseconds: int) -> None:
         self._elapsed += milliseconds
+
+    def begin_capacity_wait(self) -> None:
+        if self._waiting_ns is None:
+            self._waiting_ns = time.monotonic_ns()
+
+    def finish_capacity_wait(self) -> None:
+        if self._waiting_ns is not None:
+            self._excluded_ns += time.monotonic_ns() - self._waiting_ns
+            self._waiting_ns = None
 
 
 def _utc() -> str:
@@ -42,6 +57,17 @@ class ConfiguredBot(bots.BotDriver):
         self._game_clock = _Clock(elapsed_ms)
         clock = bots.BotClock(self._game_clock.now, _utc, self._game_clock.wait)
         super().__init__(connection, game_id, clock)
+
+    def begin_capacity_wait(self) -> None:
+        """只冻结获取供应商容量的精确等待区间；不写普通排队事件。"""
+        self._game_clock.begin_capacity_wait()
+        self.budget.suspend()
+
+    def finish_capacity_wait(self) -> None:
+        """恢复到等待前的单调读数；暂停局的正式 resume 仍由生命周期负责。"""
+        self._game_clock.finish_capacity_wait()
+        if self.engine.state.status == GameStatus.PLAYING:
+            self.budget.resume()
 
     def context(self, state: GameState) -> ExecutionContext:
         """保留 T12 的结算/恢复；下一回合初值消费 YAML 的完整预算。"""

@@ -37,7 +37,7 @@ class BudgetConfig(_Model):
     """05 §6.2 回合预算；纠正仍限两次，由真实 T12/T11 执行。"""
 
     turn_time_ms: Positive
-    queries: Annotated[StrictInt, Field(ge=0)]
+    queries: Annotated[StrictInt, Field(ge=0, le=16)]
     submits: Annotated[StrictInt, Field(ge=1, le=2)]
 
     def snapshot(self) -> Budget:
@@ -125,12 +125,21 @@ class LoadedTrack:
 
 def read_yaml(path: Path) -> object:
     """安全读取单一 YAML 映射；拒绝重复键，错误不包含原始输入。"""
+    payload = _checked_yaml(path)
+    if isinstance(payload, ConfigError):
+        raise payload
+    return payload
+
+
+def _checked_yaml(path: Path) -> object:
     try:
         payload = _parse_yaml(path.read_text(encoding="utf-8"))
-    except (yaml.YAMLError, UnicodeError) as error:
-        raise ConfigError("YAML 格式无效或含重复字段") from error
+    except (yaml.YAMLError, UnicodeError):
+        return ConfigError("YAML 格式无效或含重复字段")
+    except ConfigError:
+        return ConfigError("YAML 字段必须是唯一字符串")
     if not isinstance(payload, dict):
-        raise ConfigError("YAML 顶层必须是对象")
+        return ConfigError("YAML 顶层必须是对象")
     return payload
 
 
@@ -163,6 +172,14 @@ def load_track(path: Path, *, root: Path | None = None) -> LoadedTrack:
     """
     if root is None:
         root = path.resolve().parents[2]
+    loaded = _checked_track(path, root)
+    if isinstance(loaded, ConfigError):
+        # 在处理原异常的栈帧退出后再抛出；from None 仍会留下原 __context__。
+        raise loaded
+    return loaded
+
+
+def _checked_track(path: Path, root: Path) -> LoadedTrack | ConfigError:
     try:
         config = TrackConfig.model_validate(read_yaml(path))
         agents = tuple(_load_agent(root, agent_id) for agent_id in config.agents)
@@ -171,12 +188,46 @@ def load_track(path: Path, *, root: Path | None = None) -> LoadedTrack:
         _validate_loaded(config, agents)
     except ValidationError as error:
         fields = ", ".join(_error_fields(error))
-        raise ConfigError(f"配置字段无效：{fields}") from error
+        return ConfigError(f"配置字段无效：{fields}")
+    except ConfigError as error:
+        return ConfigError(str(error))
     return LoadedTrack(config, agents, RulesConfig(**rules.model_dump()), dealset, root)
 
 
 def _error_fields(error: ValidationError) -> list[str]:
-    return [".".join(map(str, item["loc"])) for item in error.errors()]
+    schema = _SCHEMAS.get(error.title)
+    return [
+        _safe_path(item["loc"], schema) for item in error.errors(include_input=False)
+    ]
+
+
+_SCHEMAS: dict[str, type[BaseModel]] = {
+    "TrackConfig": TrackConfig,
+    "AgentConfig": AgentConfig,
+    "EventRulesConfig": EventRulesConfig,
+}
+_NESTED_SCHEMAS: dict[tuple[type[BaseModel], str], type[BaseModel]] = {
+    (TrackConfig, "budget"): BudgetConfig,
+    (TrackConfig, "retry"): RetryConfig,
+}
+
+
+def _safe_path(location: tuple[str | int, ...], schema: type[BaseModel] | None) -> str:
+    parts = []
+    for segment in location:
+        part, schema = _safe_segment(segment, schema)
+        parts.append(part)
+    return ".".join(parts)
+
+
+def _safe_segment(
+    segment: str | int, schema: type[BaseModel] | None
+) -> tuple[str, type[BaseModel] | None]:
+    if schema is None or not isinstance(segment, str):
+        return "<unknown>", None
+    if segment not in schema.model_fields:
+        return "<unknown>", None
+    return segment, _NESTED_SCHEMAS.get((schema, segment))
 
 
 def _load_agent(root: Path, agent_id: str) -> AgentConfig:
