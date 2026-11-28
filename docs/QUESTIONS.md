@@ -1424,3 +1424,22 @@ Timeline、不私改顶层 rev。T-24 现有锁内冲突检查、CAS/版本核�
 第二阶段 G1 生产装配与 G3 动态媒体注册尚未授权编码，不将后续方向登记为已实现规范。
 本次中央仅在本文件末尾追加内部 Q 号，不改 05/06、机器 Schema、PROGRESS 或业务文件；
 登记本身不批准实现、不授 main 租约，也不宣称 M5 完成。
+
+## Q-026 [Engine/Runtime] 有限提交后通知、既有库重启与暂停所有权
+
+**状态：B1 已独立复核、架构终审并合入 main `34f95242c3f8665f93038ab69f14e8fa27a12b2f`；本 Q 仅登记内部工程契约，B2/C 未授权实现。**
+
+**架构来源与覆盖关系：** Gemini 原裁定 `msg_5aa961682e7b`（答 `msg_c14e775c199e`，2026-11-28T22:09:49Z）、补充 `msg_a2ef1bb36e65`（答 `msg_4605a5b07127`，2026-11-28T22:15:22Z）及最终裁定 `msg_b33addd1fc22`（答 `msg_b2aea0bb9a66`，2026-11-28T23:28:00Z），三者 Asia/Shanghai 日期均为 **2026-11-29**。完整原文依次归档于 `/Users/lefthand/.orca/bots/bot/gemini-phase2-b1-ruling.md`、`gemini-phase2-b1-supplement-ruling.md`、`gemini-phase2-b1-final-ruling.md`。以下以最终裁定第 3 节为唯一精确边界；补充已取代原业务入口直接等待 shield 及既有库五行 exists 方案，冲突旧句不作为并行现行规则。
+
+**1. `GameEngine.after_commit` 有限同 loop 通知。** SQL 事务真正提交后，在引擎锁内同步入队并启动单实例串行通知 task，零 `await` 间隙；rollback、幂等无写不通知。业务写方法返回已提交结果，不持锁等待回调。调用方退出全部工具/engine 锁后可显式 `drain_notifications()`，由 `asyncio.shield` 保护在途任务。回调普通非取消 `Exception` 仅记日志，不回滚 SQLite、不回退状态、不重跑业务，并继续后续队列；回调自身主动 `CancelledError` 终止当前排空，余下已入队通知由后续提交或导演重连经 `EventJournal` 补齐。
+
+SQLite 与 WS 不构成跨资源原子事务，无 store outbox，不承诺进程崩溃永送达。调用 `RuntimeRegistry.close()` 前，调用方须先停止持续写者并排干已准入入口，包含先前交出的 runtime/session/engine 引用，再收尾有限已提交通知；不宣称任意仍写入下的原子停机。
+
+**2. 既有库与重启 fail-closed。** `open_existing_track_database` 仅以 `mode=rw` 附着当前 `SCHEMA_VERSION` 且核心表 `games`/`events`/`action_requests`/`llm_calls` 完整的既有库，不新建、不静默迁移；保留安全 PRAGMA 与真实文件身份绑定。运行期持有 `runner_lease`，跨进程约束协作的 pkddz 运行时，不宣称拦住外部手工 sqlite。冷附着时，启动前已 `SUSPENDED` 且无本活体运行时暂停所有权，或中段/已有当回合 `llm_calls` 审计的遗留回合，一律 `GameBoundaryError`/409 拒绝重建或恢复，不造第二引擎/预算或假恢复。
+
+**3. 暂停所有权：已实现与冻结方向分列。**
+
+- **B1 已实现并合入上述 main：** 空闲/外部工具回合由 `GameRuntime` 在 control 串行及 `PlayerTools` 锁内，先冻结预算再持久 `TurnSuspended(cause="manual")`，登记 `manual_suspension_seq`。恢复严格核对该 seq，先持久 `TurnResumed` 再恢复同一账户预算；终局及外来无主暂停拒绝。
+- **B2 仅冻结设计，尚未另授实现：** 在途 `BaseAgent` 驱动由上层 `control_lock` 设 `manual_hold`，cancel 并 await 驱动 Task 收尾，不持工具锁等待；复用既有 `BaseAgent._run_guarded` → `RetryRunner.pause` 与 `PlayerToolBoundary._suspension_seq` 暂停所有权。人工恢复经公开 `BaseAgent.resume()`，允许显式恢复 `ProviderSuspended`，未解 `PricingError`/`UnsafeToolInputError` 仍 fail-closed 拒绝。`agents/*` 继续冻结，此方向尚未接线或验收。
+
+**串行次序与范围：** B1 已合入并明确释放租约 → 中央单一写者单文件登记 Q-026、另经核对合入并释放 → 再请求 B2 精确启动裁定；B2/C 仍须另请精确裁定，不由本登记授权。本轮仅独立分支准备，不授 main 租约；不升 05 版本，不改 05/06、Schema/wire、业务、配置、锁或 PROGRESS，不外推 M4/M5、live、真实模型或付费。
