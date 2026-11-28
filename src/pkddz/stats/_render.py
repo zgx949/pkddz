@@ -20,7 +20,11 @@ def render_json(board: Scoreboard) -> str:
 
 
 def render_csv(board: Scoreboard) -> str:
-    """返回含表头的 UTF-8 CSV 文本；嵌套值用 JSON，None 用 null。"""
+    """返回 UTF-8 CSV；每个数据单元格都是完整 JSON 值，表头为字段名。
+
+    先用 CSV 解出单元格，再用 JSON 解码；字符串始终带 JSON 引号，
+    所以字符串 null、空串及 None 分别是 `"null"`、`""` 和 `null`。
+    """
     records = _records(board)
     if not records:
         return ""
@@ -32,7 +36,11 @@ def render_csv(board: Scoreboard) -> str:
 
 
 def render_markdown(board: Scoreboard) -> str:
-    """返回 Markdown 榜单；与 JSON/CSV 共用原始数值，null 明确表示未知。"""
+    """返回 Markdown 榜单；数据单元格先编码 JSON，再转义 Markdown。
+
+    回读时先拆表格并还原 Markdown 的反斜杠转义，再以 JSON 解码单元格；
+    与 CSV 的值和类型相同，null 明确表示未知，不舍入统计值。
+    """
     records = _records(board)
     lines = [f"# {_escape(board.track_id)}", ""]
     if records:
@@ -92,8 +100,7 @@ def _text_record(record: JsonObject) -> dict[str, str]:
 
 
 def _cell(value: JsonValue) -> str:
-    if isinstance(value, str):
-        return value
+    # FR-STAT-05：所有类型统一 JSON 编码，不能混用裸字符串和 JSON null。
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 

@@ -2,6 +2,7 @@ import csv
 import json
 from io import StringIO
 
+from stats_cli_fixtures import table_values
 from stats_fixtures import finish_all, initialize, snapshots
 
 from pkddz.stats.scoreboard import (
@@ -31,12 +32,8 @@ def test_all_three_renderers_preserve_every_value(connection):
 
 def markdown_rows(markdown):
     lines = markdown.splitlines()
-    fields = lines[2].removeprefix("| ").removesuffix(" |").split(" | ")
+    fields = table_values(lines[2])
     return [dict(zip(fields, table_values(line), strict=True)) for line in lines[4:]]
-
-
-def table_values(line):
-    return line.removeprefix("| ").removesuffix(" |").split(" | ")
 
 
 def assert_values(expected, csv_row, markdown_row):
@@ -46,10 +43,9 @@ def assert_values(expected, csv_row, markdown_row):
 
 
 def assert_cell(value, rendered):
-    if isinstance(value, str):
-        assert value == rendered
-    else:
-        assert value == json.loads(rendered)
+    actual = json.loads(rendered)
+    assert value == actual
+    assert type(actual) is type(value)
 
 
 def test_unknown_values_remain_null_in_all_outputs(connection):

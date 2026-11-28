@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 import sqlite3
 from contextlib import closing
 from io import StringIO
@@ -57,19 +58,16 @@ def decode_records(output, output_format):
 
 
 def table_values(line):
-    return line.removeprefix("| ").removesuffix(" |").split(" | ")
+    cells = line.removeprefix("| ").removesuffix(" |").split(" | ")
+    return [re.sub(r"\\([\\|nr])", markdown_escape, cell) for cell in cells]
+
+
+def markdown_escape(match):
+    return {"\\": "\\", "|": "|", "n": "\n", "r": "\r"}[match.group(1)]
 
 
 def decode_record(record):
-    return {key: decode_cell(key, value) for key, value in record.items()}
-
-
-def decode_cell(key, value):
-    if key in {"track_id", "agent_id"}:
-        return value
-    if key == "compare_with" and value != "null":
-        return value
-    return json.loads(value)
+    return {key: json.loads(value) for key, value in record.items()}
 
 
 def copy_partial(source, target):
