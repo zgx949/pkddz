@@ -1,8 +1,10 @@
 """agents 层已准入工具的 T11 结算；不实现 T17 工具分发或规则。"""
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from copy import deepcopy
 from dataclasses import dataclass
+from typing import cast
 
 from pkddz.agents.agent_clock import await_player_deadline
 from pkddz.agents.agent_messages import object_copy, safe_json
@@ -10,6 +12,7 @@ from pkddz.agents.agent_retry import RetryRunner
 from pkddz.agents.agent_types import (
     AgentFault,
     FaultCause,
+    PlayerBoundary,
     RetryableProviderError,
     ToolInvocation,
     ToolResult,
@@ -70,10 +73,15 @@ class ToolExecution:
 
     async def execute(self, queued: QueuedTool) -> ToolResult:
         """Q016 的可信重放/预检先于预算，不造 DUPLICATE wire 字段。"""
-        prepared = await self.runner.boundary.prepare(queued.call)
-        if prepared is not None:
-            return prepared
-        return await self.runner.run(lambda: self._attempt(queued))
+        return await self.runner.run(lambda: self._scoped_attempt(queued))
+
+    async def _scoped_attempt(self, queued: QueuedTool) -> ToolResult:
+        # Q022：每次真实尝试重新预检；结算后先退租，再进入暂停/退避/恢复。
+        async with _execution_scope(self.runner.boundary):
+            prepared = await self.runner.boundary.prepare(queued.call)
+            if prepared is not None:
+                return prepared
+            return await self._attempt(queued)
 
     async def _attempt(self, queued: QueuedTool) -> ToolResult:
         attempt = self.new_id()
@@ -87,7 +95,7 @@ class ToolExecution:
                 _exhausted_cause(budget.snapshot().time_left_ms)
             ) from error
         if reservation.status == CallStatus.COMMITTED:
-            return self._cached(queued)
+            return await self._cached(queued)
         return await self._dispatch(queued, attempt)
 
     async def _dispatch(self, queued: QueuedTool, attempt: str) -> ToolResult:
@@ -113,10 +121,27 @@ class ToolExecution:
         self._results[queued.request_id] = result
         return result
 
-    def _cached(self, queued: QueuedTool) -> ToolResult:
+    async def _cached(self, queued: QueuedTool) -> ToolResult:
         if queued.request_id not in self._results:
-            raise UncertainExecutionError("须由可信工具边界恢复未知执行的缓存")
+            prepared = await self.runner.boundary.prepare(queued.call)
+            if prepared is None:
+                raise UncertainExecutionError("须由可信工具边界恢复未知执行的缓存")
+            self._results[queued.request_id] = prepared
         return self._results[queued.request_id]
+
+
+@asynccontextmanager
+async def _empty_scope() -> AsyncIterator[None]:
+    yield
+
+
+def _execution_scope(boundary: PlayerBoundary) -> AbstractAsyncContextManager[None]:
+    scope = getattr(boundary, "execution_scope", None)
+    if scope is None:
+        return _empty_scope()
+    if not callable(scope):
+        raise TypeError("执行租约必须是异步上下文工厂")
+    return cast("Callable[[], AbstractAsyncContextManager[None]]", scope)()
 
 
 def _exhausted_cause(time_left_ms: int) -> FaultCause:

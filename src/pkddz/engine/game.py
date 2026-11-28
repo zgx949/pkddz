@@ -4,6 +4,7 @@ import asyncio
 import sqlite3
 from collections.abc import Callable, Mapping
 
+from pkddz.engine.budget import TurnBudget
 from pkddz.engine.events import (
     ActionPlayed,
     ActionRejected,
@@ -124,7 +125,38 @@ class GameEngine:
         self._game_id = game_id
         self._snapshot = snapshot
         self._lock = asyncio.Lock()
+        self._tools_owner: object | None = None
         self.state = load_state(connection, game_id)
+
+    @property
+    def game_id(self) -> str:
+        """返回引擎固定局身份，供可信工具边界核验。"""
+        return self._game_id
+
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """返回固定真实连接对象；事件内容相同不能替代连接身份。"""
+        return self._connection
+
+    def claim_runtime(self, owner: object) -> None:
+        """Q022：每个引擎实例只允许一个工具运行时，同 owner 重复声明幂等。"""
+        if owner is None:
+            raise GameBoundaryError("工具运行时 owner 不得为空")
+        if self._tools_owner is not None and self._tools_owner is not owner:
+            raise GameBoundaryError("引擎已经绑定另一工具运行时")
+        self._tools_owner = owner
+
+    def context_account(self, state: GameState | None = None) -> TurnBudget | None:
+        """Q022：仅开放回合读取只读账户见证，不触发关闭态快照建新账户。"""
+        target = state
+        if target is None:
+            target = self.state
+        if target.turn is None or not target.turn_open:
+            return None
+        account = self._snapshot(target).account
+        if account is not None and not isinstance(account, TurnBudget):
+            raise GameBoundaryError("可信账户见证必须是 TurnBudget")
+        return account
 
     async def start(self) -> GameState:
         """从 DEALT 开始首回合；已有开放回合则返回真实恢复状态。"""
@@ -233,6 +265,36 @@ class GameEngine:
         if attempts == 0:
             batch.forfeit(batch.state.next_seat, "illegal_twice")
         return response
+
+    async def record_input_failure(self, call: ToolCall) -> GameState:
+        """Q022：只记录当前本人的安全提交参数失败，不消耗规则非法机会。
+
+        call.args 由可信工具安全边界构造；本方法不写 ActionRejected 或缓存。
+        查询继续用 tool_called，实际提交继续用 submit，保持原 T10 语义。
+        """
+        _validate_seat(call.seat)
+        if call.tool != "submit_action" or call.ok is not False:
+            raise GameBoundaryError("仅接受失败的提交参数调用事实")
+        async with self._lock:
+            self.state = load_state(self._connection, self._game_id)
+            _require_playing(self.state)
+            if call.seat != self.state.next_seat:
+                raise GameBoundaryError("提交参数失败只允许当前本人")
+            batch = EventBatch(self.state, self._snapshot(self.state))
+            batch.tool(
+                ToolCalledPayload(
+                    turn_id=require_turn(self.state),
+                    seat=call.seat,
+                    tool=call.tool,
+                    args=call.args,
+                    ok=False,
+                    ms=call.ms,
+                )
+            )
+            if batch.context.fault is not None:
+                batch.forfeit(self.state.next_seat, batch.context.fault)
+            self.state = persist(self._connection, self.state, batch.events)
+            return self.state
 
     async def tool_called(self, call: ToolCall) -> GameState:
         """记录边界已准入的查询及预算判罚；不实现查询预算预留或退款。

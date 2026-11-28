@@ -5,7 +5,6 @@ from itertools import count
 import pytest
 from tool_support import Table, transition
 
-from pkddz.agents.agent_clock import TurnRuntime
 from pkddz.agents.agent_execution import ToolExecution, queue_tool
 from pkddz.agents.agent_retry import RetryRunner
 from pkddz.agents.agent_types import (
@@ -14,7 +13,7 @@ from pkddz.agents.agent_types import (
     RetryPolicy,
     ToolInvocation,
 )
-from pkddz.agents.tool_boundary import PlayerToolBoundary
+from pkddz.agents.tool_boundary import LifecycleBinding, PlayerToolBoundary
 from pkddz.engine import (
     GameBoundaryError,
     GameStatus,
@@ -34,6 +33,20 @@ class Lifecycle:
         """绑定与会话相同的表和座位。"""
         self.table = table
         self.seat = seat
+        self._binding = LifecycleBinding(
+            table.tools.game_id,
+            table.engine.state.turn.payload.turn_id,
+            Seat(seat),
+            table.engine,
+            table.connection,
+            table.tools.lock,
+            table.tools.turn_budget(),
+        )
+
+    @property
+    def binding(self):
+        """固定且只读的真实身份见证。"""
+        return self._binding
 
     async def fault(self, fault):
         """通过真实 T10 ExecutionContext.fault 写入冻结判罚。"""
@@ -63,8 +76,7 @@ class Bridge:
         """接管当前真实回合的唯一账户；不替换预算或工具实现。"""
         self.table = table
         turn_id = table.engine.state.turn.payload.turn_id
-        self.runtime = TurnRuntime(turn_id, table.clock)
-        table.accounts.accounts[turn_id] = self.runtime.budget
+        self.runtime = table.accounts.runtimes[turn_id]
         self.session = table.sessions[table.engine.state.next_seat]
         self.boundary: PlayerBoundary = PlayerToolBoundary(
             self.session, self.runtime.budget, Lifecycle(table, self.session.seat)

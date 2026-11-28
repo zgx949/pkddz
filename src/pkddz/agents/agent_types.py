@@ -151,6 +151,10 @@ class PlayerBoundary(Protocol):
     dispatch 不再重复扣预算；prepare 负责 Q016 owner、缓存和预检，
     返回已有/未准入结果时不得执行或收费。所有输出只来自玩家工具投影，
     不得传入 GameState、RefereeView、他座位私有上下文或原始事件。
+
+    Q022：可选 execution_scope() -> AbstractAsyncContextManager[None] 租约覆盖
+    prepare/reserve/dispatch/settle。旧边界没有该钩子时使用空上下文；该可选钩子
+    不作为 Protocol 的必需成员，保持既有供应商和测试边界兼容。
     """
 
     async def prepare(self, call: ToolInvocation) -> ToolResult | None:

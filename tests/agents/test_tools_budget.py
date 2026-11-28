@@ -1,7 +1,7 @@
 """T17 真实 T11 配额、预检/重放分离、失败归责及暂停语义。"""
 
 import pytest
-from tool_support import Table, replace_turn_budget, transition
+from tool_support import Table, transition
 
 from pkddz.agents.tools import PlayerTools, ToolInputError, basic_content_filter
 from pkddz.engine import (
@@ -20,8 +20,8 @@ from pkddz.store import open_database, read_action_request
 
 
 @pytest.fixture
-def table(tmp_path):
-    instance = Table(tmp_path / "budgets.db")
+def table(tmp_path, request):
+    instance = Table(tmp_path / "budgets.db", initial=getattr(request, "param", None))
     yield instance
     instance.close()
 
@@ -217,10 +217,10 @@ async def test_pause_blocks_new_execution_but_owner_can_replay_then_resume(table
     assert observed["budget"]["queries_left"] == 15
 
 
+@pytest.mark.parametrize(
+    "table", [Budget(time_left_ms=100, queries_left=16, submits_left=2)], indirect=True
+)
 async def test_budget_exhausted_submit_has_frozen_t10_shape_and_replay(table):
-    replace_turn_budget(
-        table, Budget(time_left_ms=100, queries_left=16, submits_left=2)
-    )
     table.accounts.fault = "tool_budget"
     result = await table.submit(0, "3", "exhausted")
     assert result["reason_code"] == "BUDGET_EXHAUSTED"

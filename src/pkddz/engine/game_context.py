@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from pkddz.engine.budget import TurnBudget
 from pkddz.engine.events import Budget, FrozenJson, Seat
 from pkddz.store import JsonObject
 
@@ -27,6 +28,12 @@ class ExecutionContext:
     deadline_ms: int
     budget: Budget
     fault: FaultCause | None = None
+    account: TurnBudget | None = None
+
+    def __post_init__(self) -> None:
+        """Q022：账户仅为内存身份见证，不是 wire/事件字段。"""
+        if self.account is not None and not isinstance(self.account, TurnBudget):
+            raise GameBoundaryError("可信账户见证必须是 TurnBudget")
 
 
 @dataclass(frozen=True)

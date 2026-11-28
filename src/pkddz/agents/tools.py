@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-import asyncio
 import re
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from uuid import uuid4
 
-from pydantic import ValidationError
-
-from pkddz.agents.tool_accounts import restore_off_turn
+from pkddz.agents.agent_errors import safe_boundary
+from pkddz.agents.tool_accounts import restore_input_failures, restore_off_turn
+from pkddz.agents.tool_input import (
+    ContentFilter,
+    KnownInputFailureError,
+    ToolInputError,
+    arguments,
+    identity,
+    parameters,
+)
+from pkddz.agents.tool_input import filtered as _filtered
 from pkddz.agents.tool_models import (
     TOOL_DEFINITIONS,
     GetCardCounterArgs,
@@ -35,6 +42,7 @@ from pkddz.agents.tool_queries import (
     legal_actions_result,
     rules_result,
 )
+from pkddz.agents.tool_runtime import BudgetProvider, ToolRuntime
 from pkddz.engine import (
     CallKind,
     CallOutcome,
@@ -42,7 +50,6 @@ from pkddz.engine import (
     Event,
     GameBoundaryError,
     GameEngine,
-    GameState,
     GameStatus,
     OffTurnQueries,
     Presentation,
@@ -77,13 +84,7 @@ __all__ = [
     "dispatch",
 ]
 
-type BudgetProvider = Callable[[GameState], TurnBudget]
-type ContentFilter = Callable[[str], str]
 _SENSITIVE_WORDS = re.compile("傻逼|傻叉|fuck", re.IGNORECASE)
-
-
-class ToolInputError(ValueError):
-    """工具名或模型参数不合法；不是新增的 wire 原因码。"""
 
 
 def basic_content_filter(text: str) -> str:
@@ -128,14 +129,8 @@ def _submission(result: SubmissionResult) -> ToolResult:
     return SubmitActionResult.model_validate(response).root
 
 
-class PlayerTools:
-    """每局唯一工具运行时，所有座位和所有调用路径共享同一实例。
-
-    可变成员只有局锁及三个局级非本回合账户。可信组装层提供 budget_for，
-    必须与 GameEngine.context 和 T20 使用同一个 TurnBudget；本层不创建
-    第二个回合账户。引擎内部锁保护事务，本层锁保护完整预检/预算/执行，
-    同局写者均须经本实例或在持有此锁的可信边界内工作。
-    """
+class PlayerTools(ToolRuntime):
+    """每局唯一工具运行时，以引擎 claim、连接和账户见证核验实际绑定。"""
 
     def __init__(
         self,
@@ -144,19 +139,15 @@ class PlayerTools:
         budget_for: BudgetProvider,
         *,
         content_filter: ContentFilter = basic_content_filter,
+        secrets: tuple[str, ...] = (),
     ) -> None:
         """绑定真实引擎、同一存储连接和可信当前回合账户提供者。"""
-        self.game_id = engine.state.created.game_id
-        self.engine = engine
-        self.lock = asyncio.Lock()
-        self._connection = connection
-        self._budget_for = budget_for
+        super().__init__(connection, engine, budget_for)
         self._filter = content_filter
-        if read_events(connection, self.game_id) != [
-            event.model_dump(mode="json") for event in engine.state.events
-        ]:
-            raise GameBoundaryError("引擎和连接必须属于同一真实事件流")
+        self.secrets = secrets
         self._off_turn = restore_off_turn(engine.state)
+        self._input_failures = restore_input_failures(engine.state)
+        engine.claim_runtime(self)
 
     def session(self, seat: Seat) -> PlayerSession:
         """由可信认证结果建立固定座位会话；不处理玩家自报身份。"""
@@ -164,7 +155,7 @@ class PlayerTools:
 
     def turn_budget(self) -> TurnBudget:
         """返回唯一当前回合账户，供可信适配器共享，不从事件初始快照猜余额。"""
-        return self._budget_for(self.engine.state)
+        return self.budget()
 
     def off_turn_queries(self, session: PlayerSession) -> OffTurnQueries:
         """返回该可信座位每局共享的10次账户，不能按会话重建而刷新额度。"""
@@ -172,6 +163,7 @@ class PlayerTools:
         return self._off_turn[session.seat]
 
     def _authorize(self, session: PlayerSession) -> None:
+        self.validate()
         if session.tools is not self or session.game_id != self.game_id:
             raise GameBoundaryError("会话不属于该工具运行时")
 
@@ -188,12 +180,18 @@ class PlayerTools:
         self, session: PlayerSession, name: str, args: Mapping[str, object]
     ) -> JsonObject:
         """独立入口；预检/重放不收费，真正执行恰好一次预算结算。"""
+        return await safe_boundary(
+            lambda: self._dispatch(session, name, args), self.secrets
+        )
+
+    async def _dispatch(
+        self, session: PlayerSession, name: str, args: Mapping[str, object]
+    ) -> JsonObject:
         self._authorize(session)
-        async with self.lock:
+        async with self.acquire_lock():
             definition = _definition(name)
             if name == "submit_action":
-                submitted = SubmitActionArgs.model_validate(args)
-                previous = await self._preflight(session, submitted)
+                previous = await self._preflight(session, args)
                 if previous is not None:
                     return previous.model_dump(mode="json")
             self._require_running()
@@ -206,12 +204,20 @@ class PlayerTools:
             raise GameBoundaryError("新工具调用需要未暂停的开放回合")
 
     async def _preflight(
-        self, session: PlayerSession, args: SubmitActionArgs
+        self, session: PlayerSession, args: Mapping[str, object]
     ) -> ToolResult | None:
+        submitted = identity(args, self.secrets)
         state = self.engine.state
-        cached = read_action_request(self._connection, self.game_id, args.request_id)
+        if submitted is None:
+            self._require_running()
+            if session.seat != state.next_seat:
+                raise ToolInputError("非本人提交缺少有效的请求身份")
+            return None
+        cached = read_action_request(
+            self._connection, self.game_id, submitted.request_id
+        )
         is_invalid_turn = (
-            state.turn is None or args.turn_id != state.turn.payload.turn_id
+            state.turn is None or submitted.turn_id != state.turn.payload.turn_id
         )
         if (
             cached is not None
@@ -221,9 +227,11 @@ class PlayerTools:
         ):
             return _submission(
                 await self.engine.submit(
-                    session.seat, args.turn_id, args.request_id, args.cards
+                    session.seat, submitted.turn_id, submitted.request_id, ""
                 )
             )
+        if (session.seat, submitted.request_id) in self._input_failures:
+            raise KnownInputFailureError()
         return None
 
     def _reserve(
@@ -238,7 +246,9 @@ class PlayerTools:
         if session.seat == self.engine.state.next_seat:
             account = self.turn_budget()
         if definition.name == "submit_action":
-            request_id = f"submit:{SubmitActionArgs.model_validate(args).request_id}"
+            submitted = identity(args, self.secrets)
+            if submitted is not None:
+                request_id = f"submit:{submitted.request_id}"
             reserved = self.turn_budget().reserve(
                 call_id, CallKind.SUBMIT, request_id=request_id
             )
@@ -267,7 +277,7 @@ class PlayerTools:
                 outcome = CallOutcome.PLAYER_FAILURE
             reason = "工具已执行"
             return result.model_dump(mode="json")
-        except ToolInputError:
+        except KnownInputFailureError:
             outcome = CallOutcome.PLAYER_FAILURE
             reason = "工具参数校验失败"
             raise
@@ -295,17 +305,25 @@ class PlayerTools:
         definition: ToolDefinition,
         args: Mapping[str, object],
     ) -> ToolResult:
-        try:
-            parameters = definition.parameters.model_validate(args)
-        except ValidationError as error:
-            if definition.name != "submit_action":
-                await self._record_query(session, definition.name, args, is_ok=False)
-            raise ToolInputError("工具参数不符合冻结模型") from error
-        if isinstance(parameters, SubmitActionArgs):
-            return await self._submit(session, parameters)
-        result = self._query(session, parameters)
+        data = arguments(args, self.secrets)
+        validated = parameters(definition, data)
+        if validated is None:
+            await self._record_query(session, definition.name, data.safe, is_ok=False)
+            self._remember_failure(session, definition.name, args)
+            raise KnownInputFailureError()
+        if isinstance(validated, SubmitActionArgs):
+            return await self._submit(session, validated)
+        result = self._query(session, validated)
         await self._record_query(session, definition.name, args, is_ok=True)
         return result
+
+    def _remember_failure(
+        self, session: PlayerSession, name: str, args: Mapping[str, object]
+    ) -> None:
+        if name == "submit_action":
+            submitted = identity(args, self.secrets)
+            if submitted is not None:
+                self._input_failures.add((session.seat, submitted.request_id))
 
     def _query(self, session: PlayerSession, parameters: ToolModel) -> ToolResult:
         config = self.engine.state.created.payload
@@ -331,16 +349,18 @@ class PlayerTools:
                 "turn_id": self.observation(session).turn_id,
                 "seat": session.seat,
                 "tool": name,
-                "args": dict(args),
+                "args": arguments(args, self.secrets).safe,
                 "ok": is_ok,
                 "ms": 0,
             }
         )
-        await self.engine.tool_called(
-            ToolCall(
-                session.seat, name, payload.model_dump(mode="json")["args"], is_ok, 0
-            )
+        call = ToolCall(
+            session.seat, name, payload.model_dump(mode="json")["args"], is_ok, 0
         )
+        if name == "submit_action":
+            await self.engine.record_input_failure(call)
+        else:
+            await self.engine.tool_called(call)
 
     async def _submit(
         self, session: PlayerSession, args: SubmitActionArgs
@@ -366,12 +386,6 @@ def _definition(name: str) -> ToolDefinition:
         if definition.name == name:
             return definition
     raise ToolInputError("未知玩家工具")
-
-
-def _filtered(value: str | None, content_filter: ContentFilter) -> str | None:
-    if value is None:
-        return None
-    return content_filter(value)
 
 
 async def dispatch(
