@@ -1,138 +1,138 @@
 @media (min-width: 1600px) {
-  .seat-card {
+  .director-shell .seat-card {
     padding: 20px;
   }
-  .hand span {
+  .director-shell .hand span {
     min-width: 22px;
     height: 32px;
     font-size: 15px;
   }
-  .replay-preview {
+  .director-shell .replay-preview {
     padding: 24px;
   }
-  .preview-empty {
+  .director-shell .preview-empty {
     min-height: 430px;
   }
 }
 @media (max-width: 1000px) {
-  .topbar {
+  .director-shell .topbar {
     gap: 25px;
     padding: 16px 22px;
   }
-  .workspace {
+  .director-shell .workspace {
     padding: 24px;
   }
-  .director-grid {
+  .director-shell .director-grid {
     grid-template-columns: minmax(0, 1.3fr) minmax(270px, 1fr);
   }
-  .connection-form,
-  .source-selects {
+  .director-shell .connection-form,
+  .director-shell .source-selects {
     grid-template-columns: 1fr 1fr;
   }
-  .connection-form > button,
-  .source-selects > button {
+  .director-shell .connection-form > button,
+  .director-shell .source-selects > button {
     width: 100%;
   }
-  .seat-grid {
+  .director-shell .seat-grid {
     grid-template-columns: 1fr;
   }
-  .seat-card {
+  .director-shell .seat-card {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px 12px;
   }
-  .seat-card .score {
+  .director-shell .seat-card .score {
     grid-row: 1/3;
     grid-column: 2;
     text-align: right;
     margin: 0;
   }
-  .hand {
+  .director-shell .hand {
     grid-column: 1/-1;
     min-height: 30px;
   }
-  .seat-card .muted {
+  .director-shell .seat-card .muted {
     grid-column: 1/-1;
   }
-  .seat-caption {
+  .director-shell .seat-caption {
     margin: 5px 0;
   }
-  .time-display {
+  .director-shell .time-display {
     font-size: 23px;
   }
 }
 @media (max-width: 700px) {
-  .workspace {
+  .director-shell .workspace {
     padding: 20px 14px;
   }
-  .topbar {
+  .director-shell .topbar {
     flex-wrap: wrap;
     gap: 18px;
     padding: 16px;
   }
-  .topbar nav {
+  .director-shell .topbar nav {
     order: 3;
     width: 100%;
     font-size: 12px;
   }
-  .connection {
+  .director-shell .connection {
     font-size: 10px;
     max-width: 45%;
   }
-  .workspace h1 {
+  .director-shell .workspace h1 {
     font-size: 20px;
   }
-  .workspace-heading > .quiet-tag {
+  .director-shell .workspace-heading > .quiet-tag {
     display: none;
   }
-  .director-grid {
+  .director-shell .director-grid {
     grid-template-columns: 1fr;
     gap: 16px;
     margin-top: 16px;
   }
-  .connection-form,
-  .source-selects {
+  .director-shell .connection-form,
+  .director-shell .source-selects {
     grid-template-columns: 1fr 1fr;
     padding: 14px;
     gap: 12px;
   }
-  .connection-form label {
+  .director-shell .connection-form label {
     grid-column: 1/-1;
   }
-  .source-selects label {
+  .director-shell .source-selects label {
     grid-column: 1/-1;
   }
-  .preview-empty {
+  .director-shell .preview-empty {
     min-height: 270px;
   }
-  .seat-grid {
+  .director-shell .seat-grid {
     grid-template-columns: 1fr;
   }
-  .seat-card {
+  .director-shell .seat-card {
     padding: 12px;
   }
-  .history-list {
+  .director-shell .history-list {
     height: 300px;
   }
-  .editor-content {
+  .director-shell .editor-content {
     padding: 14px;
   }
-  .workspace-footer span:last-child {
+  .director-shell .workspace-footer span:last-child {
     display: none;
   }
-  .time-display {
+  .director-shell .time-display {
     font-size: 30px;
   }
-  .editor-content fieldset {
+  .director-shell .editor-content fieldset {
     padding: 10px;
   }
-  .editor-actions button {
+  .director-shell .editor-actions button {
     flex: 1;
   }
-  .replay-preview {
+  .director-shell .replay-preview {
     padding: 14px;
   }
-  .history-list > button {
+  .director-shell .history-list > button {
     grid-template-columns: 30px minmax(0, 1fr) auto;
     gap: 6px;
   }

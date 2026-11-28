@@ -41,41 +41,40 @@ describe("operational director controls", () => {
   });
   it("operates pause/rate/seek/final score/camera and event jump through real DOM controls", async () => {
     const { clock, adapter, unmount } = await page();
-    fireEvent.click(screen.getByRole("button", { name: "播放" }));
+    const controls = within(screen.getByRole("region", { name: "演出控制" }));
+    const playButton = controls.getByRole("button", { name: "播放" });
+    const seek = controls.getByLabelText("跳转毫秒") as HTMLInputElement;
+    const speed = controls.getByLabelText("播放速度");
+    const camera = controls.getByLabelText("手动镜头");
+    fireEvent.click(playButton);
     act(() => clock.advance(500));
-    fireEvent.change(screen.getByLabelText("播放速度"), {
+    fireEvent.change(speed, {
       target: { value: "8" },
     });
     act(() => clock.advance(100));
-    expect((screen.getByLabelText("跳转毫秒") as HTMLInputElement).value).toBe(
-      "1300",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "暂停" }));
+    expect(seek.value).toBe("1300");
+    fireEvent.click(playButton);
     act(() => clock.advance(500));
-    expect((screen.getByLabelText("跳转毫秒") as HTMLInputElement).value).toBe(
-      "1300",
-    );
-    fireEvent.change(screen.getByLabelText("演出位置"), {
+    expect(seek.value).toBe("1300");
+    fireEvent.change(controls.getByLabelText("演出位置"), {
       target: { value: "200" },
     });
-    expect((screen.getByLabelText("跳转毫秒") as HTMLInputElement).value).toBe(
-      "200",
-    );
-    fireEvent.change(screen.getByLabelText("手动镜头"), {
+    expect(seek.value).toBe("200");
+    fireEvent.change(camera, {
       target: { value: "closeup_1" },
     });
     expect(adapter.sent.at(-1)).toEqual({
       type: "camera_override",
       camera: "closeup_1",
     });
-    fireEvent.change(screen.getByLabelText("手动镜头"), {
+    fireEvent.change(camera, {
       target: { value: "auto" },
     });
     expect(adapter.sent.at(-1)).toEqual({
       type: "camera_override",
       camera: null,
     });
-    fireEvent.click(screen.getByRole("button", { name: "跳到终局" }));
+    fireEvent.click(controls.getByRole("button", { name: "跳到终局" }));
     expect(screen.getByText("FINISHED")).toBeDefined();
     expect(screen.getAllByText("正式积分")).toHaveLength(3);
     expect(screen.getAllByText(/token 未提供/)).toHaveLength(3);
@@ -83,9 +82,7 @@ describe("operational director controls", () => {
     fireEvent.click(
       within(history).getByText("GameCreated").closest("button")!,
     );
-    expect((screen.getByLabelText("跳转毫秒") as HTMLInputElement).value).toBe(
-      "0",
-    );
+    expect(seek.value).toBe("0");
     unmount();
     expect(adapter.closed).toBe(true);
     expect(clock.callbacks.size).toBe(0);

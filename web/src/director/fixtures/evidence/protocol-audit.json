@@ -31,6 +31,22 @@
     {
       "method": "GET",
       "path": "/referee/games/t30_bot_public/timeline"
+    },
+    {
+      "method": "GET",
+      "path": "/referee/tracks"
+    },
+    {
+      "method": "GET",
+      "path": "/referee/games?track_id=t30"
+    },
+    {
+      "method": "GET",
+      "path": "/referee/games/t30_bot_public/events?from_seq=0"
+    },
+    {
+      "method": "GET",
+      "path": "/referee/games/t30_bot_public/timeline"
     }
   ],
   "commands": [
@@ -424,6 +440,46 @@
       "t_ms": 592,
       "rate": 0.5,
       "sent_at": 1795875859118
+    },
+    {
+      "type": "camera_override",
+      "camera": null
+    },
+    {
+      "type": "camera_override",
+      "camera": null
+    },
+    {
+      "type": "load",
+      "game_id": "t30_bot_public",
+      "timeline_rev": 2
+    },
+    {
+      "type": "playhead",
+      "game_id": "t30_bot_public",
+      "timeline_rev": 2,
+      "playing": false,
+      "t_ms": 0,
+      "rate": 0.5,
+      "sent_at": 1795876294653
+    },
+    {
+      "type": "playhead",
+      "game_id": "t30_bot_public",
+      "timeline_rev": 2,
+      "playing": false,
+      "t_ms": 109300,
+      "rate": 0.5,
+      "sent_at": 1795876295695
+    },
+    {
+      "type": "playhead",
+      "game_id": "t30_bot_public",
+      "timeline_rev": 2,
+      "playing": false,
+      "t_ms": 109300,
+      "rate": 0.5,
+      "sent_at": 1795876298953
     }
   ],
   "publications": [
@@ -465,6 +521,11 @@
     }
   ],
   "handshakes": [
+    {
+      "role": "director",
+      "authenticated": true,
+      "syncProtocolOnly": true
+    },
     {
       "role": "director",
       "authenticated": true,
