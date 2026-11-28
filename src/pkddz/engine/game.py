@@ -31,7 +31,7 @@ from pkddz.engine.game_rules import (
 )
 from pkddz.engine.game_store import load_state, persist
 from pkddz.engine.state import GameState, GameStatus
-from pkddz.store import ActionRequest, JsonObject, read_action_request
+from pkddz.store import ActionRequest, JsonObject, read_action_request, redact
 
 _CORRECTIONS = 1
 _REQUEST_LIMIT = 64
@@ -107,12 +107,7 @@ def _validate_seat(seat: Seat) -> None:
 
 
 class GameEngine:
-    """每局一个协调实例；同步 store 写入无 await，锁覆盖读取/校验/整批提交。
-
-    构造前由建局边界持久化 GameCreated/Dealt；snapshot 由可信预算/时钟边界提供。
-    可重开数据库重建实例。state 是内部全知快照，玩家必须走 observation 出口。
-    本类的可变状态仅用于局锁和成功持久化后的缓存，不修改不可变 GameState。
-    """
+    """单局事务协调；state 是全知缓存，玩家数据只走 observation 出口。"""
 
     def __init__(
         self,
@@ -267,11 +262,7 @@ class GameEngine:
         return response
 
     async def record_input_failure(self, call: ToolCall) -> GameState:
-        """Q022：只记录当前本人的安全提交参数失败，不消耗规则非法机会。
-
-        call.args 由可信工具安全边界构造；本方法不写 ActionRejected 或缓存。
-        查询继续用 tool_called，实际提交继续用 submit，保持原 T10 语义。
-        """
+        """Q022/R1：写引擎权威输入失败封套，不记动作/缓存或扣规则非法机会。"""
         _validate_seat(call.seat)
         if call.tool != "submit_action" or call.ok is not False:
             raise GameBoundaryError("仅接受失败的提交参数调用事实")
@@ -286,7 +277,11 @@ class GameEngine:
                     turn_id=require_turn(self.state),
                     seat=call.seat,
                     tool=call.tool,
-                    args=call.args,
+                    args={
+                        "failure_kind": "input_validation",
+                        "request_id": _input_request_id(call),
+                        "input": call.args,
+                    },
                     ok=False,
                     ms=call.ms,
                 )
@@ -297,11 +292,7 @@ class GameEngine:
             return self.state
 
     async def tool_called(self, call: ToolCall) -> GameState:
-        """记录边界已准入的查询及预算判罚；不实现查询预算预留或退款。
-
-        submit_action 的 ToolCalled 已由 submit 原子记录，禁止调用方重复记账。
-        非本人查询由边界执行每局 10 次限制；本方法不增加玩家参数。
-        """
+        """记录查询及预算判罚；提交事实只走 submit/record_input_failure。"""
         _validate_seat(call.seat)
         if call.tool == "submit_action":
             raise GameBoundaryError("提交事件必须由 submit 原子记录")
@@ -325,6 +316,17 @@ class GameEngine:
                 batch.forfeit(self.state.next_seat, batch.context.fault)
             self.state = persist(self._connection, self.state, batch.events)
             return self.state
+
+
+def _input_request_id(call: ToolCall) -> str | None:
+    if not isinstance(call.args, Mapping):
+        return None
+    value = call.args.get("request_id")
+    if not isinstance(value, str) or not value:
+        return None
+    if len(value) > _REQUEST_LIMIT or redact(value) != value:
+        return None
+    return value
 
 
 def _require_playing(state: GameState) -> None:

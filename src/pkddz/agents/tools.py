@@ -9,7 +9,11 @@ from dataclasses import dataclass, field
 from uuid import uuid4
 
 from pkddz.agents.agent_errors import safe_boundary
-from pkddz.agents.tool_accounts import restore_input_failures, restore_off_turn
+from pkddz.agents.tool_accounts import (
+    check_input_owner,
+    restore_input_failures,
+    restore_off_turn,
+)
 from pkddz.agents.tool_input import (
     ContentFilter,
     KnownInputFailureError,
@@ -146,7 +150,7 @@ class PlayerTools(ToolRuntime):
         self._filter = content_filter
         self.secrets = secrets
         self._off_turn = restore_off_turn(engine.state)
-        self._input_failures = restore_input_failures(engine.state)
+        self._input_failures = restore_input_failures(engine.state, connection)
         engine.claim_runtime(self)
 
     def session(self, seat: Seat) -> PlayerSession:
@@ -208,14 +212,17 @@ class PlayerTools(ToolRuntime):
     ) -> ToolResult | None:
         submitted = identity(args, self.secrets)
         state = self.engine.state
+        cached = None
+        request_id = args.get("request_id")
+        if isinstance(request_id, str):
+            cached = read_action_request(self._connection, self.game_id, request_id)
+            if cached is None:
+                check_input_owner(self._input_failures, session.seat, request_id)
         if submitted is None:
             self._require_running()
             if session.seat != state.next_seat:
                 raise ToolInputError("非本人提交缺少有效的请求身份")
             return None
-        cached = read_action_request(
-            self._connection, self.game_id, submitted.request_id
-        )
         is_invalid_turn = (
             state.turn is None or submitted.turn_id != state.turn.payload.turn_id
         )
@@ -230,8 +237,6 @@ class PlayerTools(ToolRuntime):
                     session.seat, submitted.turn_id, submitted.request_id, ""
                 )
             )
-        if (session.seat, submitted.request_id) in self._input_failures:
-            raise KnownInputFailureError()
         return None
 
     def _reserve(
@@ -309,7 +314,7 @@ class PlayerTools(ToolRuntime):
         validated = parameters(definition, data)
         if validated is None:
             await self._record_query(session, definition.name, data.safe, is_ok=False)
-            self._remember_failure(session, definition.name, args)
+            self._remember_failure(definition.name)
             raise KnownInputFailureError()
         if isinstance(validated, SubmitActionArgs):
             return await self._submit(session, validated)
@@ -317,13 +322,11 @@ class PlayerTools(ToolRuntime):
         await self._record_query(session, definition.name, args, is_ok=True)
         return result
 
-    def _remember_failure(
-        self, session: PlayerSession, name: str, args: Mapping[str, object]
-    ) -> None:
+    def _remember_failure(self, name: str) -> None:
         if name == "submit_action":
-            submitted = identity(args, self.secrets)
-            if submitted is not None:
-                self._input_failures.add((session.seat, submitted.request_id))
+            self._input_failures = restore_input_failures(
+                self.engine.state, self._connection
+            )
 
     def _query(self, session: PlayerSession, parameters: ToolModel) -> ToolResult:
         config = self.engine.state.created.payload
