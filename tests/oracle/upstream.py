@@ -119,10 +119,51 @@ def _evaluate(case):
     }
 
 
+def _recheck(case):
+    hand, previous = case["hand"], case["previous"]
+    # P2-2：再取官方原始集合；不从被审计的 raw 或 accepted 布尔推导结论。
+    rival = move_detector.get_move_type(list(previous))
+    generated = _generated(hand, previous)
+    candidates = {tuple(action) for action in case["candidates"]}
+    selected = [item for item in generated if tuple(item[0]) in candidates]
+    for _, variants in selected:
+        _recheck_selectors(variants, previous, rival)
+    return {
+        "raw": sorted(
+            {tuple(sorted(action)) for action in _official_actions(hand, previous)}
+        ),
+        "generated": selected,
+        "previous": _generated(previous),
+        "detector": rival,
+    }
+
+
+def _recheck_selectors(variants, previous, rival):
+    for variant in variants:
+        if variant[0] in (10, 11, 12):
+            variant[4]["accepted"] = _direct_selector(variant, previous, rival)
+
+
+def _direct_selector(variant, previous, rival):
+    family, _, length, _, proof = variant
+    if not previous:
+        return True
+    if family != rival["type"] or length != rival.get("len", 1):
+        return False
+    selector = getattr(move_selector, f"filter_type_{family}_{FAMILIES[family - 1]}")
+    return bool(selector([list(proof["cards"])], list(previous)))
+
+
+def _dispatch(case):
+    if isinstance(case, dict):
+        return _recheck(case)
+    return _evaluate(case)
+
+
 def main():
     """逐行返回原始官方结果；异常令子进程失败并保留 stderr。"""
     for line in sys.stdin:
-        sys.stdout.write(json.dumps(_evaluate(json.loads(line))) + "\n")
+        sys.stdout.write(json.dumps(_dispatch(json.loads(line))) + "\n")
 
 
 if __name__ == "__main__":

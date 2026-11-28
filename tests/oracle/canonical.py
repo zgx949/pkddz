@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from oracle.adapter import ENV_RANKS, Position, counts
+from oracle.verification import verified_official
 from pkddz.core import Move, PatternKind, RulesConfig, can_beat, classify, to_text
 
 PLANE_KINDS = {
@@ -26,8 +27,9 @@ class Interpretation:
 
 def canonical_differences(position: Position, official: dict, extra: set) -> dict:
     """只解释原始官方额外动作；没有严格证据时仍留给差分测试失败。"""
-    if not position.previous:
+    if not position.previous or not extra:
         return {}
+    official = verified_official(position, official, extra)
     provenance = {
         counts(action): variants for action, variants in official["generated"]
     }

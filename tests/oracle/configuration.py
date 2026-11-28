@@ -4,11 +4,15 @@ from collections import Counter
 
 from oracle.adapter import Position, counts
 from oracle.canonical import interpretations, physically_available
+from oracle.verification import verified_official
 from pkddz.core import RulesConfig, can_beat, classify, to_text
 
 
 def configuration_differences(position: Position, official: dict, extra: set) -> dict:
     """仅解释所有官方分解都需要开启炸弹单翅膀开关的额外动作。"""
+    if not extra:
+        return {}
+    official = verified_official(position, official, extra)
     provenance = {
         counts(action): variants for action, variants in official["generated"]
     }

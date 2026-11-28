@@ -5,6 +5,7 @@ import json
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain, repeat
 from pathlib import Path
 
 from oracle.snapshot import verify_snapshot
@@ -38,6 +39,24 @@ def evaluate(positions: Sequence[Position]) -> list[dict]:
 
 def _request(position: Position) -> str:
     return json.dumps([position.hand, position.previous]) + "\n"
+
+
+def recheck(position: Position, candidates: set) -> dict:
+    """只对差异候选另启固定上游，重新执行 detector/selector 及原始 GameEnv。"""
+    verify_snapshot(ROOT / "vendor")
+    request = {
+        "hand": position.hand,
+        "previous": position.previous,
+        "candidates": [_cards(action) for action in candidates],
+    }
+    return json.loads(asyncio.run(_run_official(json.dumps(request) + "\n")))
+
+
+def _cards(action: tuple[int, ...]) -> list[int]:
+    groups = (
+        repeat(rank, count) for rank, count in zip(ENV_RANKS, action, strict=True)
+    )
+    return list(chain.from_iterable(groups))
 
 
 async def _run_official(request: str) -> str:

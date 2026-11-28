@@ -1,0 +1,154 @@
+{
+  "upstream_commit": "718a5c920bf3361e34178a38f3b80458e176b351",
+  "status": "unexplained_pending_ruling",
+  "audit": {
+    "hand": "666777888AAA",
+    "previous": "333999TTTJJJ",
+    "oracle_only": [
+      "666777888AAA"
+    ],
+    "project_only": [],
+    "configuration": [],
+    "canonical": [],
+    "evidence": [],
+    "unexplained": [
+      "666777888AAA"
+    ],
+    "actual_actions": 1,
+    "oracle_actions": 2,
+    "project_action_set": [
+      "PASS"
+    ],
+    "oracle_action_set": [
+      "666777888AAA",
+      "PASS"
+    ]
+  },
+  "official_variants": [
+    [
+      11,
+      8,
+      3,
+      false,
+      {
+        "cards": [
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          8,
+          8,
+          8,
+          14,
+          14,
+          14
+        ],
+        "body": [
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          8,
+          8,
+          8
+        ],
+        "wings": [
+          14,
+          14,
+          14
+        ],
+        "accepted": true
+      }
+    ]
+  ],
+  "previous_variants": [
+    [
+      11,
+      11,
+      3,
+      false,
+      {
+        "cards": [
+          9,
+          9,
+          9,
+          10,
+          10,
+          10,
+          11,
+          11,
+          11,
+          3,
+          3,
+          3
+        ],
+        "body": [
+          9,
+          9,
+          9,
+          10,
+          10,
+          10,
+          11,
+          11,
+          11
+        ],
+        "wings": [
+          3,
+          3,
+          3
+        ],
+        "accepted": true
+      }
+    ]
+  ],
+  "native_detector": {
+    "type": 11,
+    "rank": 9,
+    "len": 3
+  },
+  "native_raw": [
+    [],
+    [
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      8,
+      8,
+      8,
+      14,
+      14,
+      14
+    ]
+  ],
+  "project_action": {
+    "kind": "plane_with_singles",
+    "main_rank": 5,
+    "length": 3
+  },
+  "project_previous": {
+    "kind": "plane_with_singles",
+    "main_rank": 8,
+    "length": 3
+  },
+  "project_can_beat": false,
+  "cause": {
+    "source": "douzero/env/move_selector.py:filter_type_11_serial_3_1",
+    "native_compares_all_count_three_ranks": [
+      14,
+      11
+    ],
+    "legal_body_max_ranks": [
+      8,
+      11
+    ],
+    "description": "A is only a wing; no competing legal body or Q004 priority change."
+  }
+}
