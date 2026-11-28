@@ -1,5 +1,7 @@
 # Q-017 / item10 中央文档冻结交付（2026-11-28）
 
+以下为原审 `1ec21a44cc88b6b6797c04f0175c62e2fd1c8e93` 的首次交付事实；本轮合入记录在末尾。
+
 - 分支 `guoxiang/central-q017-freeze`；新工作区初始干净，基于并对齐 main
   `8fbd4f7d3addc5a5df593e56a479c45802b0ef53`；精确交付 SHA 见本次 worker_done，避免自引用。
 - 批准来源：Gemini `msg_57070fea478a`（答复请求 `msg_902d753afafc`）A 仅许可
@@ -32,3 +34,18 @@ T-20 后续 T-15 必须显式检查 cost_complete 并 fail-closed，未知 usage
 T-20 对齐含 T-12/T-19 的 main 后及合后须补 budget 三组与 bots/recovery 兼容验证，见 Q-014。
 本 worker 无 main 租约，不合 main/push/PR；交付干净分支待精确文档核对，后续合入另授。
 T-25 须等本批准文档落盘后实现标准出口、真实验收、独立审查和架构把关；本次不宣称代码完成或获准合入。
+
+## 本轮唯一租约下的对齐与合入记录
+
+- 协调者精确只读核对原审通过；批准仍为上述 Gemini 消息 A，架构师未亲跑测试。
+  实际最新 main `a615adbcab68cce58f05ea3ef10015adae0b9182` 与本工作区开始均干净。
+- 三笔原审提交等价 rebase 为 `b236b39`、`4840b1a`、`a7e0950`，range-diff 全为 `=`；
+  重放 tip `a7e0950470006a648928592ff3783b27a16e5b65` 的原三文档与原审逐字节相同。
+  05 blob 始终为 `672f3b08abb89bc62b8a2985274ae551bc36aa73`，字段/示例均不追加修改。
+- 本轮额外仅追加 Q-014 的 T-12 已合入事实、唯一非 T PROGRESS 行及本报告；
+  T-12 原审重放 tip 不变，最终 main a615adbc，证据为 PROGRESS:31、t12 报告与
+  `t12-independent-rereview.md`。原作者最终两处专属 52/原反例 4/9 局 585 步及四项均 0、
+  默认 2173/62；d089f55 慢测全依赖树等价保留，本文档 worker 没有重跑该 slow。
+- T-19 → T-20 仍排队未合，T-25 标准出口尚未写；内部时序确认与 cost_complete 强约束不变。
+  本次不运行 perf 60 或 slow 2，不接业务、不 push/PR，不复活旧 parallel-workflow 分支。
+  本轮最终精确 tip、分支/main 实测结果、唯一进度行及租约释放在发生后随 worker_done 给出。
