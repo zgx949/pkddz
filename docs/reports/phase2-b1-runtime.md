@@ -74,20 +74,20 @@
 以下测试使用本机真实 SQLite、正式 FastAPI/T22 MCP、真实 TCP HTTP/导演 WS、
 本地 PCM/JSON、注入假时钟；没有成功桩替代这些路径。
 
-| 验收项 | 可复跑测试入口与见证 |
-| --- | --- |
-| 七字段身份、唯一 engine/tools/账户、双 owner | tests/server/test_runtime_registry.py 的 seven_identity、new_turn、other_task |
-| 全生命周期跨进程租约、缺库、URI特殊字符、硬链接 | tests/tournament/test_existing_database.py；registry 活体时独立子进程 blocked、释放后 acquired |
-| 检查后删文件竞态零新建 | 同文件 delete_race，独立进程通过公开 sqlite3.connect audit 事件在真实 C open 前删临时库；mode=rw 原生报错且文件仍不存在，无猴子补丁 |
-| 空/旧/未来 schema 不迁移 | 同文件 wrong_schema/empty_or_incomplete，原 user_version 与 sentinel 表保留 |
-| 两局并行隔离、同局16/2/10共享与可重入锁 | tests/server/test_runtime_registry.py、test_runtime_protocols.py；官方 MCP ClientSession + uvicorn TCP + HTTP + 真实 PlayerToolBoundary |
-| 生命周期拒绝、幂等、外部追加与同长度前缀漂移 | tests/engine/test_game_lifecycle.py，非法类型/回合/座位/状态/cause、detail脱敏与零写 |
-| 手动预算冻结、恢复、归属与重启拒绝 | tests/server/test_runtime_registry.py，精确假时钟、SQL rollback、无主暂停/中段/UNKNOWN/不完整审计拒绝 |
-| 七写者 SQL 后 WS 仅新seq、重放/回滚零通知 | tests/engine/test_commit_notifications.py 与 tests/server/test_runtime_notifications.py，两真实导演逐seq对齐SQL，关闭握手后断言无额外消息 |
-| 首await取消、drain取消、外层工具锁、串行失败继续 | 同上；首await取消另经真实导演WS验证，回调可重取工具锁，通知自身同步/异步错误不影响后续 |
-| 回调失败 SQL保留与EventJournal追平/重连 | test_runtime_notifications.py，真实SQLite重读、下一通知补齐前缀和重连HTTP历史/后续WS |
-| ShowTimelineSource/MediaRegistry同rev刷新 | tests/server/test_runtime_show_refresh.py，真实编译保持rev1、seq增至8、overlay暂停事实、WAV/包络可读且不造覆盖JSON |
-| 原T10/Q022/input_failure及邻界 | 完整 tests/engine tests/tournament tests/server tests/agents，包含原tests/agents/test_tools*与SDK离线回归 |
+| 验收项                                           | 可复跑测试入口与见证                                                                                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 七字段身份、唯一 engine/tools/账户、双 owner     | tests/server/test_runtime_registry.py 的 seven_identity、new_turn、other_task                                                             |
+| 全生命周期跨进程租约、缺库、URI特殊字符、硬链接  | tests/tournament/test_existing_database.py；registry 活体时独立子进程 blocked、释放后 acquired                                            |
+| 检查后删文件竞态零新建                           | 同文件 delete_race，独立进程通过公开 sqlite3.connect audit 事件在真实 C open 前删临时库；mode=rw 原生报错且文件仍不存在，无猴子补丁       |
+| 空/旧/未来 schema 不迁移                         | 同文件 wrong_schema/empty_or_incomplete，原 user_version 与 sentinel 表保留                                                               |
+| 两局并行隔离、同局16/2/10共享与可重入锁          | tests/server/test_runtime_registry.py、test_runtime_protocols.py；官方 MCP ClientSession + uvicorn TCP + HTTP + 真实 PlayerToolBoundary   |
+| 生命周期拒绝、幂等、外部追加与同长度前缀漂移     | tests/engine/test_game_lifecycle.py，非法类型/回合/座位/状态/cause、detail脱敏与零写                                                      |
+| 手动预算冻结、恢复、归属与重启拒绝               | tests/server/test_runtime_registry.py，精确假时钟、SQL rollback、无主暂停/中段/UNKNOWN/不完整审计拒绝                                     |
+| 七写者 SQL 后 WS 仅新seq、重放/回滚零通知        | tests/engine/test_commit_notifications.py 与 tests/server/test_runtime_notifications.py，两真实导演逐seq对齐SQL，关闭握手后断言无额外消息 |
+| 首await取消、drain取消、外层工具锁、串行失败继续 | 同上；首await取消另经真实导演WS验证，回调可重取工具锁，通知自身同步/异步错误不影响后续                                                    |
+| 回调失败 SQL保留与EventJournal追平/重连          | test_runtime_notifications.py，真实SQLite重读、下一通知补齐前缀和重连HTTP历史/后续WS                                                      |
+| ShowTimelineSource/MediaRegistry同rev刷新        | tests/server/test_runtime_show_refresh.py，真实编译保持rev1、seq增至8、overlay暂停事实、WAV/包络可读且不造覆盖JSON                        |
+| 原T10/Q022/input_failure及邻界                   | 完整 tests/engine tests/tournament tests/server tests/agents，包含原tests/agents/test_tools*与SDK离线回归                                 |
 
 精确源码/测试提交为 `ce4b85569d3987e06594e6d239716b7b2ba23d06`，父提交是
 实际 main `81606f1d1ccaf2aed8912a228db496cd689c2d85`。正常 `git rebase main`
@@ -98,12 +98,12 @@ exit0、up-to-date，`range-diff.log` 为 `ce4b855 = ce4b855`，未改 main。
 在精确 ce4b855 上作者亲跑如下，cwd 均为本工作区。命令中的 `V` 表示证据目录的
 `venv/bin/`；JSON保留完整绝对 argv，而非这里的可读缩写。
 
-| 命令 | exit | wall秒 | 实际结果 |
-| --- | --- | --- | --- |
-| V/ruff format --check | 0 | 0.0831 | 376 files already formatted |
-| V/ruff check | 0 | 0.0224 | All checks passed |
-| V/mypy src | 0 | 1.1385 | 129 source files |
-| V/python -m pytest tests/engine tests/tournament tests/server tests/agents tests/test_code_rules.py tests/test_layering.py --basetemp=证据目录/committed-regression-data | 0 | 65.1204 | 2885 passed、4 deselected、1既有 google-genai unknown MediaModality warning |
+| 命令                                                                                                                                                                     | exit | wall秒  | 实际结果                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- | ------- | --------------------------------------------------------------------------- |
+| V/ruff format --check                                                                                                                                                    | 0    | 0.0831  | 376 files already formatted                                                 |
+| V/ruff check                                                                                                                                                             | 0    | 0.0224  | All checks passed                                                           |
+| V/mypy src                                                                                                                                                               | 0    | 1.1385  | 129 source files                                                            |
+| V/python -m pytest tests/engine tests/tournament tests/server tests/agents tests/test_code_rules.py tests/test_layering.py --basetemp=证据目录/committed-regression-data | 0    | 65.1204 | 2885 passed、4 deselected、1既有 google-genai unknown MediaModality warning |
 
 失败历史完整保留：首轮引擎通知测试因直接 pytest 控制台路径缺少 tests namespace
 而 collection exit2，改用标准 `python -m pytest`；首轮 mypy 的 LlmCall 属性访问
@@ -140,3 +140,100 @@ mypy、上述四目录加rules/layering、diff和三产物字节核对，保存�
 没有读取真实凭据、访问模型、付费/live/slow/perf、GUI、探测旧锁或唤醒其它代理；
 本卡租约测试仅对新造临时库作明确要求的跨进程互斥验证。
 不宣称 M4/M5、AC12、3D/OBS 或真实模型验收完成。
+
+事项47定向修复：关闭准入 R1 与报告格式 R2
+------------------------------------------
+
+本次追加属于任务 `task_589790facaa4` / dispatch `ctx_f4521820e6ab`，从原精确
+`92ebdb822a8d762099bb4236cda008c43b5c31f8` 正常追加提交，未 reset/amend/main。
+源码和新测试提交为 `8f3c11812de71ec7e26277c04412d2578469a344`，其直接父提交是92eb。
+本段之前的报告正文仅由冻结 web 锁内 Prettier **3.10.1** 机械排版，语义及旧失败
+完整保留；格式化后与独立提案 `author-report.prettier.md` 逐字节相同，证明见本轮
+`report-mechanical-proof.json`。本次没有重新解释或覆盖独立报告的结论。
+
+已完整读取独立 `/tmp/phase2-b1-independent-92ebdb8/review.md` 的发现、并发前提、
+有限保证、命令附录和全部原失败/修正证据。独立审查亲跑原专项89、四目录加规则2885
+和独立30通过，但另有有条件P2关闭缺陷R1及P3格式失败R2，原轮不能当整卡无阻塞。
+这些数量归属原独立审查者；本段后面的新执行记录属于作者本轮，不能相互冒称。
+
+本轮所有新脚本、环境、缓存、输入副本、SQLite/帧和命令日志只写
+`/tmp/phase2-b1-close-fix-92ebdb8/`（下称 F）。`F/commands/*.json` 逐条保存真实
+argv数组、cwd、开始时完整HEAD、exit、单调wall及隔离环境；同名log保存原始输出。
+`command-index.json` 为索引，`final-receipt.json` 为包含完整本报告的最终精确tip、
+父链、clean、门槛结果和保护汇总，`approved-blobs.json` 为三条授权路径的mode/blob。
+最终SHA由该回执记录，不在报告内部自引用自身提交。
+
+先保留并复现原失败。将独立 `test_shutdown_regression.v1.txt` 字节不变复制为
+`F/mapped/test_shutdown_regression.py`，仅把同目录 conftest 的工作区路径机械映射到
+本作者工作区；原测试输入与核心 `assert results==[None,None],results` 一字未改。
+在旧clean92eb上亲跑 `original-core-92eb`，exit1，原样得到
+`[RuntimeError('dictionary changed size during iteration'), None]`。这是实际公开
+create_app唯一hub排空await与首次另一局准入的竞态，没有私有篡改或B2驱动前提。
+
+独立后添诊断原件的成功后SELECT会自然遇到已关闭连接，因此只在F新副本中安全捕获
+sqlite3.ProgrammingError并记录closed，再以真实独立进程检查runner_lease。改动仅为
+诊断，逐行diff见 `commands/diagnostic-adaptation-diff.log`，核心原断言原样保留。
+同一诊断在旧92eb仍exit1，记录 connection_open=true、lease_after_close=blocked；
+工作树修复后核心副本和诊断副本均通过，诊断为 connection_closed=true、lease为
+acquired。旧输入、旧失败日志、独立原件均未改；后续精确新tip还会以相同副本执行。
+
+R1修复仅改既有 server/runtime_registry.py。状态从开放单向进入 closing，再进入
+closed；首次close在第一个await前设置关闭准入标志，registry.game、session和
+bind_hub都拒绝，包括缓存局与首次另一局，不再在排空窗口主动接纳新runtime。
+实例专用关闭锁序列化并发close，进入后再次检查closed，故后到的close和重复close
+共享安全结果；该锁不取代或嵌套任何PlayerTools/引擎执行锁。通知仍按原公开drain
+在所有工具/引擎锁外等待，未改冻结通知队列或生命周期/预算契约。
+
+取消close或取消正在等关闭锁的调用者，不重开准入、不回滚关闭意图，不取消已启动
+通知；持锁者正常退出该次等待后释放专用关闭锁，真实连接与runner_lease仍由运行时
+持有，可由下一次close继续排空。一个并发等待者取消不取消另一个关闭任务；全部
+等待者取消也可重试。成功路径先真正关闭SQLite连接，再释放runner_lease，最后
+标记closed；三步间没有await，不提前释放租约或把未完成状态标为关闭。
+
+可信关闭前提明确如下：调用方必须先停止持续产生业务调用，排干所有已准入的入口，
+包括已经取得或仍等待工具锁的HTTP/MCP/进程内调用以及手动控制，再调用close；
+已提交的有限完成通知可由close按原drain接口收尾。registry准入门不能追溯撤销
+此前交出的GameRuntime、PlayerSession或裸engine引用，它们在连接实际关闭前仍可能
+直接提交，持有这些引用的可信调用方同样必须遵守停止写入/排干入口的前提。
+本修复不自动等待这些业务任务、不探查私有锁、不强杀或取消BaseAgent，不提供任意
+仍运行写者/无限阻塞回调下的原子关闭。原独立观测的AfterCommit主动抛CancelledError、
+停机/进程崩溃及有限通知保证保持原归属，本轮没有修改其契约或冒称永不漏发。
+
+新增 `tests/server/test_runtime_close.py` 七个必要邻界均在真实SQLite和create_app
+实际唯一hub上执行。只门控真实ASGI导演send的时点，放行后仍经过生产SyncHub、
+SocketSender和Starlette WebSocket发送完整帧，逐字典对齐持久SQL事件，不以成功桩
+代替扇出；连接关闭后用新的可信已有库连接验证SQL未丢，再以独立进程见证lease
+acquired。覆盖关闭排空时首次读另一局及session拒绝、双并发/重复close、单个close
+取消后准入持续封闭与租约保留可重试、并发等待者取消、全部等待者取消，以及已暴露
+session的已开始调用由可信上层先await完再关闭。最后一项还验证关闭后旧session领域
+拒绝、旧engine因真实连接关闭而ProgrammingError，均没有自行重开连接能力。
+
+作者本轮工作树已亲跑：新关闭7通过、原核心和安全诊断2通过、字节不变的原独立
+30通过、rules/layering42通过、ruff与mypy通过。这些工作树记录开始HEAD仍为92eb，
+并不冒称旧clean源码成功；仅前述显式旧clean复现发生于修改之前。最终含完整报告tip
+将另外亲跑原核心/诊断、新7、原独立30、原专项89、四目录加rules/layering、格式、
+ruff、mypy、锁内Prettier和diff，以F最终回执为实测完成事实。旧92eb的作者默认
+**4691 passed / 65 deselected** 仅按原证据诚实复用，本轮不重跑或宣称新tip默认实跑。
+
+R2旧clean报告的Prettier --check exit1也在F亲跑保留。F中只复制原冻结web的
+package.json/package-lock.json，独立npm ci --ignore-scripts装配工具，确认Prettier
+为3.10.1，再用该工具机械格式化本卡报告和追加文字，最终--check必须通过；未修改
+web/锁或用独立提案覆盖旧报告全文。`report-original-formatted.md` 保留追加前的机械
+格式化正文，静态检查逐字节核对其仍为最终报告前缀，并核对原独立30及核心副本hash。
+
+保护从修改前建立：原独立32根295027项与其旧manifest逐项一致；另完整加入独立审查
+自身目录，F本轮初始共33根337353项，manifest SHA256为
+`fa7e87e8dc91a71d349dac7f9d227867e0396448246bbe86d3226ecd96d10f70`。
+旧32根包含本作者工作区，因此最终检查明确只允许此次授权的registry.py、本卡报告、
+新增test_runtime_close.py及必要父目录元数据变化，不把这些授权源码编辑伪称零变化；
+其它508个92eb tracked mode/blob逐项保护，旧证据目录、来源和新增独立报告原件全树
+保持。详细差异分类、前后hash和三生成物与92eb/816字节保护见F的protection、static
+及最终回执。engine队列/helper、_lease工厂、根/app元数据和原89测试文件全部保持
+92eb blob；GameRuntime与Registry未改方法另以AST逐项等价核验。
+
+复跑入口为F中的 `reproduce.py`，传入全新输出目录和已有最终tip checkout；它复制
+本轮已映射输入、建立独立环境与缓存，执行上述定向门槛及锁内Prettier，保存全部
+argv/cwd/HEAD/exit/wall，不复用旧输出或清理旧资源。诊断适配diff和原断言hash均单列。
+本轮不写main、Q026/中央文档、agents/store或其它冻结路径，不push/PR/helper/GUI、
+唤醒代理、探测旧库锁、付费或真实供应商/live/slow/perf，不夹B2/C/serve。
+作者只提交定向修复供原独立审查者复验，不自行宣布R1/R2独立关闭或Gemini最终认可。
