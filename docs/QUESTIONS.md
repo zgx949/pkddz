@@ -268,3 +268,21 @@ def load_dealset(path) -> DealSet
 CLI：`pkddz dealset create --seed <str> --count <n> [--out-dir <dir>]`，
 默认 `data/dealsets`，允许新增 `--out-dir` 供测试，输出 dealset_id 和路径。
 不做 T-14 轮座、T-08 存库，不决定 Q-001 的正式牌组数；05 不改。
+
+## Q-009 [T-13] 确定性发牌单行 S311 豁免
+
+**架构师裁决：2026-11-28，批准。** 来源：`/Users/lefthand/.orca/bots/bot/q009-s311-ruling.md`，
+由协调者授权中央文档 worker 集中登记。
+
+仅允许 `tournament/dealset.py` 中 `rng = random.Random(seed)` 这一行添加：
+
+```python
+# noqa: S311  确定性比赛发牌，非密码学用途（Q-008/Q-009）
+```
+
+Q-008 要求同种子可复现，`SystemRandom` 不能播种，会破坏契约；此随机数不用于令牌、
+密钥或任何安全决策。不得修改全局 ruff 配置、添加 `per-file-ignores`，或用别名/动态
+调用绕过规则；Q-008 算法保持。
+
+范围仅此发牌一行。未来 token、request_id、player_token 一律用 `secrets`（05 §4.1），
+任何新的 S311 仍需单独申请；不修改 05 或其他安全用途。
