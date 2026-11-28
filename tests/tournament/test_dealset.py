@@ -368,7 +368,7 @@ def test_cli_reports_output_io_error(tmp_path: Path) -> None:
     [
         ("version", 0, __version__),
         ("run", 2, "T-15"),
-        ("stats", 2, "T-16"),
+        ("stats", 2, "统计参数无效"),
         ("export", 2, "T-08"),
         ("serve", 2, "T-22/T-24"),
     ],

@@ -13,6 +13,13 @@ from typing import Annotated
 import typer
 
 from pkddz import __version__
+from pkddz._stats_cli import (
+    DEFAULT_BOOTSTRAP,
+    StatsCommand,
+    StatsFormat,
+    StatsRequest,
+    show_stats,
+)
 from pkddz.tournament import canonical_bytes, create_dealset, dealset_id, run_file
 
 app = typer.Typer(help="AI 斗地主 3D 擂台", no_args_is_help=True)
@@ -81,10 +88,44 @@ def run(
         raise typer.Exit(code=1)
 
 
-@app.command()
-def stats() -> None:
-    """输出榜单（T-16）。"""
-    _todo("T-16")
+@app.command(cls=StatsCommand)
+def stats(  # noqa: PLR0913 Typer声明式CLI七选项，立即封装StatsRequest（Q-023）
+    track: Annotated[str, typer.Argument(help="赛道 ID。")],
+    *,
+    compare_with: Annotated[
+        str | None, typer.Option(help="仅比较双方完整牌组。 ")
+    ] = None,
+    seed: Annotated[
+        int, typer.Option(help="牌组 bootstrap 固定整数种子。 ")
+    ] = DEFAULT_BOOTSTRAP.seed,
+    resamples: Annotated[
+        int,
+        typer.Option(
+            min=DEFAULT_BOOTSTRAP.resamples, help="牌组 bootstrap 次数，至少 5000。"
+        ),
+    ] = DEFAULT_BOOTSTRAP.resamples,
+    database: Annotated[
+        Path | None, typer.Option(help="现有 SQLite 文件，只读。 ")
+    ] = None,
+    data_root: Annotated[
+        Path, typer.Option(envvar="PKDDZ_DATA_ROOT", help="运行数据根目录。 ")
+    ] = Path(),
+    output_format: Annotated[
+        StatsFormat, typer.Option("--format", help="输出格式。 ")
+    ] = StatsFormat.MARKDOWN,
+) -> None:
+    """输出完整六轮座正式榜单；默认读取数据根下 data/pkddz.sqlite3。"""
+    show_stats(
+        StatsRequest(
+            track,
+            compare_with,
+            seed,
+            resamples,
+            database,
+            data_root,
+            output_format,
+        )
+    )
 
 
 @app.command()
