@@ -7,7 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from pkddz.tts.base import SpeechAudio, SynthesisError, TTSError, validate_speech
+from pkddz.tts.base import (
+    SpeechAudio,
+    SynthesisError,
+    TTSError,
+    encode_text,
+    validate_speech,
+)
 from pkddz.tts.cache import cached_audio
 
 DEFAULT_TIMEOUT_S = 30.0
@@ -26,8 +32,10 @@ class ProcessRunner(Protocol):
 async def run_say(command: tuple[str, ...], *, text: str, timeout_s: float) -> None:
     """执行本地命令；缺失、超时、非零退出转为 SynthesisError。
 
-    取消与超时均终止并回收子进程；错误不回显台词或进程标准错误。
+    编码在启动前完成；任何启动后的退出路径均回收子进程。
+    错误不回显台词或进程标准错误。
     """
+    payload = encode_text(text)
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
@@ -38,21 +46,22 @@ async def run_say(command: tuple[str, ...], *, text: str, timeout_s: float) -> N
     except OSError as error:
         raise SynthesisError("无法启动本机 say，请检查系统命令是否可用") from error
     try:
-        await asyncio.wait_for(process.communicate(text.encode("utf-8")), timeout_s)
+        await asyncio.wait_for(process.communicate(payload), timeout_s)
     except TimeoutError as error:
-        await _stop(process)
         raise SynthesisError("本机 say 合成超时") from error
-    except asyncio.CancelledError:
+    except OSError as error:
+        raise SynthesisError("本机 say 通信失败") from error
+    finally:
         await _stop(process)
-        raise
     if process.returncode != 0:
         raise SynthesisError(f"本机 say 合成失败，退出码 {process.returncode}")
 
 
 async def _stop(process: asyncio.subprocess.Process) -> None:
-    if process.returncode is None:
-        with suppress(ProcessLookupError):
-            process.kill()
+    if process.returncode is not None:
+        return
+    with suppress(ProcessLookupError):
+        process.kill()
     await process.communicate()
 
 

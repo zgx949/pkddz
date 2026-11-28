@@ -52,6 +52,16 @@ class TTSProvider(Protocol):
 
 
 def validate_speech(text: str, voice_id: str) -> None:
-    """拒绝空白台词或含 NUL 的输入，失败抛 TTSError。"""
+    """拒绝空白、NUL 或不可编码为 UTF-8 的输入，失败抛 TTSError。"""
     if not text.strip() or "\0" in text or "\0" in voice_id:
         raise TTSError("台词不能为空，台词及音色标识不能包含 NUL")
+    encode_text(text)
+    encode_text(voice_id)
+
+
+def encode_text(text: str) -> bytes:
+    """在启动进程前编码文本，孤立代理字符转为 TTSError。"""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise TTSError("台词及音色标识必须可编码为 UTF-8") from error
