@@ -1394,3 +1394,33 @@ T-20 的 `base.py`、`agent_types.py` 等文件，不改 05 版本/内容、06�
 外部 wire，不授任何业务 main 许可。中央仅在本文件末尾追加内部登记；审查报告与证据
 置于 `/tmp/central-q024-prepare/`，不写 tracked 报告或 PROGRESS。以后正式合入仍限本
 单文件，最终进度由 Orca 事项记录，不据本裁决扩大范围或替代 T-21 代码验收。
+
+## Q-025 [Stage/Show] 覆盖发布代次、同代事实刷新与完整覆盖重编译
+
+**状态：第一阶段 F1 + G2 仅获独立分支实现授权，尚未代码终审或合入；不授 main 租约。**
+唯一来源 Gemini 响应 `msg_a0c2b8b615f1`（答请求 `msg_67b1a9ea8dad`），
+时间 **2026-11-28T19:26:14Z（Asia/Shanghai 为 2026-11-29）**，完整归档
+`/Users/lefthand/.orca/bots/bot/gemini-stage-refresh-overrides-ruling.md`。
+以下为内部契约登记，不表示相关实现已完成或通过验收。
+
+**F1：`Timeline.rev` 仅表示覆盖发布代次。** `rev=1` 是无覆盖文件的基础编译；
+每次成功发布完整覆盖文件产生 `rev=base_rev+1`。实时事件允许同 `(game_id, rev)`
+追加为单调增长的新不可变事实前缀，不因事件追加递增 rev。舞台须原地刷新当前同 pair：
+以 clips 中最大 `event_seq` 为 `maxEventSeq`（空集为 -1），拒绝更低水位的旧回包，
+相同水位且结构相同的内容为 no-op；bridge 缓存和 StageSync 均须防回滚、去重。
+刷新不重置时钟、不进入 loading、不新增 ready、不改变播放/暂停状态，仅按当前时钟重绘。
+选局和选 rev 仍由 WS 独占，`postMessage` 不能切局或切 rev；既有安全校验保持，
+WS / `postMessage` 协议形状零改变，不升 `05-interfaces.md` 版本。
+
+**G2：公开 `show.apply_overrides(..., *, expected_base_rev: int = 1)` 完整覆盖多代契约。**
+严格要求 `type(expected_base_rev) is int` 且值 >= 1，拒绝 bool、0、负数及其他无效类型；
+`overrides.base_rev` 必须与之匹配，无效值或版本不匹配均抛 `TimelineError`。版本校验与原始 events 的
+targets 校验均须在调用 TTSProvider 前完成。默认仍拒绝 `base_rev=2`；显式传入
+`expected_base_rev=2` 才可将 `base_rev=2` 完整编译为 `rev=3`。每代始终从不可变原始
+events 和本次完整 overrides 重编译，编译 rev 为 `overrides.base_rev+1`，不叠加已覆盖
+Timeline、不私改顶层 rev。T-24 现有锁内冲突检查、CAS/版本核验和原子发布本阶段无需修改。
+
+**授权与后续边界：** 第一阶段仍须独立复验与 Gemini 代码终审后另行批准合入；
+第二阶段 G1 生产装配与 G3 动态媒体注册尚未授权编码，不将后续方向登记为已实现规范。
+本次中央仅在本文件末尾追加内部 Q 号，不改 05/06、机器 Schema、PROGRESS 或业务文件；
+登记本身不批准实现、不授 main 租约，也不宣称 M5 完成。
