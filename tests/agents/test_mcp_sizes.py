@@ -216,3 +216,28 @@ async def test_tcp_large_utf8_keeps_unknown_semantics_and_later_tools(
         rules = await session.call_tool("get_rules", {})
         assert not rules.is_error
     assert "雪😀" not in server_log(caplog)
+
+
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
+@pytest.mark.parametrize("method", ["x", "雪", "unregistered/" + "u" * 40])
+@pytest.mark.parametrize("order", ["alias-only", "matched-first", "mismatched-first"])
+async def test_diagnostic_alias_never_repairs_original_routing_mismatch(
+    player, path, method, order
+):
+    transport = (path, "modern")
+    label = "_"
+    if len(method) > 23:
+        label = "pkddz/unsupported-method"
+    async with size_clients(player) as pair:
+        headers, body = await size_request(pair[0], transport, "request", method)
+        headers.pop("mcp-method", None)
+        routing = [("mcp-method", label)]
+        # 原始非ASCII method无可匹配的HTTP头，仍对照原生缺省/不匹配策略。
+        if order == "matched-first" and method.isascii():
+            routing.insert(0, ("mcp-method", method))
+        elif order == "mismatched-first" and method.isascii():
+            routing.append(("mcp-method", method))
+        raw = json.dumps(body, ensure_ascii=False).encode()
+        raw += b" " * (player.mcp.manager.max_request_body_size - len(raw))
+        await compare_wire(pair, transport, [*headers.items(), *routing], raw)
+    free_game(player)

@@ -335,8 +335,13 @@ def _routing_header(
     item: tuple[bytes, bytes], method: str, label: str
 ) -> tuple[bytes, bytes]:
     key, value = item
-    if key.lower() == b"mcp-method" and value.decode("latin-1") == method:
+    if key.lower() != b"mcp-method":
+        return item
+    if value.decode("latin-1") == method:
         return key, label.encode()
+    if value == label.encode():
+        # 原本不匹配的路由不能因正文换标签而意外匹配，仍交SDK按原策略拒绝。
+        return key, b"pkddz/mismatched-method"
     return item
 
 
