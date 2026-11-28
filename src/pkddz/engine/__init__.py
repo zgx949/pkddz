@@ -27,6 +27,11 @@ from pkddz.engine.events import (
     TurnSuspendedPayload,
     WireMove,
 )
+from pkddz.engine.observation import (
+    ObservationError,
+    build_observation,
+    build_referee_view,
+)
 from pkddz.engine.state import FoldError, GameState, GameStatus, apply, fold
 
 __all__ = [
@@ -48,6 +53,7 @@ __all__ = [
     "GameForfeitedPayload",
     "GameState",
     "GameStatus",
+    "ObservationError",
     "Seat",
     "ToolCalled",
     "ToolCalledPayload",
@@ -59,5 +65,7 @@ __all__ = [
     "TurnSuspendedPayload",
     "WireMove",
     "apply",
+    "build_observation",
+    "build_referee_view",
     "fold",
 ]
