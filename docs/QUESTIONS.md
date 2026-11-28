@@ -578,6 +578,32 @@ item17 `e318` / `e321` 明确默认继续/继续，由协调者转交；旧未�
   Q-016 仍只是已登记的内部默认，不扩 wire、不改 05；Q-017 的确切 overlay 形状仍待答。
   T-27 尚未获最终认可，不在前四项认可或本次 T-06/T-11 默认授权范围内。
 
+**新增 Gemini 精确队列认可（2026-11-28）：** 架构师裁决 `msg_57070fea478a`
+（答复请求 `msg_902d753afafc`）B/C/D 明确技术认可并批准本地串行队列，依次为：
+
+| 顺序 | 任务 | 架构师只读核对的精确目标 |
+|---|---|---|
+| 1 | T-12 | `4d50718c1e0f6bafea25f4de2d6696fc219d079c` |
+| 2 | T-19 | `6c69e06d9b6f0c51e74013d476dfc52d8fc62b55` |
+| 3 | T-20 | `2f4097264735a347384b41f25d14506bbdb53b9c` |
+
+这是队列许可，不是三卡已合入；架构师基于只读 diff/实现核查与独立报告作出判断，
+未亲跑测试。逐支仍须对齐届时最新 main、真实专属验收与检查，由协调者授唯一租约后
+本地串行合入，不 push/PR；本次中央文档 worker 无 main 租约，不写 PROGRESS、不合 main。
+T-12 原 `d089f55` 的 10,000 局慢测仅在源码/测试/配置/锁文件依赖树等价时沿用，
+不得声称在新文档 tip 重跑。T-20 的内部 `engine/budget.py` 有限计时扩展获实质批准；
+rebase 至含 T-12/T-19 的 main 后及合入 main 后，须额外验证
+`tests/engine/test_budget.py`、`test_budget_retry.py`、`test_budget_timing.py`（均在同目录），
+以及 `tests/agents/bots`、`tests/engine/test_recovery.py`，证明旧 API 与恢复路径兼容。
+
+**T-20 费用完整性的架构强约束：** 后续 T-15 赛事调度和费用上限检查必须显式检查
+`cost_complete` 并 fail-closed。未知 usage 保持 `accounting.complete=false`、
+`exact_cost_usd=null`、`cost_complete=false`；兼容标量 `cost_usd=0` 不能被当作已知零费用。
+成功缺 usage 须暂停并阻断盲 resume；不将单实例、单 asyncio、每局每座位的交付扩大为
+真实 SDK/网络/MCP/T-21、跨进程 pending 恢复或赛事全局总额已完成。
+同消息 A 仅为 Q-017 外部字段许可；T-25 代码尚未完成/获准合入，须待批准文档落盘后
+完成标准出口、真实验收和独立审查，不借 B/C/D 的队列许可放行。
+
 ## Q-015 [T-11] 预算分项、平台失败退还与暂停幂等边界
 
 **原待答状态（历史）：待 Claude 答复，无新裁决。** 2026-11-28，协调者补充登记消息
@@ -726,7 +752,11 @@ core、events/state/observation/store，当时尚未实现以下待定语义；�
 
 ## Q-017 [T-25] overlay 完整快照的 payload 字段级形状
 
-**状态：待 Claude 答复，建议未批准。** 2026-11-28，来源为 T-25 原 ask
+**状态：已由 Gemini 架构师明确裁决，本次同步至 05 v0.4（2026-11-28）。**
+批准来源为 `msg_57070fea478a`（答复请求 `msg_902d753afafc`）A；仅批准外部字段冻结
+及中央文档最小补丁，不表示 T-25 代码已完成、已验收或获准合入。
+
+**原待答登记（历史，以下问题及建议不是当前状态）：** 2026-11-28，来源为 T-25 原 ask
 `msg_d76ae7cbab5f` 及协调者转交；收到真正答复后再更新，不以默认继续指令冒充字段冻结。
 
 **已知契约与缺口：** 05 §5 要求 overlay payload 为完整牌桌快照，包含三家手牌文本、
@@ -744,3 +774,44 @@ core、events/state/observation/store，当时尚未实现以下待定语义；�
 视觉，audio/subtitle 保持原速及真实长度，后续片段顺延；`set_taunt` 通过注入 provider
 重合成。此处仅登记协调者内部默认，不改 audio payload，不代替本问题的字段级冻结，
 不宣称 T-25 已完成。
+
+**本次明确字段裁决（以 05 v0.4 §5 为标准出口）：**
+
+1. overlay payload 必含且仅含 `status`、`landlord_seat`、`turn_id`、`seat`、`hands`、
+   `cards_left`、`last_move`、`scores` 共 8 字段，禁止额外字段；不直接输出 RefereeView，
+   不含 card IDs、`deal_id`/seed、配置或 `history`。
+2. `status` 复用既有 `GameStatus.value` 六个大写值：`CREATED`、`DEALT`、`PLAYING`、
+   `SUSPENDED`、`FINISHED`、`FORFEITED`。已核对实际枚举与状态折叠，无字段值/语义冲突。
+   `landlord_seat` 是非 null 的整数座位 0/1/2，正式赛固定为 0。
+3. `turn_id` 仅在 `PLAYING` 且 `turn_open=True`、以及保留原开放回合的 `SUSPENDED`
+   为非负整数；`seat` 同时为当前/暂停行动座位 0/1/2。两字段严格同为非空或同为 null；
+   `CREATED`、`DEALT`、`PLAYING` 回合间隙、`FINISHED`、`FORFEITED` 均为 null。
+   不用 `seat` 表示判负责任方。
+4. `hands` / `cards_left` 均为非 null 字典，必含且仅含字符串 seat 键 `"0"`、`"1"`、`"2"`。
+   手牌按 §1 点数升序、单张一字符；空手必须为 `""`，不能用 `"PASS"`。
+   张数为非负整数，恒等于手牌字符数。`CREATED` 三家空手、零张，由 status 与终局区分。
+5. `last_move` 为 null 或仅含 `seat` 和嵌套 `move` 的对象；move 复用既有四字段 WireMove，
+   不平铺、不加字段。只表示当前待压制的最近非 PASS 动作，单 PASS 不覆盖，连续两 PASS
+   清空；发牌前、开局首出前也为空。暂停/两种终局原样保留彼时待压制动作，正常 FINISHED
+   保留制胜非 PASS；暂停/判负若在首出或牌轮清空后则为空。
+6. `scores` 为按 seat 顺序的三个整数正式分，非终局固定 `[0, 0, 0]`，终局直接取
+   GameFinished/GameForfeited 的 scores；正式赛地主 ±2、农民各 ∓1、零和。不混表演分，
+   未来展示表演分/倍数须另行升版本增加独立具名字段。
+7. overlay 轨从 0 全覆盖至最终 duration_ms，start 严格有序、相邻首尾相接、不重叠、无间隙；
+   零时长时间轴保留唯一 `start_ms=0, duration_ms=0` 初始快照。按左闭右开区间求值，
+   `t == timeline.duration_ms` 命中末段，任意前后 seek 唯一还原快照。所有覆盖编辑顺延/改时后
+   同步重算 overlay duration，继续保持首尾/连续不变式。
+
+**内部时序确认：** Gemini 明确确认原协调者默认无冲突，直接沿用
+`think_ms = clamp(1000 * ln(1 + real_ms / 1000), 800, 3000)`（输出毫秒）；slowmo 仅视觉，
+audio 原速、subtitle 保持真实语音时长，后续片段顺延。`set_taunt` 经注入 provider 重合成；
+不新增 `audio.rate`。既有 export 的音频 duration 等于 SpeechAudio duration、字幕位于
+同事件同座位音频区间的约束保留，不借本记录修改其它轨道或 overrides 字段。
+
+**落盘与验证边界：** 05 只将标题 v0.3 升至 v0.4，并扩展 §5 原 overlay 条目；
+§1–4/§6–7、其它轨道/overrides 及 02/03/04/06、业务/测试/config 均不改。
+裁决原示例王炸 `main_rank=13` 纠正为既有 Q-004 的 14，不修改规则；不复制原有时码空隙
+和不符 20/17/17 的发牌文本。新完整示例由真实类型化事件经状态折叠生成，八段连续覆盖
+0–6400ms，含 CREATED、DEALT、活动回合、PLAYING 间隙、暂停/恢复及 FORFEITED；另给零时长
+CREATED 独立时间轴。已独立核验 JSON 可解析、8 字段/类型/len/非 PASS/正式分及 54 张物理牌。
+T-25 作者待本批准文档落盘后才按标准出口实现，仍须真实验收、独立审查及后续架构把关。

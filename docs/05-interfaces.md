@@ -1,4 +1,4 @@
-# 05 接口契约（v0.3）
+# 05 接口契约（v0.4）
 
 > 本文档是编码 agent 必须遵守的**字段级契约**。修改需经架构师批准并升版本号。
 > 所有 JSON 字段使用 snake_case；时间单位毫秒；牌面编码见 §1。
@@ -188,7 +188,241 @@ player_token：`secrets.token_urlsafe(32)`，库中只存 SHA-256；与 (game_id
 ```
 
 - `track` 枚举：`camera`, `anim:0|1|2`, `fx`, `overlay`, `subtitle`, `audio:0|1|2`, `sfx`, `pause`（解说留白）。
-- `overlay` 片段的 payload 是该时刻的完整牌桌快照（三家手牌文本、剩余张数、上一手、比分），便于 `evaluate` 做纯函数求值。
+- `overlay` 片段的 payload 是该时刻的完整牌桌快照，供 `evaluate` 纯函数求值。
+
+**overlay payload（v0.4，Q-017）：** 依据 Gemini 架构师裁决
+`msg_57070fea478a`（答复请求 `msg_902d753afafc`）A，固定以下 **8 个字段，禁止额外字段**；
+不包含具体 card IDs、`deal_id`/seed、裁判配置或 `history`。
+
+| 字段 | JSON 类型 | 语义与空值规则 |
+|---|---|---|
+| `status` | `"CREATED" \| "DEALT" \| "PLAYING" \| "SUSPENDED" \| "FINISHED" \| "FORFEITED"` | 原样复用既有 `GameStatus.value`，不新增状态。 |
+| `landlord_seat` | `0 \| 1 \| 2`（整数，非 null） | 地主座位；正式赛固定为 `0`，与 `Dealt.landlord_seat` 和 `RefereeView.landlord_seat` 一致。 |
+| `turn_id` | 非负整数或 `null` | 仅 `PLAYING` 且 `turn_open=True`（`TurnStarted` 后、`ActionPlayed` 前），以及保留该回合的 `SUSPENDED` 非空；`CREATED`、`DEALT`、`PLAYING` 回合间隙及两种终局均为 `null`。 |
+| `seat` | `0 \| 1 \| 2 \| null`（非空时为整数） | 当前活动或被暂停的行动座位；与 `turn_id` 严格同为非空或同为 `null`。判负责任方不复用此字段。 |
+| `hands` | `{"0": str, "1": str, "2": str}` | 非 null，必含且仅含字符串键 `"0"`、`"1"`、`"2"`；值为 §1 点数升序、每张一字符的规范文本。空手为 `""`，绝不为 `"PASS"`；`CREATED` 三家均为 `""`。 |
+| `cards_left` | `{"0": int, "1": int, "2": int}` | 非 null，必含且仅含上述三个字符串键；值为非负整数，恒有 `cards_left[k] == len(hands[k])`；`CREATED` 均为 `0`。 |
+| `last_move` | `null` 或 `{"seat": 0 \| 1 \| 2, "move": Move}` | 外层仅 `seat`、`move`；内层嵌套复用 §2 四字段 Move（既有 `WireMove`）：`kind`、`main_rank`、`length`、`text`，禁止额外字段。保留规则见下文。 |
+| `scores` | `[int, int, int]` | 非 null、固定长度 3，按 `[seat0, seat1, seat2]` 排列的本局正式分；非终局固定 `[0, 0, 0]`，终局直接取终局事件 `scores`。 |
+
+`last_move` 唯一表示当前牌轮**待压制的最近非 PASS 动作**，与 `GameState.last_move` /
+`last_seat` 及玩家观测中待压制牌面的语义一致；`move.kind` 绝不为 `"pass"`。
+单次 PASS 由既有对应 `audio:<seat>` / `subtitle` / `anim:<seat>` 表达，不覆盖待压制牌面。
+发牌前、发牌后开局首出前、连续两家 PASS 清空牌轮后为 `null`；`SUSPENDED`、`FINISHED`、
+`FORFEITED` 原样保留彼时状态的待压制动作（若彼时已清空则为 `null`）。正常 `FINISHED`
+必保留制胜非 PASS 动作。王炸仍遵守已冻 Q-004：`main_rank=14`、`length=1`、`text="XD"`。
+
+`CREATED` 的三家空手/零张与终局空手由 `status` 区分；未结分与终局分亦由 `status` 区分。
+正式赛终局为地主 ±2、农民各 ∓1、零和；`scores` 不包含也不混用表演分。未来表演分/倍数
+如需展示，须另行升版本增加独立具名字段，不覆写本字段的正式分语义。
+
+**overlay 连续覆盖与 seek 不变式：**
+
+1. 全覆盖、零间隙、不重叠：按 `start_ms` 严格有序，首段 `start_ms == 0`；相邻两段
+   满足 `prev.start_ms + prev.duration_ms == next.start_ms`，末段结束等于时间轴
+   `duration_ms`。整条时间轴 `duration_ms == 0` 时，仍保留唯一一条
+   `start_ms=0, duration_ms=0` 的初始快照，使 `t=0` 可求值。
+2. `evaluate(timeline, t)` 在 `t ∈ [0, duration_ms]` 唯一命中快照；通常按左闭右开
+   `[start_ms, start_ms + duration_ms)` 匹配，`t == timeline.duration_ms` 特别命中末段。
+   任意向前/向后 seek 均只依赖命中的完整快照，不依赖播放历史。
+3. 经 `insert_pause`、`slowmo`、`set_think_ms`、`set_taunt` 等所有覆盖编辑顺延/改时后，
+   同步重算 overlay 各段 `duration_ms`，保持首段起于 0、相邻连续、末段止于最终
+   `duration_ms`；其它轨道与覆盖文件的既有字段定义保持不变。
+
+**完整最小 overlay 轨示例：** 下列八段依次对应 `GameCreated`、`Dealt`、
+`TurnStarted`、`ActionPlayed(XD)`、`TurnStarted`、`TurnSuspended`、`TurnResumed`、
+`GameForfeited` 的完整事件前缀；每段 800ms，覆盖 `[0, 6400]`，无省略的中间快照。
+这是仅含 overlay 的最小时间轴，不表示 T-25 编译器已实现。发牌为真实可分配的 54 张牌，
+手牌字符数为 20/17/17；地主打出王炸后为 18/17/17。终局为座位 1 超时判负，保留王炸，
+不把暂停或终局的行动座位误当责任座位。
+
+```json
+{
+  "game_id": "g_overlay_minimal",
+  "rev": 1,
+  "duration_ms": 6400,
+  "seats": [
+    {"seat": 0, "agent_id": "agent0", "display_name": "Agent 0", "character": "vroid_0", "voice": "tingting"},
+    {"seat": 1, "agent_id": "agent1", "display_name": "Agent 1", "character": "vroid_1", "voice": "tingting"},
+    {"seat": 2, "agent_id": "agent2", "display_name": "Agent 2", "character": "vroid_2", "voice": "tingting"}
+  ],
+  "clips": [
+    {
+      "id": "e0:overlay",
+      "event_seq": 0,
+      "track": "overlay",
+      "start_ms": 0,
+      "duration_ms": 800,
+      "payload": {
+        "status": "CREATED",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {"0": "", "1": "", "2": ""},
+        "cards_left": {"0": 0, "1": 0, "2": 0},
+        "last_move": null,
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e1:overlay",
+      "event_seq": 1,
+      "track": "overlay",
+      "start_ms": 800,
+      "duration_ms": 800,
+      "payload": {
+        "status": "DEALT",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {"0": "333344445555666677XD", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 20, "1": 17, "2": 17},
+        "last_move": null,
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e2:overlay",
+      "event_seq": 2,
+      "track": "overlay",
+      "start_ms": 1600,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 1,
+        "seat": 0,
+        "hands": {"0": "333344445555666677XD", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 20, "1": 17, "2": 17},
+        "last_move": null,
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e3:overlay",
+      "event_seq": 3,
+      "track": "overlay",
+      "start_ms": 2400,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {"0": "333344445555666677", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 18, "1": 17, "2": 17},
+        "last_move": {"seat": 0, "move": {"kind": "rocket", "main_rank": 14, "length": 1, "text": "XD"}},
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e4:overlay",
+      "event_seq": 4,
+      "track": "overlay",
+      "start_ms": 3200,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 2,
+        "seat": 1,
+        "hands": {"0": "333344445555666677", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 18, "1": 17, "2": 17},
+        "last_move": {"seat": 0, "move": {"kind": "rocket", "main_rank": 14, "length": 1, "text": "XD"}},
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e5:overlay",
+      "event_seq": 5,
+      "track": "overlay",
+      "start_ms": 4000,
+      "duration_ms": 800,
+      "payload": {
+        "status": "SUSPENDED",
+        "landlord_seat": 0,
+        "turn_id": 2,
+        "seat": 1,
+        "hands": {"0": "333344445555666677", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 18, "1": 17, "2": 17},
+        "last_move": {"seat": 0, "move": {"kind": "rocket", "main_rank": 14, "length": 1, "text": "XD"}},
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e6:overlay",
+      "event_seq": 6,
+      "track": "overlay",
+      "start_ms": 4800,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 2,
+        "seat": 1,
+        "hands": {"0": "333344445555666677", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 18, "1": 17, "2": 17},
+        "last_move": {"seat": 0, "move": {"kind": "rocket", "main_rank": 14, "length": 1, "text": "XD"}},
+        "scores": [0, 0, 0]
+      }
+    },
+    {
+      "id": "e7:overlay",
+      "event_seq": 7,
+      "track": "overlay",
+      "start_ms": 5600,
+      "duration_ms": 800,
+      "payload": {
+        "status": "FORFEITED",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {"0": "333344445555666677", "1": "7788889999TTTTJJJ", "2": "JQQQQKKKKAAAA2222"},
+        "cards_left": {"0": 18, "1": 17, "2": 17},
+        "last_move": {"seat": 0, "move": {"kind": "rocket", "main_rank": 14, "length": 1, "text": "XD"}},
+        "scores": [2, -1, -1]
+      }
+    }
+  ],
+  "markers": []
+}
+```
+
+**零时长初始特例（独立时间轴）：** 仅有 `GameCreated`，尚未发牌。
+
+```json
+{
+  "game_id": "g_overlay_created",
+  "rev": 1,
+  "duration_ms": 0,
+  "seats": [
+    {"seat": 0, "agent_id": "agent0", "display_name": "Agent 0", "character": "vroid_0", "voice": "tingting"},
+    {"seat": 1, "agent_id": "agent1", "display_name": "Agent 1", "character": "vroid_1", "voice": "tingting"},
+    {"seat": 2, "agent_id": "agent2", "display_name": "Agent 2", "character": "vroid_2", "voice": "tingting"}
+  ],
+  "clips": [
+    {
+      "id": "e0:overlay",
+      "event_seq": 0,
+      "track": "overlay",
+      "start_ms": 0,
+      "duration_ms": 0,
+      "payload": {
+        "status": "CREATED",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {"0": "", "1": "", "2": ""},
+        "cards_left": {"0": 0, "1": 0, "2": 0},
+        "last_move": null,
+        "scores": [0, 0, 0]
+      }
+    }
+  ],
+  "markers": []
+}
+```
+
 - `anim` 枚举：`idle`, `think`, `play_card`, `smug`, `shocked`, `win`, `lose`。
 - `fx` 枚举：`bomb`, `rocket`, `plane`, `spring`, `alert_two`, `alert_one`。
 - `camera.preset` 枚举：`wide`, `top`, `closeup_0`, `closeup_1`, `closeup_2`。
