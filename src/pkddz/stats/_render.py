@@ -38,7 +38,7 @@ def render_csv(board: Scoreboard) -> str:
 def render_markdown(board: Scoreboard) -> str:
     """返回 Markdown 榜单；数据单元格先编码 JSON，再转义 Markdown。
 
-    回读时先拆表格并还原 Markdown 的反斜杠转义，再以 JSON 解码单元格；
+    回读时按物理 LF 拆行并还原 Markdown 的反斜杠转义，再以 JSON 解码单元格；
     与 CSV 的值和类型相同，null 明确表示未知，不舍入统计值。
     """
     records = _records(board)

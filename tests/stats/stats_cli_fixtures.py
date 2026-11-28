@@ -49,7 +49,7 @@ def decode_records(output, output_format):
     if output_format == "csv":
         records = list(csv.DictReader(StringIO(output)))
     else:
-        lines = output.splitlines()
+        lines = output.removesuffix("\n").split("\n")
         fields = table_values(lines[2])
         records = [
             dict(zip(fields, table_values(line), strict=True)) for line in lines[4:]

@@ -31,7 +31,7 @@ def test_all_three_renderers_preserve_every_value(connection):
 
 
 def markdown_rows(markdown):
-    lines = markdown.splitlines()
+    lines = markdown.removesuffix("\n").split("\n")
     fields = table_values(lines[2])
     return [dict(zip(fields, table_values(line), strict=True)) for line in lines[4:]]
 

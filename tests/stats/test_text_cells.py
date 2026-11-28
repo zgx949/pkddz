@@ -38,6 +38,9 @@ TEXT_VALUES = (
     "\\n",
     "\t",
     "\x00",
+    "\u0085",
+    "\u2028",
+    "\u2029",
     'mix \\" | \\r\nline\rreturn',
 )
 
