@@ -1,6 +1,5 @@
 """agents 层 Anthropic 2.14 Messages 适配；原生 thinking/signature 实例内保留。"""
 
-import json
 from asyncio import CancelledError
 from typing import cast
 
@@ -107,13 +106,7 @@ class AnthropicProvider:
                 max_tokens=maximum,
                 stream=False,
             )
-            return self.http.capture.output(
-                finite_object(
-                    json.loads(
-                        response.model_dump_json(exclude_none=True, warnings="error")
-                    )
-                )
-            )
+            return self.http.capture.output_model(response)
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
         except (anthropic.APIConnectionError, RuntimeError):
@@ -129,6 +122,7 @@ class AnthropicProvider:
             TypeError,
         ):
             return self.http.capture.invalid()
+        await self.http.guard.cancellation.checkpoint()
         raise error
 
     def _response(self, raw: JsonObject) -> ProviderResponse:

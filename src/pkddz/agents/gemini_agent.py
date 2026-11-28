@@ -1,6 +1,5 @@
 """agents 层 google-genai 3.6 GenerateContent 适配，原生签名按 Part 原样续聊。"""
 
-import json
 from asyncio import CancelledError
 
 import httpx2
@@ -105,15 +104,7 @@ class GeminiProvider:
             response = await self.client.aio.models.generate_content(
                 model=request.model_id, contents=contents, config=config
             )
-            return self.http.capture.output(
-                finite_object(
-                    json.loads(
-                        response.model_dump_json(
-                            by_alias=True, exclude_none=True, warnings="error"
-                        )
-                    )
-                )
-            )
+            return self.http.capture.output_model(response, by_alias=True)
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
         except errors.APIError as caught:
@@ -122,6 +113,7 @@ class GeminiProvider:
             error = self.http.network_failure()
         except (ValueError, ValidationError, AttributeError, TypeError):
             return self.http.capture.invalid()
+        await self.http.guard.cancellation.checkpoint()
         raise error
 
     def _response(

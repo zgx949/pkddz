@@ -1,6 +1,5 @@
 """agents 层 OpenAI 3.60 Chat Completions 适配；导入本叶需 llm extra。"""
 
-import json
 from asyncio import CancelledError
 from typing import Literal
 
@@ -103,13 +102,7 @@ class OpenAIProvider:
                 n=1,
                 stream=False,
             )
-            return self.http.capture.output(
-                finite_object(
-                    json.loads(
-                        response.model_dump_json(exclude_none=True, warnings="error")
-                    )
-                )
-            )
+            return self.http.capture.output_model(response)
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
         except (openai.APIConnectionError, RuntimeError):
@@ -125,6 +118,7 @@ class OpenAIProvider:
             TypeError,
         ):
             return self.http.capture.invalid()
+        await self.http.guard.cancellation.checkpoint()
         raise error
 
     def _response(self, raw: JsonObject) -> ProviderResponse:

@@ -1,9 +1,12 @@
 """agents 层单个 HTTP 绑定的响应捕获，保留 SDK 未识别字段供安全审计。"""
 
+import json
+
 import httpx2
+from pydantic import BaseModel
 
 from pkddz.agents.agent_messages import safe_json
-from pkddz.agents.sdk_json import SDKError, arguments
+from pkddz.agents.sdk_json import SDKError, arguments, finite_object
 from pkddz.store import JsonObject
 
 _HTTP_OK = 200
@@ -54,6 +57,15 @@ class SDKCapture:
         if self.is_invalid:
             return self.invalid()
         return {**model, "_http_response": self.response}
+
+    def output_model(
+        self, model: BaseModel, *, by_alias: bool | None = None
+    ) -> JsonObject:
+        """官方模型仍用官方JSON序列化，三家保留各自原alias/None/警告策略。"""
+        value = model.model_dump_json(
+            by_alias=by_alias, exclude_none=True, warnings="error"
+        )
+        return self.output(finite_object(json.loads(value)))
 
     def invalid(self) -> JsonObject:
         """官方模型解析失败，不将捕获内容重新解释为可执行响应。"""

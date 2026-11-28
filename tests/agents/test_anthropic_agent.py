@@ -8,10 +8,19 @@ import sdk_hook_cancel_contract
 import sdk_integration
 import sdk_local_error_contract
 import sdk_observer_contract
+import sdk_status_cancel_contract
 import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_n7_status_cancel = sdk_status_cancel_contract.check_status_cancel_round
+test_n7_old_cancel_status = (
+    sdk_status_cancel_contract.check_old_cancel_allows_status_and_explicit_call
+)
+test_n7_binding_isolation = (
+    sdk_status_cancel_contract.check_status_cancel_does_not_stop_other_binding
+)
 
 test_n6_hook_cancel_round = sdk_hook_cancel_contract.check_hook_cancel_round
 test_n6_hook_cancel_with_io = sdk_hook_cancel_contract.check_hook_cancel_with_io
