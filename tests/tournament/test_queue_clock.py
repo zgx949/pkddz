@@ -1,14 +1,14 @@
 """Gemini A1：只排除获取供应商容量的等待，真实预算与恢复事件精确一致。"""
 
 import asyncio
-from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from database_support import bound_database
 from test_config import changed_track, demo_track
 
-from pkddz.store import open_database, read_events
+from pkddz.store import read_events
 from pkddz.tournament import _bot
 from pkddz.tournament._bot import ConfiguredBot, bot_step
 from pkddz.tournament._lifecycle import create_scheduled, load_game, schedule
@@ -55,9 +55,9 @@ async def test_original_three_games_queue_excluded_actual_step_delay_charged(
             await release.wait()
         await bot_step(driver, agent)
 
-    with closing(open_database(tmp_path / "queue.db")) as connection:
+    with bound_database(tmp_path / "queue.db") as (database, connection):
         task = asyncio.create_task(
-            run_track(connection, track, hooks=RunnerHooks(step, cap_after(3)))
+            run_track(database, track, hooks=RunnerHooks(step, cap_after(3)))
         )
         await asyncio.wait_for(entered.wait(), 5)
         await asyncio.sleep(0)
@@ -108,9 +108,9 @@ class SecondTurnQueue:
         await bot_step(driver, agent)
 
 
-async def open_second_turn_queue(connection, track, probe):
+async def open_second_turn_queue(database, track, probe):
     task = asyncio.create_task(
-        run_track(connection, track, hooks=RunnerHooks(probe.step, cap_after(2)))
+        run_track(database, track, hooks=RunnerHooks(probe.step, cap_after(2)))
     )
     await asyncio.wait_for(probe.entered.wait(), 5)
     await asyncio.sleep(0)
@@ -124,8 +124,8 @@ async def test_open_second_turn_wait_does_not_consume_time(tmp_path, monkeypatch
     fake_ns = [0]
     monkeypatch.setattr(_bot.time, "monotonic_ns", lambda: fake_ns[0])
     probe = SecondTurnQueue()
-    with closing(open_database(tmp_path / "second.db")) as connection:
-        task, driver = await open_second_turn_queue(connection, track, probe)
+    with bound_database(tmp_path / "second.db") as (database, connection):
+        task, driver = await open_second_turn_queue(database, track, probe)
         fake_ns[0] = 1001 * 1_000_000
         assert driver.context(driver.engine.state).game_clock_ms == 0
         assert driver.budget.snapshot().time_left_ms == 1000
@@ -149,8 +149,8 @@ async def test_open_turn_queue_cancel_reopen_exact_clock_and_budget(
     monkeypatch.setattr(_bot.time, "monotonic_ns", lambda: fake_ns[0])
     probe = SecondTurnQueue()
     path = tmp_path / "cancel.db"
-    with closing(open_database(path)) as connection:
-        task, driver = await open_second_turn_queue(connection, track, probe)
+    with bound_database(path) as (database, connection):
+        task, driver = await open_second_turn_queue(database, track, probe)
         fake_ns[0] = 1001 * 1_000_000
         assert driver.context(driver.engine.state).game_clock_ms == 0
         task.cancel()
@@ -174,10 +174,8 @@ async def test_open_turn_queue_cancel_reopen_exact_clock_and_budget(
             )
         await bot_step(driver, agent)
 
-    with closing(open_database(path)) as connection:
-        result = await run_track(
-            connection, track, hooks=RunnerHooks(step, cap_after(2))
-        )
+    with bound_database(path) as (database, connection):
+        result = await run_track(database, track, hooks=RunnerHooks(step, cap_after(2)))
         assert result.completed == 2
         assert recovered == [(1000, 0)]
         assert read_events(connection, probe.first)[: len(prefix)] == prefix
@@ -197,7 +195,7 @@ async def test_cancel_before_initial_capacity_keeps_original_prefix(
         entered.set()
         await hold.wait()
 
-    with closing(open_database(tmp_path / "initial.db")) as connection:
+    with bound_database(tmp_path / "initial.db") as (database, connection):
         plans = schedule(track)
         create_scheduled(connection, plans[0], track)
         create_scheduled(connection, plans[1], track)
@@ -209,7 +207,7 @@ async def test_cancel_before_initial_capacity_keeps_original_prefix(
             driver.suspend()
         prefix = read_events(connection, plans[1].record.id)
         task = asyncio.create_task(
-            run_track(connection, track, hooks=RunnerHooks(step, cap_after(2)))
+            run_track(database, track, hooks=RunnerHooks(step, cap_after(2)))
         )
         await asyncio.wait_for(entered.wait(), 5)
         await asyncio.sleep(0)
@@ -238,9 +236,7 @@ async def test_loop_yield_time_is_charged(tmp_path, monkeypatch):
             # 回调在 runner 的 sleep(0) 期间执行，位于下次 acquire 免时区间之外。
             asyncio.get_running_loop().call_soon(advance)
 
-    with closing(open_database(tmp_path / "yield.db")) as connection:
-        result = await run_track(
-            connection, track, hooks=RunnerHooks(step, cap_after(1))
-        )
+    with bound_database(tmp_path / "yield.db") as (database, _connection):
+        result = await run_track(database, track, hooks=RunnerHooks(step, cap_after(1)))
         assert result.completed == 1
         assert samples == [993]

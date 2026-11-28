@@ -2,17 +2,17 @@ import asyncio
 import json
 import sqlite3
 from collections import Counter
-from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from database_support import bound_database
 from test_config import changed_track, demo_track
 
 from pkddz.agents.bots import BotDriver
 from pkddz.core import Side, official_scores
 from pkddz.engine import GameStatus, Seat
-from pkddz.store import list_games, open_database, read_events
+from pkddz.store import list_games, read_events
 from pkddz.tournament._bot import ConfiguredBot, bot_step
 from pkddz.tournament._lifecycle import create_scheduled, load_game, schedule
 from pkddz.tournament.config import BudgetConfig, ConfigError
@@ -116,8 +116,8 @@ def checked_result(connection, game):
 
 async def test_two_deals_twelve_real_games_fairness_scores_and_restart(tmp_path):
     track = demo_track(tmp_path)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        result = await run_track(connection, track)
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        result = await run_track(database, track)
         assert (result.completed, result.skipped, result.unfinished, result.halt) == (
             12,
             0,
@@ -128,7 +128,7 @@ async def test_two_deals_twelve_real_games_fairness_scores_and_restart(tmp_path)
         for deal in track.dealset.deals:
             checked_rotation(games, deal.idx)
         before = connection.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-        again = await run_track(connection, track)
+        again = await run_track(database, track)
         assert (again.completed, again.skipped) == (0, 12)
         assert connection.execute("SELECT COUNT(*) FROM events").fetchone()[0] == before
 
@@ -160,10 +160,8 @@ async def test_real_async_parallelism_and_serial_game_turns(
     )
     width = min(parallel, provider_limit)
     probe = Probe(width=width)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        task = asyncio.create_task(
-            run_track(connection, track, hooks=probe.hooks(track))
-        )
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        task = asyncio.create_task(run_track(database, track, hooks=probe.hooks(track)))
         await asyncio.wait_for(probe.entered.wait(), 5)
         assert len(list_games(connection)) == parallel
         probe.release.set()
@@ -177,10 +175,8 @@ async def test_cap_or_unknown_stops_new_games_but_finishes_opened(tmp_path, comp
     track = demo_track(tmp_path)
     probe = Probe(width=3)
     probe.stop_after_step = (Decimal(1), complete)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        task = asyncio.create_task(
-            run_track(connection, track, hooks=probe.hooks(track))
-        )
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        task = asyncio.create_task(run_track(database, track, hooks=probe.hooks(track)))
         await asyncio.wait_for(probe.entered.wait(), 5)
         probe.release.set()
         result = await task
@@ -206,8 +202,8 @@ async def test_cap_or_unknown_stops_new_games_but_finishes_opened(tmp_path, comp
 async def test_fail_closed_before_first_game(tmp_path, amount, complete):
     track = demo_track(tmp_path)
     probe = Probe(amount=amount, complete=complete)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        result = await run_track(connection, track, hooks=probe.hooks(track))
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        result = await run_track(database, track, hooks=probe.hooks(track))
         assert result.unfinished == 12
         assert result.halt is not None
         assert list_games(connection) == []
@@ -217,10 +213,8 @@ async def test_cancel_persists_pause_and_reopen_continues_real_prefix(tmp_path):
     track = demo_track(tmp_path)
     path = tmp_path / "games.db"
     probe = Probe(width=3)
-    with closing(open_database(path)) as connection:
-        task = asyncio.create_task(
-            run_track(connection, track, hooks=probe.hooks(track))
-        )
+    with bound_database(path) as (database, connection):
+        task = asyncio.create_task(run_track(database, track, hooks=probe.hooks(track)))
         await asyncio.wait_for(probe.entered.wait(), 5)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -230,8 +224,8 @@ async def test_cancel_persists_pause_and_reopen_continues_real_prefix(tmp_path):
         assert {game.status for game in games} == {"SUSPENDED"}
         prefixes = {game.id: read_events(connection, game.id) for game in games}
         assert all(has_action(prefix) for prefix in prefixes.values())
-    with closing(open_database(path)) as connection:
-        result = await run_track(connection, track)
+    with bound_database(path) as (database, connection):
+        result = await run_track(database, track)
         assert result.completed == 12
         checked_games(connection, 12)
         for game_id, prefix in prefixes.items():
@@ -251,10 +245,8 @@ async def test_supplier_independent_limits(tmp_path):
     )
     track = replace(track, agents=agents)
     probe = Probe(width=2)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        task = asyncio.create_task(
-            run_track(connection, track, hooks=probe.hooks(track))
-        )
+    with bound_database(tmp_path / "games.db") as (database, _connection):
+        task = asyncio.create_task(run_track(database, track, hooks=probe.hooks(track)))
         await asyncio.wait_for(probe.entered.wait(), 5)
         probe.release.set()
         assert (await task).completed == 12
@@ -270,8 +262,8 @@ async def test_config_budget_applies_to_every_turn(tmp_path):
     track = demo_track(tmp_path)
     budget = BudgetConfig(turn_time_ms=9000, queries=3, submits=1)
     track = replace(track, config=track.config.model_copy(update={"budget": budget}))
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        assert (await run_track(connection, track)).completed == 12
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        assert (await run_track(database, track)).completed == 12
         turns = connection.execute(
             "SELECT payload_json FROM events WHERE type = 'TurnStarted'"
         ).fetchall()
@@ -287,29 +279,29 @@ async def test_step_exception_retains_other_results_and_is_recoverable(tmp_path)
     probe = Probe()
     probe.release.set()
     probe.fail_once = True
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        failed = await run_track(connection, track, hooks=probe.hooks(track))
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        failed = await run_track(database, track, hooks=probe.hooks(track))
         assert failed.halt == "game_failed"
         assert failed.completed == 2
         assert Counter(game.status for game in list_games(connection)) == {
             "FINISHED": 2,
             "SUSPENDED": 1,
         }
-        recovered = await run_track(connection, track)
+        recovered = await run_track(database, track)
         assert (recovered.completed, recovered.skipped) == (10, 2)
         checked_games(connection, 12)
 
 
 async def test_atomic_creation_failure_leaves_no_empty_game(tmp_path):
     track = demo_track(tmp_path)
-    with closing(open_database(tmp_path / "games.db")) as connection:
+    with bound_database(tmp_path / "games.db") as (database, connection):
         connection.execute(
             "CREATE TRIGGER fail_deal BEFORE INSERT ON events "
             "WHEN NEW.type = 'Dealt' BEGIN "
             "SELECT RAISE(ABORT, 'test failure'); END"
         )
         with pytest.raises(sqlite3.IntegrityError):
-            await run_track(connection, track)
+            await run_track(database, track)
         assert list_games(connection) == []
         assert connection.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
 
@@ -318,31 +310,29 @@ async def test_no_duplicate_runner_or_mismatched_track(tmp_path):
     track = demo_track(tmp_path)
     probe = Probe(width=3)
     path = tmp_path / "games.db"
-    with closing(open_database(path)) as connection:
-        task = asyncio.create_task(
-            run_track(connection, track, hooks=probe.hooks(track))
-        )
+    with bound_database(path) as (database, _connection):
+        task = asyncio.create_task(run_track(database, track, hooks=probe.hooks(track)))
         await asyncio.wait_for(probe.entered.wait(), 5)
         with pytest.raises(ConfigError, match="已有赛事"):
-            await run_track(connection, track)
+            await run_track(database, track)
         probe.release.set()
         await task
         changed = changed_track(track, name="different")
         with pytest.raises(ConfigError, match="不同配置"):
-            await run_track(connection, changed)
+            await run_track(database, changed)
 
 
 async def test_recovery_reads_events_not_terminal_cache(tmp_path):
     track = demo_track(tmp_path)
-    with closing(open_database(tmp_path / "games.db")) as connection:
-        await run_track(connection, track)
+    with bound_database(tmp_path / "games.db") as (database, connection):
+        await run_track(database, track)
         plan = schedule(track)[0]
         connection.execute(
             "UPDATE games SET status='PLAYING' WHERE id=?", (plan.record.id,)
         )
         connection.commit()
         assert load_game(connection, plan).status == GameStatus.FINISHED
-        assert (await run_track(connection, track)).skipped == 12
+        assert (await run_track(database, track)).skipped == 12
         checked_games(connection, 12)
 
 
@@ -351,7 +341,7 @@ async def test_suspended_resume_cap_continues_unknown_blocks(tmp_path, complete)
     track = demo_track(tmp_path)
     probe = Probe(amount=Decimal(1), complete=complete)
     probe.release.set()
-    with closing(open_database(tmp_path / "games.db")) as connection:
+    with bound_database(tmp_path / "games.db") as (database, connection):
         plan = schedule(track)[0]
         create_scheduled(connection, plan, track)
         driver = ConfiguredBot(connection, plan.record.id, track.config.budget, 0)
@@ -359,7 +349,7 @@ async def test_suspended_resume_cap_continues_unknown_blocks(tmp_path, complete)
         await bot_step(driver, track.agents[0])
         driver.suspend()
         prefix = read_events(connection, plan.record.id)
-        result = await run_track(connection, track, hooks=probe.hooks(track))
+        result = await run_track(database, track, hooks=probe.hooks(track))
         if complete:
             assert result.completed == 1
             checked_games(connection, 1)
@@ -371,7 +361,7 @@ async def test_suspended_resume_cap_continues_unknown_blocks(tmp_path, complete)
 
 async def test_compatibility_zero_call_does_not_establish_known_zero(tmp_path):
     track = demo_track(tmp_path)
-    with closing(open_database(tmp_path / "games.db")) as connection:
+    with bound_database(tmp_path / "games.db") as (database, connection):
         plan = schedule(track)[0]
         create_scheduled(connection, plan, track)
         connection.execute(
@@ -381,7 +371,7 @@ async def test_compatibility_zero_call_does_not_establish_known_zero(tmp_path):
             (plan.record.id, track.agents[0].id),
         )
         connection.commit()
-        result = await run_track(connection, track)
+        result = await run_track(database, track)
         assert (result.completed, result.unfinished, result.halt) == (
             1,
             11,

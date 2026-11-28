@@ -4,7 +4,6 @@ import asyncio
 import sqlite3
 from collections import deque
 from collections.abc import Awaitable, Callable
-from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -12,10 +11,9 @@ from typing import Literal
 
 from pkddz.agents import BotDriver
 from pkddz.engine import GameStatus
-from pkddz.store import open_database
 from pkddz.tournament._bot import ConfiguredBot, bot_step
 from pkddz.tournament._demo import prepare_demo
-from pkddz.tournament._lease import checked_database_path, runner_lease
+from pkddz.tournament._lease import BoundDatabase, open_track_database, runner_lease
 from pkddz.tournament._lifecycle import (
     ScheduledGame,
     create_scheduled,
@@ -145,18 +143,20 @@ class _Run:
 
 
 async def run_track(
-    connection: sqlite3.Connection,
+    database: BoundDatabase,
     track: LoadedTrack,
     *,
     hooks: RunnerHooks = RunnerHooks(),
 ) -> RunResult:
     """运行严格加载的赛道；取消/错误保留已提交结果及未完成的真实前缀。
 
+    database 必须来自 open_track_database；裸连接在任何 SQL 或取锁前拒绝。
     费用达到上限不再创建游戏；已有 PLAYING/DEALT 局仍运行。单数据库运行租约
     拒绝重叠调度，避免两实例在同一局各持驱动；不跨 await 持有 SQLite 写事务。
     """
-    _preflight(track, hooks)
-    with runner_lease(connection):
+    with runner_lease(database):
+        _preflight(track, hooks)
+        connection = database.connection
         register_track(connection, track)
         run = _Run(_Binding(connection, track, hooks, _limits(track)))
         try:
@@ -264,7 +264,6 @@ async def run_file(path: Path, database: Path, root: Path) -> RunResult:
     if path.resolve() == demo_path:
         prepare_demo(root)
     track = load_track(path, root=root)
-    database = checked_database_path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
-    with closing(open_database(database)) as connection:
-        return await run_track(connection, track)
+    with open_track_database(database) as bound:
+        return await run_track(bound, track)

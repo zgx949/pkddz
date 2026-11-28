@@ -2,21 +2,26 @@
 
 import asyncio
 import os
-import sqlite3
-from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from database_support import bound_database
 from test_config import DEMO_PATH, changed_track, demo_track
 from typer.testing import CliRunner
 
 from pkddz.cli import app
-from pkddz.store import open_database, read_events
+from pkddz.store import read_events
 from pkddz.tournament._bot import bot_step
 from pkddz.tournament._lease import runner_lease
 from pkddz.tournament.config import ConfigError
-from pkddz.tournament.runner import CostSnapshot, RunnerHooks, run_file, run_track
+from pkddz.tournament.runner import (
+    CostSnapshot,
+    RunnerHooks,
+    open_track_database,
+    run_file,
+    run_track,
+)
 
 
 @pytest.mark.parametrize(
@@ -24,23 +29,23 @@ from pkddz.tournament.runner import CostSnapshot, RunnerHooks, run_file, run_tra
 )
 def test_samefile_lease_policy_and_exception_release(tmp_path, alias):
     path = tmp_path / "lease.db"
-    with closing(open_database(path)):
-        pass
-    other = _alias(path, alias)
-    assert path.samefile(other)
-    with (
-        closing(sqlite3.connect(path)) as first,
-        closing(sqlite3.connect(other)) as second,
-    ):
+    with open_track_database(path) as first:
+        other = _alias(path, alias)
+        assert path.samefile(other)
         if alias == "hardlink":
-            _hardlink_rejected(first, second)
+            _hardlink_rejected(first, other)
             return
-        with runner_lease(first), pytest.raises(ConfigError), runner_lease(second):
-            pytest.fail("两个同库租约不得同时进入")
-        with pytest.raises(RuntimeError), runner_lease(first):
-            raise RuntimeError("synthetic failure")
-        with runner_lease(second):
-            pass
+        with open_track_database(other) as second:
+            _normal_lease_assertions(first, second)
+
+
+def _normal_lease_assertions(first, second):
+    with runner_lease(first), pytest.raises(ConfigError), runner_lease(second):
+        pytest.fail("两个同库租约不得同时进入")
+    with pytest.raises(RuntimeError), runner_lease(first):
+        raise RuntimeError("synthetic failure")
+    with runner_lease(second):
+        pass
 
 
 def _alias(path, alias):
@@ -60,10 +65,10 @@ def _alias(path, alias):
     return other
 
 
-def _hardlink_rejected(first, second):
+def _hardlink_rejected(first, alias):
     with pytest.raises(ConfigError, match="多硬链接"), runner_lease(first):
         pytest.fail("硬链接库不得进入首个租约")
-    with pytest.raises(ConfigError, match="多硬链接"), runner_lease(second):
+    with pytest.raises(ConfigError, match="多硬链接"), open_track_database(alias):
         pytest.fail("硬链接别名不得进入租约")
 
 
@@ -80,8 +85,8 @@ async def test_live_runner_hardlink_alias_rejected_before_wal_access(tmp_path):
         await hold.wait()
 
     hooks = RunnerHooks(step, lambda *_: CostSnapshot(Decimal(0), cost_complete=True))
-    with closing(open_database(path)) as connection:
-        first = asyncio.create_task(run_track(connection, track, hooks=hooks))
+    with bound_database(path) as (database, connection):
+        first = asyncio.create_task(run_track(database, track, hooks=hooks))
         await asyncio.wait_for(entered.wait(), 5)
         os.link(path, alias)
         assert path.samefile(alias)
@@ -101,7 +106,7 @@ async def test_live_runner_hardlink_alias_rejected_before_wal_access(tmp_path):
 def test_cli_rejects_hardlink_database_without_creating_alias_wal(tmp_path):
     demo_track(tmp_path)
     path = tmp_path / "original.db"
-    with closing(open_database(path)):
+    with open_track_database(path):
         pass
     alias = _alias(path, "hardlink")
     result = CliRunner().invoke(
