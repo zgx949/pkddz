@@ -10,7 +10,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from pkddz.store import open_database
+from pkddz.store import SCHEMA_VERSION, open_database
 from pkddz.tournament.config import ConfigError
 
 # 不可变私有哨兵；不维护连接注册表，不接受调用方自报 inode 作为证明。
@@ -126,6 +126,43 @@ def _existing_file(path: Path) -> stat_result:
     if metadata.st_nlink != 1:
         raise ConfigError("赛事数据库不支持多硬链接，请使用单一数据库文件")
     return metadata
+
+
+def open_existing_track_database(path: Path) -> BoundDatabase:
+    """仅附着当前 schema 的已有库；SQLite mode=rw 使检查后删除也不会新建。"""
+    resolved = checked_database_path(path)
+    before = _existing_file(resolved)
+    if not resolved.is_file():
+        raise ConfigError("赛事数据库必须是已有常规文件")
+    connection = sqlite3.connect(f"{resolved.as_uri()}?mode=rw", uri=True)
+    try:
+        _configure_existing(connection)
+        _verify_main_path(connection, resolved)
+        after = _existing_file(resolved)
+        if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
+            raise ConfigError("赛事数据库在建连期间已被替换")
+        return BoundDatabase(
+            _ConnectionBinding(
+                connection, resolved, after.st_dev, after.st_ino, _FACTORY_TOKEN
+            )
+        )
+    except (ConfigError, OSError, sqlite3.Error):
+        connection.close()
+        raise
+
+
+def _configure_existing(connection: sqlite3.Connection) -> None:
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA recursive_triggers = ON")
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    tables = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'"
+    ).fetchall()
+    required = {"games", "events", "action_requests", "llm_calls"}
+    if version != SCHEMA_VERSION or not required <= {row[0] for row in tables}:
+        raise ConfigError("运行时需要当前版本且完整的赛事数据库，禁止隐式迁移")
 
 
 def _verify_main_path(connection: sqlite3.Connection, path: Path) -> None:

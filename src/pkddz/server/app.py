@@ -1,6 +1,7 @@
 """T24 可注入 FastAPI 工厂；T22 玩家 router 与 /mcp 由组装者提供。"""
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
@@ -52,6 +53,7 @@ class AppExtensions:
     player_router: APIRouter | None = None
     mcp: ASGIApp | None = None
     lifespan: Lifespan[FastAPI] | None = None
+    on_hub: Callable[[SyncHub], None] | None = None
 
 
 async def _domain_error(request: Request, error: Exception) -> JSONResponse:
@@ -110,6 +112,8 @@ def create_app(
     if extensions.mcp is not None:
         app.mount("/mcp", extensions.mcp)
     _error_handlers(app)
+    if extensions.on_hub is not None:
+        extensions.on_hub(hub)
     return app
 
 

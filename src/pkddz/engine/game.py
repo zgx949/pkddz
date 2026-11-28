@@ -1,34 +1,39 @@
 """T-10 单局提交协调：可信准入、一次纠正、阵营判罚及原子事实落盘。"""
 
 import asyncio
+import logging
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections import deque
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Literal
 
 from pkddz.engine.budget import TurnBudget
 from pkddz.engine.events import (
-    ActionPlayed,
     ActionRejected,
+    Event,
     Seat,
-    ToolCalled,
     ToolCalledPayload,
 )
 from pkddz.engine.game_context import (
     ExecutionContext,
+    FaultCause,
     GameBoundaryError,
     Presentation,
     SubmissionResult,
     ToolCall,
 )
-from pkddz.engine.game_events import EventBatch, require_turn
-from pkddz.engine.game_rules import (
-    IllegalActionError,
-    check_follow,
-    choose_cards,
-    classify_action,
-    parse_action,
-    rules_for,
-    wire_move,
+from pkddz.engine.game_events import (
+    EventBatch,
+    _budget_forfeit,
+    _failure,
+    _owner,
+    _require_playing,
+    _submission_tool,
+    _validate_seat,
+    _validated_play,
+    require_turn,
 )
+from pkddz.engine.game_rules import IllegalActionError
 from pkddz.engine.game_store import load_state, persist
 from pkddz.engine.state import GameState, GameStatus
 from pkddz.store import ActionRequest, JsonObject, read_action_request, redact
@@ -36,47 +41,10 @@ from pkddz.store import ActionRequest, JsonObject, read_action_request, redact
 _CORRECTIONS = 1
 _REQUEST_LIMIT = 64
 _EMPTY_PRESENTATION = Presentation()
-_TAUNT_LIMIT = 30
-_REASON_LIMIT = 40
-_EMOTIONS = frozenset(
-    ("neutral", "thinking", "smug", "shocked", "happy", "sad", "angry")
-)
-
-
-def _failure(code: str, message: str, attempts: int) -> SubmissionResult:
-    return SubmissionResult(
-        response={
-            "ok": False,
-            "reason_code": code,
-            "message": message,
-            "attempts_left": attempts,
-        }
-    )
-
-
-def _owner(state: GameState, request_id: str) -> Seat | None:
-    # 只信任持久化的引擎事件；旧缓存无唯一 owner 时 fail-closed。
-    owners = set()
-    for event in state.events:
-        seat = _event_owner(event, request_id)
-        if seat is not None:
-            owners.add(seat)
-    if len(owners) == 1:
-        return owners.pop()
-    return None
-
-
-def _event_owner(event: object, request_id: str) -> Seat | None:
-    if (
-        isinstance(event, (ActionPlayed, ActionRejected))
-        and event.payload.request_id == request_id
-    ):
-        return event.payload.seat
-    if isinstance(event, ToolCalled) and event.payload.tool == "submit_action":
-        args = event.payload.args
-        if isinstance(args, Mapping) and args.get("request_id") == request_id:
-            return event.payload.seat
-    return None
+_DETAIL_LIMIT = 200
+_LOGGER = logging.getLogger(__name__)
+type AfterCommit = Callable[[GameState, tuple[Event, ...]], Awaitable[None]]
+type SuspendCause = Literal["provider_error", "manual", "budget_exhausted_tournament"]
 
 
 def _attempts(state: GameState) -> int:
@@ -101,11 +69,6 @@ def _preflight(state: GameState, seat: Seat, turn_id: int) -> SubmissionResult |
     return None
 
 
-def _validate_seat(seat: Seat) -> None:
-    if not isinstance(seat, Seat):
-        raise GameBoundaryError("seat 必须来自可信上下文中的 Seat")
-
-
 class GameEngine:
     """单局事务协调；state 是全知缓存，玩家数据只走 observation 出口。"""
 
@@ -114,6 +77,8 @@ class GameEngine:
         connection: sqlite3.Connection,
         game_id: str,
         snapshot: Callable[[GameState], ExecutionContext],
+        *,
+        after_commit: AfterCommit | None = None,
     ) -> None:
         """绑定已有局、真实存储连接与可信快照回调；坏事实直接抛异常。"""
         self._connection = connection
@@ -121,7 +86,116 @@ class GameEngine:
         self._snapshot = snapshot
         self._lock = asyncio.Lock()
         self._tools_owner: object | None = None
+        self._after_commit = after_commit
+        self._pending: deque[tuple[GameState, tuple[Event, ...]]] = deque()
+        self._notify_task: asyncio.Task[None] | None = None
+        self._notifications: set[asyncio.Task[None]] = set()
         self.state = load_state(connection, game_id)
+
+    def _commit(
+        self, batch: EventBatch, *, request: ActionRequest | None = None
+    ) -> GameState:
+        if self._connection.in_transaction:
+            raise GameBoundaryError("引擎提交不得嵌套尚未提交的外部事务")
+        self.state = persist(
+            self._connection, self.state, batch.events, request=request
+        )
+        # SQL 提交到入队/启动 task 零 await；SQLite 与 WS 不是跨资源原子事务。
+        if batch.events and self._after_commit is not None:
+            self._pending.append((self.state, tuple(batch.events)))
+            if self._notify_task is None or self._notify_task.done():
+                self._notify_task = asyncio.create_task(self._drain_loop())
+                self._notifications.add(self._notify_task)
+                self._notify_task.add_done_callback(self._notification_done)
+        return self.state
+
+    async def _drain_loop(self) -> None:
+        while self._pending:
+            state, events = self._pending.popleft()
+            await self._dispatch_commit(state, events)
+
+    async def _dispatch_commit(
+        self, state: GameState, events: tuple[Event, ...]
+    ) -> None:
+        result = (
+            await asyncio.gather(
+                self._invoke_commit(state, events), return_exceptions=True
+            )
+        )[0]
+        if isinstance(result, asyncio.CancelledError):
+            raise result
+        if isinstance(result, Exception):
+            _LOGGER.error("Committed game notification failed")
+
+    async def _invoke_commit(self, state: GameState, events: tuple[Event, ...]) -> None:
+        if self._after_commit is not None:
+            await self._after_commit(state, events)
+
+    def _notification_done(self, task: asyncio.Task[None]) -> None:
+        self._notifications.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            _LOGGER.error("Game notification task failed")
+
+    async def drain_notifications(self) -> None:
+        """退出所有引擎/工具锁后等待队列；取消等待者不取消已提交的通知。"""
+        while self._notify_task is not None and not self._notify_task.done():
+            await asyncio.shield(self._notify_task)
+
+    def _require_lifecycle(self, turn_id: int) -> None:
+        if load_state(self._connection, self._game_id) != self.state:
+            raise GameBoundaryError("引擎事件前缀与数据库不一致")
+        if type(turn_id) is not int or turn_id < 1:
+            raise GameBoundaryError("生命周期需要有效回合号")
+        if self.state.status not in (GameStatus.PLAYING, GameStatus.SUSPENDED):
+            raise GameBoundaryError("生命周期需要活动回合")
+        if require_turn(self.state) != turn_id:
+            raise GameBoundaryError("生命周期不是当前回合")
+
+    async def suspend(
+        self, turn_id: int, cause: SuspendCause, detail: str
+    ) -> GameState:
+        """持久暂停当前回合；已有同回合暂停零写，detail 脱敏后至多200字符。"""
+        async with self._lock:
+            self._require_lifecycle(turn_id)
+            if cause not in ("provider_error", "manual", "budget_exhausted_tournament"):
+                raise GameBoundaryError("无效暂停原因")
+            if not isinstance(detail, str):
+                raise GameBoundaryError("暂停说明必须为文本")
+            if self.state.status == GameStatus.SUSPENDED:
+                return self.state
+            batch = EventBatch(self.state, self._snapshot(self.state))
+            batch.add(
+                "TurnSuspended",
+                {
+                    "turn_id": turn_id,
+                    "cause": cause,
+                    "detail": str(redact(detail))[:_DETAIL_LIMIT],
+                },
+            )
+            return self._commit(batch)
+
+    async def resume(self, turn_id: int) -> GameState:
+        """持久恢复当前暂停；同回合 PLAYING 幂等零写，不改预算。"""
+        async with self._lock:
+            self._require_lifecycle(turn_id)
+            if self.state.status == GameStatus.PLAYING:
+                return self.state
+            batch = EventBatch(self.state, self._snapshot(self.state))
+            batch.add("TurnResumed", {"turn_id": turn_id})
+            return self._commit(batch)
+
+    async def fault(self, turn_id: int, seat: Seat, cause: FaultCause) -> GameState:
+        """仅判罚 PLAYING 的当前责任座位；非法身份/原因一律领域拒绝。"""
+        async with self._lock:
+            self._require_lifecycle(turn_id)
+            _validate_seat(seat)
+            if self.state.status != GameStatus.PLAYING or seat != self.state.next_seat:
+                raise GameBoundaryError("判罚需要当前活动座位")
+            if cause not in ("timeout", "tool_budget", "no_submit"):
+                raise GameBoundaryError("无效判罚原因")
+            batch = EventBatch(self.state, self._snapshot(self.state))
+            batch.forfeit(seat, cause)
+            return self._commit(batch)
 
     @property
     def game_id(self) -> str:
@@ -163,8 +237,7 @@ class GameEngine:
                 raise GameBoundaryError("start 需要已发牌的 DEALT 状态")
             batch = EventBatch(self.state, self._snapshot(self.state))
             batch.start_turn()
-            self.state = persist(self._connection, self.state, batch.events)
-            return self.state
+            return self._commit(batch)
 
     async def submit(
         self,
@@ -208,9 +281,7 @@ class GameEngine:
         }
         response = self._outcome(batch, payload, text, presentation)
         request = ActionRequest(request_id=request_id, response=response)
-        self.state = persist(
-            self._connection, self.state, batch.events, request=request
-        )
+        self._commit(batch, request=request)
         return SubmissionResult(response=response)
 
     def _outcome(
@@ -288,8 +359,7 @@ class GameEngine:
             )
             if batch.context.fault is not None:
                 batch.forfeit(self.state.next_seat, batch.context.fault)
-            self.state = persist(self._connection, self.state, batch.events)
-            return self.state
+            return self._commit(batch)
 
     async def tool_called(self, call: ToolCall) -> GameState:
         """记录查询及预算判罚；提交事实只走 submit/record_input_failure。"""
@@ -314,8 +384,7 @@ class GameEngine:
             )
             if batch.context.fault is not None:
                 batch.forfeit(self.state.next_seat, batch.context.fault)
-            self.state = persist(self._connection, self.state, batch.events)
-            return self.state
+            return self._commit(batch)
 
 
 def _input_request_id(call: ToolCall) -> str | None:
@@ -327,74 +396,3 @@ def _input_request_id(call: ToolCall) -> str | None:
     if len(value) > _REQUEST_LIMIT or redact(value) != value:
         return None
     return value
-
-
-def _require_playing(state: GameState) -> None:
-    if state.status != GameStatus.PLAYING:
-        raise GameBoundaryError("工具执行需要 PLAYING 状态")
-    require_turn(state)
-
-
-def _validated_play(
-    state: GameState, payload: JsonObject, text: str, presentation: Presentation
-) -> JsonObject:
-    if state.hands is None:
-        raise GameBoundaryError("提交需要已发牌")
-    counts = parse_action(text)
-    chosen = choose_cards(state.hands[state.next_seat], counts)
-    rules = rules_for(state)
-    move = classify_action(counts, rules)
-    previous = None
-    if state.last_move is not None:
-        previous = classify_action(parse_action(state.last_move.text), rules)
-    check_follow(move, previous)
-    return {
-        **payload,
-        "move": wire_move(move).model_dump(mode="json"),
-        "card_ids": list(chosen),
-        **_presentation(presentation),
-    }
-
-
-def _presentation(presentation: Presentation) -> JsonObject:
-    taunt = None
-    reason = None
-    if presentation.taunt is not None:
-        taunt = presentation.taunt[:_TAUNT_LIMIT]
-    if presentation.reason is not None:
-        reason = presentation.reason[:_REASON_LIMIT]
-    if presentation.emotion is not None and presentation.emotion not in _EMOTIONS:
-        raise GameBoundaryError("emotion 必须由工具 Schema 验证")
-    return {"taunt": taunt, "emotion": presentation.emotion, "reason": reason}
-
-
-def _submission_tool(
-    batch: EventBatch,
-    payload: JsonObject,
-    text: str,
-    presentation: Presentation,
-    *,
-    ok: bool,
-) -> None:
-    args = {**payload, "cards": text, **_presentation(presentation)}
-    args.pop("seat")  # 05 工具没有 seat 参数；身份只在可信事件信封中。
-    batch.tool(
-        ToolCalledPayload.model_validate(
-            {
-                "turn_id": require_turn(batch.state),
-                "seat": batch.state.next_seat,
-                "tool": "submit_action",
-                "args": args,
-                "ok": ok,
-                "ms": 0,
-            }
-        )
-    )
-
-
-def _budget_forfeit(batch: EventBatch) -> JsonObject:
-    cause = batch.context.fault
-    if cause is None:
-        raise GameBoundaryError("预算判罚需要可信 fault")
-    batch.forfeit(batch.state.next_seat, cause)
-    return _failure("BUDGET_EXHAUSTED", "调用边界已确认预算或提交期限耗尽", 0).response
