@@ -6,7 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool, StrictFloat, StrictInt
 
-from pkddz.show._models import Camera, TimelineError, ValueModel
+from pkddz.show._models import TimelineError, ValueModel
+from pkddz.show._payloads import Camera
 
 MIN_THINK_MS = 800
 MAX_THINK_MS = 3000
