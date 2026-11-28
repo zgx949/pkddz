@@ -1,5 +1,6 @@
 """agents 层官方 SDK 的受保护 HTTP 绑定；只允许显式 transport 级注入。"""
 
+from asyncio import CancelledError
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Self
 
@@ -54,8 +55,11 @@ class SDKHTTP:
         self.capture.key = key
         self.client.event_hooks["request"].append(self.guard.send)
 
-    def network_failure(self) -> SDKError | RetryableProviderError:
+    def network_failure(self) -> SDKError | RetryableProviderError | CancelledError:
         """SDK 可把任意本地异常包装为连接错误；仅可信 IO 槽允许网络退款。"""
+        cancellation = self.guard.cancellation.current()
+        if cancellation is not None:
+            return cancellation
         if self.guard.error is not None:
             return self.guard.error
         if self.guard.has_network_failure:

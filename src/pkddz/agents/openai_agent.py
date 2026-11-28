@@ -1,6 +1,7 @@
 """agents 层 OpenAI 3.60 Chat Completions 适配；导入本叶需 llm extra。"""
 
 import json
+from asyncio import CancelledError
 from typing import Literal
 
 import openai
@@ -79,17 +80,18 @@ class OpenAIProvider:
         self.http.capture.is_invalid = False
         self.http.guard.reset()
         try:
+            await self.http.guard.cancellation.checkpoint()
             raw = await self._request(request)
             response = self._response(raw)
             return self.session.finish(request, response, [])
         finally:
-            self.http.guard.pending.clear()
+            self.http.guard.finish()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
         messages, tools = _inputs(request)
         effort, maximum = _params(request.params)
-        error: SDKError | RetryableProviderError
+        error: SDKError | RetryableProviderError | CancelledError
         try:
             response = await self.client.chat.completions.create(
                 model=request.model_id,

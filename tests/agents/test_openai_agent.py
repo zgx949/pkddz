@@ -1,4 +1,5 @@
 import pytest
+import sdk_cancel_contract
 import sdk_contract
 import sdk_count_contract
 import sdk_edge_contract
@@ -11,6 +12,12 @@ import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_n5_cancel_round = sdk_cancel_contract.check_cancel_round
+test_n5_uncancelled_io = sdk_cancel_contract.check_not_cancelled_io
+test_n5_explicit_next_call = sdk_cancel_contract.check_new_call_after_handled_cancel
+test_n5_pending_cancel = sdk_cancel_contract.check_pending_cancel_before_entry
+test_n5_instance_isolation = sdk_cancel_contract.check_instance_isolation
 
 test_n4_normal_observer = sdk_observer_contract.check_normal
 test_n4_real_fault = sdk_observer_contract.check_real_fault

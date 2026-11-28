@@ -1,5 +1,6 @@
 """agents 层可信响应流 IO 归责；公开观察者预读不改变原字节或错误来源。"""
 
+from asyncio import CancelledError
 from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 
@@ -26,6 +27,9 @@ class SDKResponseStream(httpx2.AsyncByteStream):
             finally:
                 if isinstance(stream, AsyncGenerator):
                     await stream.aclose()
+        except CancelledError as error:
+            self.guard.cancellation.remember(error)
+            raise
         except httpx2.TransportError as error:
             self.guard.record_transport_error(error)
             raise

@@ -1,6 +1,7 @@
 """agents 层 google-genai 3.6 GenerateContent 适配，原生签名按 Part 原样续聊。"""
 
 import json
+from asyncio import CancelledError
 
 import httpx2
 from google import genai
@@ -72,11 +73,12 @@ class GeminiProvider:
         self.http.capture.is_invalid = False
         self.http.guard.reset()
         try:
+            await self.http.guard.cancellation.checkpoint()
             raw = await self._request(request)
             response, blocks = self._response(request, raw)
             return self.session.finish(request, response, blocks)
         finally:
-            self.http.guard.pending.clear()
+            self.http.guard.finish()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
@@ -97,7 +99,7 @@ class GeminiProvider:
             ),
         )
         contents = [types.Content.model_validate(message) for message in history]
-        error: SDKError | RetryableProviderError
+        error: SDKError | RetryableProviderError | CancelledError
         try:
             response = await self.client.aio.models.generate_content(
                 model=request.model_id, contents=contents, config=config

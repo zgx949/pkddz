@@ -1,6 +1,7 @@
 """agents 层 Anthropic 2.14 Messages 适配；原生 thinking/signature 实例内保留。"""
 
 import json
+from asyncio import CancelledError
 from typing import cast
 
 import anthropic
@@ -76,6 +77,7 @@ class AnthropicProvider:
         self.http.capture.is_invalid = False
         self.http.guard.reset()
         try:
+            await self.http.guard.cancellation.checkpoint()
             raw = await self._request(request)
             response = self._response(raw)
             blocks = []
@@ -83,7 +85,7 @@ class AnthropicProvider:
                 blocks = objects(raw.get("content", []))
             return self.session.finish(request, response, blocks)
         finally:
-            self.http.guard.pending.clear()
+            self.http.guard.finish()
             self.session.is_busy = False
 
     async def _request(self, request: ProviderRequest) -> JsonObject:
@@ -93,7 +95,7 @@ class AnthropicProvider:
         messages = cast(list[MessageParam], history)
         tools = cast(list[ToolParam], list(request.tools))
         thinking, maximum = _params(request.params)
-        error: SDKError | RetryableProviderError
+        error: SDKError | RetryableProviderError | CancelledError
         try:
             response = await self.client.messages.create(
                 model=request.model_id,

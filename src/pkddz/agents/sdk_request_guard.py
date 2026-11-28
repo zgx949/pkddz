@@ -5,6 +5,7 @@ from typing import NoReturn
 
 import httpx2
 
+from pkddz.agents.sdk_cancellation import AttemptCancellation
 from pkddz.agents.sdk_json import SDKError
 
 
@@ -26,15 +27,26 @@ class SDKRequestGuard:
         self.error: SDKError | None = None
         self.pending: dict[httpx2.Request, _Snapshot] = {}
         self.has_network_failure = False
+        self.cancellation = AttemptCancellation()
 
     def reset(self) -> None:
         """每次官方 attempt 独立；不允许失败 hook 留下的旧快照被复用。"""
         self.pending.clear()
         self.error = None
         self.has_network_failure = False
+        self.cancellation.reset()
+
+    def finish(self) -> None:
+        """清空本次快照和取消引用；不得把已结束Task带到下一调用。"""
+        self.pending.clear()
+        self.cancellation.release()
 
     def record_transport_error(self, error: httpx2.TransportError) -> None:
         """仅由 inner IO/响应流读取边界调用；本地协议/配置错误不获网络归责。"""
+        if self.cancellation.current() is not None:
+            self.cancellation.cleanup_failed = True
+            self.has_network_failure = False
+            return
         if isinstance(
             error,
             (
