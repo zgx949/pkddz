@@ -1,5 +1,6 @@
 """赛事调度：牌组集、六次轮座、并发与断点续跑。"""
 
+from pkddz.tournament.config import ConfigError, LoadedTrack, load_track
 from pkddz.tournament.dealset import (
     Deal,
     DealSet,
@@ -9,14 +10,33 @@ from pkddz.tournament.dealset import (
     load_dealset,
 )
 from pkddz.tournament.rotation import Rotation, rotations
+from pkddz.tournament.runner import (
+    BoundDatabase,
+    CostSnapshot,
+    RunResult,
+    RunnerHooks,
+    open_track_database,
+    run_file,
+    run_track,
+)
 
 __all__ = [
+    "BoundDatabase",
+    "ConfigError",
+    "CostSnapshot",
     "Deal",
     "DealSet",
+    "LoadedTrack",
     "Rotation",
+    "RunResult",
+    "RunnerHooks",
     "canonical_bytes",
     "create_dealset",
     "dealset_id",
     "load_dealset",
+    "load_track",
+    "open_track_database",
     "rotations",
+    "run_file",
+    "run_track",
 ]

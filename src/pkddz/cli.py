@@ -13,7 +13,7 @@ from typing import Annotated
 import typer
 
 from pkddz import __version__
-from pkddz.tournament import canonical_bytes, create_dealset, dealset_id, runner
+from pkddz.tournament import canonical_bytes, create_dealset, dealset_id, run_file
 
 app = typer.Typer(help="AI 斗地主 3D 擂台", no_args_is_help=True)
 dealset_app = typer.Typer(help="生成牌组集（T-13）。", no_args_is_help=True)
@@ -67,7 +67,7 @@ def run(
     if database is None:
         database = data_root / "data/pkddz.sqlite3"
     try:
-        result = asyncio.run(runner.run_file(track, database, data_root))
+        result = asyncio.run(run_file(track, database, data_root))
     except (ValueError, OSError, sqlite3.Error) as error:
         # 校验错误/供应商错误可能携带原始参数；CLI 只回显固定说明。
         typer.echo("赛道启动失败：配置、持久化或驱动状态无效，请检查输入。", err=True)
