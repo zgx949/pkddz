@@ -40,3 +40,9 @@
 - 额外仅 Q-020 合入事实衔接、唯一非 T PROGRESS 行及本报告；业务/配置/依赖与所有既有进度
   继承 main。Q-021/v0.7 另任务、Q-022 内部事项后续登记，本轮不实施，不 push/PR/清理/派工。
   本轮最终精确记录 tip、快进/main 实际复验及唯一租约释放在发生后随 worker_done 给出。
+
+记录提交 `717558cc49aec47554efc57d6b772b5cdb9e99f6` 已在分支实际通过四项：format175、
+ruff、mypy58、pytest 2390 passed / 62 deselected / 0 skipped（27.11s），全部 exit 0；
+文档保护、元 Schema/81定义/145引用/Event/865案例/语义核验和 diff 也均 exit 0。
+唯一新增进度为 `docs/PROGRESS.md:36`，原前35行保留；05/Schema与原审逐字相同。
+本次仅补已发生结果；最终记录 tip 及其分支/main 实际复验在发生后随 worker_done 给出。
