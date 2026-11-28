@@ -17,7 +17,8 @@ def _openai_cases():
     invalid = [False, "0", -1]
     result = [("prompt-audio", value, False) for value in invalid]
     result += [("output-audio", value, False) for value in invalid]
-    result += [("prompt-audio", value, True) for value in (None, 0)]
+    result += [("prompt-audio", value, True) for value in (0,)]
+    result.append(("prompt-audio", None, False))
     result += [("reasoning", value, False) for value in invalid]
     return [
         *result,

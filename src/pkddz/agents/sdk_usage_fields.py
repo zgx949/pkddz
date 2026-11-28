@@ -11,7 +11,7 @@ def count(value: object) -> int:
     return value
 
 
-def optional_count(data: JsonObject, field: str, *, nullable: bool = True) -> int:
+def optional_count(data: JsonObject, field: str, *, nullable: bool = False) -> int:
     """省略的可选分项不另收费；仅官方 nullable 字段允许显式 null。"""
     if field not in data:
         return 0
