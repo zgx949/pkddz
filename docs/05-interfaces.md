@@ -1,4 +1,4 @@
-# 05 接口契约（v0.2）
+# 05 接口契约（v0.3）
 
 > 本文档是编码 agent 必须遵守的**字段级契约**。修改需经架构师批准并升版本号。
 > 所有 JSON 字段使用 snake_case；时间单位毫秒；牌面编码见 §1。
@@ -263,5 +263,6 @@ allow_rocket_as_pair_kicker: false
 `data/exports/<track_id>/<game_id>.jsonl`
 
 - 第 1 行：`{"type":"meta", "game_id", "track_id", "dealset_id", "rules_version", "rules_config", "prompt_version", "agents": {seat: {id, provider, model_id, params}}, "exported_at"}`
-- 后续行：`{"type":"event", ...事件}` 与 `{"type":"llm_call", "turn_id", "seat", "request", "response", "usage", "cost_usd", "latency_ms", "error"}`，按时间顺序交错。
+- 后续行：`{"type":"event","event":完整 wire Event}` 与 `{"type":"llm_call", "turn_id", "seat", "request", "response", "usage", "cost_usd", "latency_ms", "error"}`，按时间顺序交错；内层 `event` 完整遵循 §2，保留自身 `type` 和所有字段，不展平。
+- 事件行示例：`{"type":"event","event":{"game_id":"g_example","seq":12,"type":"TurnResumed","ts":"2026-11-28T00:00:00Z","game_clock_ms":42000,"turn_id":3}}`。
 - 所有内容经过 `redact()`。
