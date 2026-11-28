@@ -1,4 +1,4 @@
-# 05 接口契约（v0.4）
+# 05 接口契约（v0.5）
 
 > 本文档是编码 agent 必须遵守的**字段级契约**。修改需经架构师批准并升版本号。
 > 所有 JSON 字段使用 snake_case；时间单位毫秒；牌面编码见 §1。
@@ -117,6 +117,55 @@
   - LLM 适配器可自动补 `turn_id` 和 `request_id`（模型漏填时用当前回合 + 生成 UUID），MCP 客户端必须自己填。
 - 成功：`{"ok": true, "move": Move, "game_over": false}`
 - 失败：`{"ok": false, "reason_code": "CANNOT_BEAT", "message": "上家出的是对子 99，你出的 88 压不过", "attempts_left": 1}`
+- 成功与失败响应外层均定义可选布尔字段 `duplicate`，语义缺省为 `false`，不列入
+  `required`，绝不输出 `null`。新字段的 JSON Schema 片段如下，原有字段及必填规则不变：
+
+```json
+{
+  "properties": {
+    "duplicate": {"type": "boolean", "default": false}
+  }
+}
+```
+
+- **确定性输出规则（Q-018）：** 所有非重放响应一律省略 `duplicate`，不输出
+  `"duplicate": false`；包括首次成功、首次进入回合的规则/预算失败及全部未缓存预检失败。
+  仅可信 owner 的持久幂等命中（T-10 `SubmissionResult.duplicate == True`）在首次持久响应的
+  **副本**外层附加 `"duplicate": true`，其余原始字段逐键保留；不得覆盖 `ok`、`reason_code`、
+  `move`、`game_over`、`message` 或 `attempts_left`。
+- 原成功重放仍为成功，原失败重放保留首次规则错误（`PARSE_ERROR`、`NOT_IN_HAND`、
+  `INVALID_PATTERN`、`CANNOT_BEAT`、`MUST_PLAY`）或 `BUDGET_EXHAUSTED` 原因及原非法机会数，
+  绝不用 `DUPLICATE` 替换原 `reason_code`。以下为成功与失败重放的完整示例；其首次缓存
+  分别是移除 `duplicate` 后的原对象：
+
+```json
+{
+  "ok": true,
+  "move": {"kind": "pair", "main_rank": 6, "length": 1, "text": "99"},
+  "game_over": false,
+  "duplicate": true
+}
+```
+
+```json
+{
+  "ok": false,
+  "reason_code": "CANNOT_BEAT",
+  "message": "上家出的是对子 99，你出的 88 压不过",
+  "attempts_left": 1,
+  "duplicate": true
+}
+```
+
+- 仅在工具适配层的对外副本上加标记，不改 T-10 `action_requests` 首次持久缓存，不追加
+  `ToolCalled` / `ActionRejected`，不扣 `TurnBudget` 或非法机会。保持 Q-016：可信 owner 命中
+  优先于 `GAME_OVER` / `STALE_TURN` / `NOT_YOUR_TURN` / `SUSPENDED`。
+- 未缓存的 `GAME_OVER` / `STALE_TURN` / `NOT_YOUR_TURN` 预检失败不入幂等缓存；同 ID 再次
+  提交仍走实时预检并省略 `duplicate`。跨 seat 猜中他人 ID 只返回自身
+  `NOT_YOUR_TURN` 拒绝（`ok=false`、`attempts_left=0`），省略 `duplicate`，不泄露他人原响应。
+- Pydantic 若定义 `duplicate: bool = False`，应按条件显式排除该字段（非重放时
+  `exclude={"duplicate"}`），不要泛用 `exclude_defaults=True`，以免误删带默认值的必填字段
+  （如 `ok`）。
 
 ### 3.6 错误码
 
@@ -129,7 +178,7 @@
 | `MUST_PLAY` | 首出不能 PASS | 是 |
 | `STALE_TURN` | `turn_id` 不是当前回合 | 否 |
 | `NOT_YOUR_TURN` | 不是你的回合 | 否 |
-| `DUPLICATE` | 同一 `request_id` 已处理（返回原结果，附此标记） | 否 |
+| `DUPLICATE` | 可信 owner 重放返回原结果时，按 §3.5 仅附外层 `"duplicate": true`；不是覆盖原 `reason_code` 的错误码 | 否 |
 | `BUDGET_EXHAUSTED` | 预算已耗尽 | — |
 | `GAME_OVER` | 本局已结束 | 否 |
 

@@ -829,3 +829,52 @@ audio 原速、subtitle 保持真实语音时长，后续片段顺延。`set_tau
 0–6400ms，含 CREATED、DEALT、活动回合、PLAYING 间隙、暂停/恢复及 FORFEITED；另给零时长
 CREATED 独立时间轴。已独立核验 JSON 可解析、8 字段/类型/len/非 PASS/正式分及 54 张物理牌。
 T-25 作者待本批准文档落盘后才按标准出口实现，仍须真实验收、独立审查及后续架构把关。
+
+## Q-018 [T-17] submit_action 的 DUPLICATE 对外 wire 表达
+
+**状态：已由 Gemini 架构师明确裁决，本次同步至 05 v0.5（2026-11-28）。**
+来源为 `msg_bc99685c007d`（答复协调者请求 `msg_91ae41a36d21`）；中央唯一文档写者落盘，
+T-17 作者不改 05。本次是字段许可，不宣称工具代码完成或已合入。
+
+1. 成功/失败响应外层统一定义可选 `duplicate: boolean`，Schema `default=false`、不列入
+   required、不允许 null。所有非重放响应一律省略，不能输出 false；包括首次成功、首次进入
+   回合的规则/预算失败、全部未缓存预检失败。
+2. 仅可信 owner 的持久命中（`SubmissionResult.duplicate == True`），在首次响应副本外层
+   仅加 `duplicate=true`；保留原 `ok`、`reason_code`、`move`、`game_over`、`message`、
+   `attempts_left` 及所有其它原字段。成功仍成功，失败保留原规则/预算错误，不能把原因改成
+   DUPLICATE；§3.6 的 DUPLICATE 只说明该标记，不是覆盖原 reason_code 的错误码。
+3. 不改 action_requests 首次持久缓存，不追加 ToolCalled/ActionRejected，不扣 TurnBudget 或
+   非法机会。Q-016 的可信 owner 重放优先级保持，优先于终局/过期/非本人/暂停。
+4. 未缓存 GAME_OVER/STALE_TURN/NOT_YOUR_TURN 同 ID 重试仍实时预检，省略 duplicate；
+   错 seat 猜 ID 只返回 NOT_YOUR_TURN、ok=false、attempts_left=0，省略该标记，不泄露原响应。
+5. Pydantic 按条件显式排除非重放的 duplicate，不泛用 exclude_defaults=True，以免误删 ok
+   等带默认值的必填字段。05 只改标题 v0.4→v0.5、§3.5 响应说明/重放示例、§3.6 单行；
+   其余所有字节含 §5/Q-017 不变，既有裁决历史保留。
+6. T-17 可按已冻口径实现、自测，合入前须 rebase 到含 05 v0.5 的最新 main 复验；T-28 若需
+   工具响应类型，在最新 main 确定性生成，不手改生成产物。本轮文档 worker 无 main 租约。
+
+## Q-019 [T-24 / item29] WebSocket 握手、可信角色与来源边界
+
+**状态：待 Gemini 答复，尚未获字段追加授权（2026-11-28）。** 来源为原 worker
+`msg_8522b450a611` 及协调者转交；协调者向 Gemini 的正式请求消息 ID 待后续通知。
+05 §4.3 已列导演 playhead/camera_override/load 与 event 推送，但未冻结浏览器 `/ws/sync`
+握手鉴权的 header/query/subprotocol 选择、director 与独立 referee_token 的绑定、stage
+凭证或 loopback 匿名边界、可信角色判定、允许的 Origin（本机 Vite/部署同源/缺 Origin
+的 CLI 与测试）、拒绝/关闭代码，以及各角色可发送控制/接收 event 或只读广播的权限。
+请给保持原消息字段的最小握手契约，防止玩家凭证冒充裁判或 stage 发控制；现有 server extra
+与本机测试依赖已可用，缺口不归因于资源。作者先保留 identity resolver 注入并继续 HTTP/媒体；
+本记录不替架构师选择鉴权形式，不改 05、不新增消息类型或假称批准。
+
+## Q-020 [T-28 / item26] Timeline 等命名 Schema 的唯一权威源
+
+**状态：待 Gemini 答复，尚未获字段追加授权（2026-11-28）。** 来源为原 worker
+`msg_5cc1faf4eb84` 及协调者转交；协调者向 Gemini 的正式请求消息 ID 待后续通知。
+Event 已有公开 Pydantic，RefereeView 可由真实 build_referee_view 的 TypedDict 导出，overlay
+有 Q-017 八字段；其余 Timeline/Clip/OverrideFile/WsMessage 尚缺完整权威命名 Schema。
+请给或指明 Timeline、按 track 对应的 Clip payload（尤其 fx/sfx/pause）、Marker/kind、六种
+override op 判别联合、四类 WS（含 event）的必填/可选/extra/null/枚举/边界规则，作为 Python
+只读导出及 TS 确定性生成的唯一源；不得凭带省略号的示例猜全协议、手写 TS 或 any 冒充生成。
+优先复用 05 和 T-27 audio/subtitle 约束，Q-017 原样保留；若 fx/sfx/pause 属后续未定部分，
+请明确保守 JSON payload 类型和禁止推断边界。可只读核实 T-25 尚未交付的实现/报告，不能
+把该实现当批准契约；前端继续壳和已明确类型生成，不扩 Three/VRM/播放器或声称缺失项完成。
+本记录不改 05，不指定未来版本/字段；待明确裁决后由协调者给同一文档写者追加范围。
