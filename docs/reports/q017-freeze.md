@@ -49,3 +49,16 @@ T-25 须等本批准文档落盘后实现标准出口、真实验收、独立审
 - T-19 → T-20 仍排队未合，T-25 标准出口尚未写；内部时序确认与 cost_complete 强约束不变。
   本次不运行 perf 60 或 slow 2，不接业务、不 push/PR，不复活旧 parallel-workflow 分支。
   本轮最终精确 tip、分支/main 实测结果、唯一进度行及租约释放在发生后随 worker_done 给出。
+
+### 已发生的精确合入与两处复验
+
+记录提交 `508067970a2e70a60a8b28936023a55c8cbe3f37` 在分支实跑四项/diff 全部 exit 0：
+format 146 文件、ruff 通过、mypy 47 源文件、pytest 2173 passed / 62 deselected / 27.77s。
+确认 main 检出正确、干净且 a615adbc 是该已测 tip 的祖先后，实际执行精确
+`git merge --ff-only 508067970a2e70a60a8b28936023a55c8cbe3f37`，exit 0、Fast-forward。
+main 在同一精确 tip 再实跑四项/diff 均 exit 0：format 146、ruff 通过、mypy 47、
+pytest 2173 passed / 62 deselected / 27.88s。两处示例/保护范围脚本均 exit 0，05 blob 不变；
+两工作区均干净。默认排除 perf 60 + slow 2，0 skipped，本轮没有运行这些排除项。
+唯一非 T 进度为 `docs/PROGRESS.md:32`，原 T-12 第 31 行未改。
+本次事实补记仅更新本报告与同一进度行；最终记录 tip、其分支/main 复验及租约释放
+随 worker_done 记录，不在文档中自引用或预写尚未发生的检查结果。
