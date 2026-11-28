@@ -8,6 +8,14 @@ from datetime import UTC, datetime
 from pkddz.store.db import transaction
 from pkddz.store.models import StoreError
 
+__all__ = [
+    "Credential",
+    "create_credential",
+    "delete_credential",
+    "read_credential",
+    "update_expiry",
+]
+
 _HASH = re.compile(r"[0-9a-f]{64}")
 _SEATS = range(3)
 

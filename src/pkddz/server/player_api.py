@@ -9,6 +9,8 @@ from starlette.routing import Route
 
 from pkddz.agents import mcp_server
 
+__all__ = ["create_player_router"]
+
 
 class PlayerApi:
     """玩家 HTTP 薄适配器；不用 FastAPI/Pydantic 提前验证工具参数。"""
