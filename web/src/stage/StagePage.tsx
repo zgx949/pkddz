@@ -4,6 +4,7 @@ import { createTimelineBridge } from "./overlay/bridge";
 import type { StageClock } from "./overlay/clock";
 import type { TimelineLoader } from "./overlay/contracts";
 import { StageOverlay } from "./overlay/StageOverlay";
+import { installRenderSeek } from "./overlay/render-seek";
 import { localStageSocket, StageSync, type SocketFactory, type StageSnapshot } from "./overlay/sync";
 import "./stage.css";
 
@@ -34,17 +35,14 @@ export function StagePage({ search, loader, socket, clock }: StagePageProps) {
       socket: socket ?? (() => localStageSocket(window.location)), clock,
       onOpen: bridge.ready });
     const unsubscribe = sync.subscribe(() => setSnapshot(sync.getSnapshot()));
-    const previousSeek = window.__seek;
     const seek = (time: number) => { flushSync(() => sync.seek(time)); };
-    if (mode === "render") window.__seek = seek;
+    let releaseSeek = () => {};
+    if (mode === "render") releaseSeek = installRenderSeek(window, seek);
     setSnapshot(sync.getSnapshot());
     sync.start();
     return () => {
       unsubscribe(); sync.dispose(); bridge.dispose();
-      if (window.__seek === seek) {
-        if (previousSeek === undefined) delete window.__seek;
-        else window.__seek = previousSeek;
-      }
+      releaseSeek();
     };
   }, [mode, loader, socket, clock]);
   const state = snapshot?.state;

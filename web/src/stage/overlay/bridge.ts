@@ -1,6 +1,7 @@
 /** Gemini msg_6bcad8f0652c: same-origin opener transfers Timeline, never credentials. */
 import type { Timeline } from "../../shared/types";
 import { immutableCopy } from "../../timeline/state";
+import { isFiniteJson } from "./json-data";
 import { identityKey, isStageTimeline, type TimelineIdentity,
   type TimelineLoader } from "./contracts";
 
@@ -30,7 +31,7 @@ export function createTimelineBridge(host: StageWindow) {
     if (disposed || host.opener == null || event.source !== host.opener
       || event.origin !== host.location.origin) return;
     const data: unknown = event.data;
-    if (data === null || typeof data !== "object") return;
+    if (data === null || typeof data !== "object" || !isFiniteJson(data)) return;
     const keys = Object.keys(data).sort().join(",");
     if (keys !== "game_id,timeline,timeline_rev,type,version") return;
     const message = data as Record<string, unknown>;

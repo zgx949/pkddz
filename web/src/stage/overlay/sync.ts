@@ -67,7 +67,7 @@ export class StageSync {
     return () => { this.listeners.delete(listener); };
   };
   start(): void {
-    if (this.disposed || this.socket !== null) return;
+    if (this.disposed || this.disconnected || this.socket !== null) return;
     this.socket = this.options.socket?.() ?? null;
     this.socket?.addEventListener("message", this.receive);
     this.socket?.addEventListener("open", this.open);
@@ -75,7 +75,7 @@ export class StageSync {
     this.socket?.addEventListener("error", this.disconnect);
   }
   private open = (): void => {
-    if (!this.disposed) this.options.onOpen?.();
+    if (!this.disposed && !this.disconnected) this.options.onOpen?.();
   };
   private publish(patch: Partial<StageSnapshot>): void {
     if (this.disposed) return;
@@ -92,12 +92,13 @@ export class StageSync {
     this.frame = null;
   }
   private animate = (): void => {
+    if (this.disposed || this.disconnected) return;
     this.frame = null;
     this.draw();
     this.schedule();
   };
   private schedule(): void {
-    if (this.options.render || !this.snapshot.playing || this.disposed
+    if (this.options.render || !this.snapshot.playing || this.disposed || this.disconnected
       || this.frame !== null || this.snapshot.timeline === null) return;
     if ((this.snapshot.state?.timeMs ?? 0) >= this.snapshot.timeline.duration_ms) return;
     this.frame = this.clock.request(this.animate);
@@ -125,7 +126,7 @@ export class StageSync {
       });
   }
   receive = (event: MessageEvent): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.disconnected) return;
     const message = decodeStageMessage(event.data);
     if (message === null) return;
     if (message.type === "camera_override") {
@@ -160,18 +161,24 @@ export class StageSync {
     this.playhead.seek(time); this.draw();
   };
   private disconnect = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.disconnected) return;
     this.disconnected = true;
+    this.releaseSocket();
     this.playhead.freeze(); this.stopFrame(); this.draw();
     this.publish({ playing: false, status: "disconnected" });
   };
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true; this.pending?.abort(); this.stopFrame();
-    this.socket?.removeEventListener("message", this.receive);
-    this.socket?.removeEventListener("open", this.open);
-    this.socket?.removeEventListener("close", this.disconnect);
-    this.socket?.removeEventListener("error", this.disconnect);
-    this.socket?.close(); this.socket = null; this.listeners.clear();
+    this.releaseSocket(); this.listeners.clear();
+  }
+  private releaseSocket(): void {
+    const socket = this.socket;
+    this.socket = null;
+    socket?.removeEventListener("message", this.receive);
+    socket?.removeEventListener("open", this.open);
+    socket?.removeEventListener("close", this.disconnect);
+    socket?.removeEventListener("error", this.disconnect);
+    socket?.close();
   }
 }

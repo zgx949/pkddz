@@ -3,8 +3,10 @@ import Ajv2020 from "ajv/dist/2020.js";
 import schema from "../../shared/contracts.schema.json";
 import type { Timeline, WsMessage } from "../../shared/types";
 import { evaluate } from "../../timeline/evaluate";
+import { isFiniteJson } from "./json-data";
+import { validPresentation } from "./presentation";
 
-const ajv = new Ajv2020({ strict: false, strictNumbers: true });
+const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: true });
 ajv.addSchema(schema, "stage-contracts");
 const timelineShape = ajv.compile<Timeline>({ $ref: "stage-contracts#/$defs/Timeline" });
 const messageShape = ajv.compile<WsMessage>({ $ref: "stage-contracts#/$defs/WsMessage" });
@@ -28,24 +30,11 @@ export function decodeStageMessage(data: unknown): StageMessage | null {
   } catch { return null; }
 }
 
-/** Check structural and local presentation invariants, without replaying events. */
-function validPresentation(value: Timeline): boolean {
-  if (new Set(value.seats.map((seat) => seat.seat)).size !== 3) return false;
-  for (const clip of value.clips) {
-    if (clip.track !== "overlay") continue;
-    const payload = clip.payload;
-    if ((payload.turn_id === null) !== (payload.seat === null)) return false;
-    if (!["PLAYING", "SUSPENDED"].includes(payload.status)
-      && payload.turn_id !== null) return false;
-    if (Object.entries(payload.hands).some(([seat, hand]) =>
-      hand.length !== payload.cards_left[seat as "0" | "1" | "2"])) return false;
-  }
-  evaluate(value, 0);
-  return true;
-}
-
+/** Validate pure JSON, schema and Q017 before any caching or evaluation. */
 export function isStageTimeline(value: unknown): value is Timeline {
   try {
-    return timelineShape(value) && validPresentation(value);
+    if (!isFiniteJson(value) || !timelineShape(value) || !validPresentation(value)) return false;
+    evaluate(value, 0);
+    return true;
   } catch { return false; }
 }
