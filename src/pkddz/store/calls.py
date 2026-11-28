@@ -8,6 +8,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import LlmCall, StoreError, utc_timestamp
+from pkddz.store.redact import validate_scalar_secrets
 from pkddz.store.repo import encode_json
 
 _JSON = TypeAdapter(JsonValue)
@@ -16,8 +17,9 @@ _JSON = TypeAdapter(JsonValue)
 def append_llm_call(
     connection: sqlite3.Connection, call: LlmCall, *, secrets: Sequence[str] = ()
 ) -> int:
-    """追加脱敏调用并返回自增 ID；重复显式 ID/未知游戏抛 IntegrityError。"""
+    """追加调用并返回 ID；主键/外键冲突抛 IntegrityError，密钥标量抛 StoreError。"""
     with transaction(connection):
+        validate_scalar_secrets((call.game_id, call.agent_id, call.ts), secrets)
         cursor = connection.execute(
             "INSERT INTO llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (

@@ -7,6 +7,7 @@ from pydantic import TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import GameCache, GameRecord, Status, StoreError
+from pkddz.store.redact import validate_scalar_secrets
 from pkddz.store.repo import decode_object, encode_json
 
 _SEAT_MAP = TypeAdapter(dict[str, str])
@@ -15,8 +16,20 @@ _SEAT_MAP = TypeAdapter(dict[str, str])
 def create_game(
     connection: sqlite3.Connection, game: GameRecord, *, secrets: Sequence[str] = ()
 ) -> None:
-    """插入一局元数据；重复主键抛 sqlite3.IntegrityError，不覆盖历史。"""
+    """插入元数据；重复主键抛 IntegrityError，标量含显式密钥抛 StoreError。"""
     with transaction(connection):
+        validate_scalar_secrets(
+            (
+                game.id,
+                game.track_id,
+                game.deal_id,
+                game.status,
+                game.started_at,
+                game.finished_at,
+                *game.seat_map.values(),
+            ),
+            secrets,
+        )
         connection.execute(
             "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
@@ -40,8 +53,11 @@ def update_game_cache(
     *,
     secrets: Sequence[str] = (),
 ) -> None:
-    """保存上层从事件派生的缓存；不存在游戏抛 StoreError，不触碰事件。"""
+    """保存派生缓存；游戏不存在或标量含显式密钥抛 StoreError，不触碰事件。"""
     with transaction(connection):
+        validate_scalar_secrets(
+            (game_id, cache.status, cache.started_at, cache.finished_at), secrets
+        )
         cursor = connection.execute(
             """UPDATE games SET status = ?, result_json = ?, started_at = ?,
                 finished_at = ? WHERE id = ?""",

@@ -77,6 +77,8 @@ def open_database(path: Path) -> sqlite3.Connection:
     try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA journal_mode = WAL")
+        # REPLACE 的隐式 DELETE 也必须触发 events_no_delete，保护已有事实。
+        connection.execute("PRAGMA recursive_triggers = ON")
         migrate(connection)
     except (sqlite3.Error, SchemaVersionError):
         connection.close()

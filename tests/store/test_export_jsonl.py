@@ -8,6 +8,7 @@ from pkddz.engine import fold
 from pkddz.store import (
     REDACTED,
     ExportContext,
+    GameRecord,
     StoreError,
     append_events,
     append_llm_call,
@@ -15,6 +16,7 @@ from pkddz.store import (
     export_jsonl,
     open_database,
     read_events,
+    read_game,
     transaction,
 )
 from pkddz.store.export_jsonl import build_metadata
@@ -260,3 +262,39 @@ def test_export_filesystem_failure_cleans_temporary_file_and_keeps_events(
     assert destination.is_dir()
     assert not list(tmp_path.glob(".pkddz-export-*"))
     assert read_events(database, "g") == [event()]
+
+
+def test_ordinary_task_identifiers_preserve_wire_and_accurate_export_snapshot(
+    database,
+    tmp_path,
+):
+    seats = {"0": "task-bot", "1": "task-farmer-one", "2": "task-farmer-two"}
+    record = GameRecord(
+        id="task-game",
+        track_id="task-track",
+        deal_id="task-deal",
+        perm_idx=0,
+        seat_map=seats,
+    )
+    raw = event(game_id=record.id)
+    raw["payload"].update(deal_id=record.deal_id, seat_map=seats)
+    original = EVENTS.validate_python(raw).model_dump_json().encode("utf-8")
+    snapshot = ExportContext(
+        agents={
+            seat: {"id": agent, "provider": "bot", "model_id": "offline", "params": {}}
+            for seat, agent in seats.items()
+        },
+        exported_at="2026-11-28T01:00:00Z",
+    )
+    create_game(database, record)
+    append_events(database, record.id, [raw])
+    assert read_game(database, record.id) == record
+    assert read_events(database, record.id) == [raw]
+    path = export_jsonl(database, record.id, tmp_path / "task-game.jsonl", snapshot)
+    metadata, wrapper = read_lines(path)
+    assert metadata["track_id"] == "task-track"
+    assert metadata["agents"] == snapshot.model_dump(mode="json")["agents"]
+    assert wrapper == {"type": "event", "event": raw}
+    assert (
+        EVENTS.validate_python(wrapper["event"]).model_dump_json().encode() == original
+    )

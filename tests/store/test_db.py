@@ -35,6 +35,7 @@ def test_schema_wal_version_and_idempotent_migration(database):
     }
     assert database.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert database.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert database.execute("PRAGMA recursive_triggers").fetchone()[0] == 1
     assert database.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     append_events(database, "g", [event()])
     migrate(database)

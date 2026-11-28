@@ -8,7 +8,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import ActionRequest, JsonObject, StoredEvent, StoreError
-from pkddz.store.redact import redact
+from pkddz.store.redact import redact, validate_scalar_secrets
 
 _OBJECT = TypeAdapter(dict[str, JsonValue])
 
@@ -44,16 +44,18 @@ def append_events(
     事件字段使用 05 wire JSON；上层用现有 Event 模型验证 payload 语义。
 
     Raises:
-        StoreError: 跨局、断号、重复或倒序事件。
+        StoreError: 跨局、序号冲突或 SQL 标量包含显式密钥。
         sqlite3.IntegrityError: 不存在的游戏或重复幂等键。
     """
     with transaction(connection):
+        validate_scalar_secrets((game_id,), secrets)
         _require_game(connection, game_id)
         next_seq = _next_seq(connection, game_id)
         for raw in events:
             _insert_event(connection, game_id, next_seq, raw, secrets)
             next_seq += 1
         if request is not None:
+            validate_scalar_secrets((request.request_id,), secrets)
             connection.execute(
                 "INSERT INTO action_requests VALUES (?, ?, ?)",
                 (game_id, request.request_id, encode_json(request.response, secrets)),
@@ -85,6 +87,7 @@ def _insert_event(
     event = StoredEvent.model_validate(raw)
     if event.game_id != game_id or event.seq != next_seq:
         raise StoreError("事件 game_id 不一致或 seq 断号、重复、乱序")
+    validate_scalar_secrets((event.type, event.ts), secrets)
     connection.execute(
         "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)",
         (

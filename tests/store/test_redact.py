@@ -34,6 +34,23 @@ def test_known_synthetic_credential_formats_are_redacted(credential):
     assert result.endswith("; done")
 
 
+@pytest.mark.parametrize(
+    "identifier",
+    ["task-bot", "task-deal", "task-track", "desk-note", "prefixAIzaSynthetic"],
+)
+def test_credential_prefix_inside_ordinary_identifier_is_preserved(identifier):
+    assert redact(identifier) == identifier
+
+
+@pytest.mark.parametrize("prefix", ["", "key=", "url/", '"', "("])
+def test_actual_credential_at_token_boundary_is_redacted(prefix):
+    assert redact(prefix + "sk-synthetic-key") == prefix + REDACTED
+
+
+def test_explicit_secret_is_redacted_even_inside_an_ordinary_identifier():
+    assert redact("task-bot", secrets=("sk-bot",)) == "ta" + REDACTED
+
+
 def test_recursive_redaction_handles_keys_values_and_explicit_secrets():
     original = {"plain": [None, True, 1, 1.5, {"custom-secret": "custom-secret-long"}]}
     result = redact(original, secrets=("", "custom-secret", "custom-secret-long"))

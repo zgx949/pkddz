@@ -6,7 +6,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import TypeAdapter
-from store_fixtures import event, finished_events, forfeited_events, game, tool_event
+from store_fixtures import (
+    event,
+    finished_events,
+    forfeited_events,
+    game,
+    initial_events,
+    tool_event,
+)
 
 from pkddz.engine import Event, GameStatus, fold
 from pkddz.store import (
@@ -17,6 +24,7 @@ from pkddz.store import (
     open_database,
     read_action_request,
     read_events,
+    transaction,
 )
 
 EVENTS = TypeAdapter(Event)
@@ -170,6 +178,40 @@ def test_database_itself_rejects_event_mutation(database, statement):
         database.execute(statement)
     database.rollback()
     assert read_events(database, "g") == [event()]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT OR REPLACE INTO events SELECT game_id, seq, type, ?, ts, game_clock_ms "
+        "FROM events WHERE game_id='g' AND seq=0",
+        "REPLACE INTO events SELECT game_id, seq, type, ?, ts, game_clock_ms "
+        "FROM events WHERE game_id='g' AND seq=0",
+    ],
+)
+def test_replace_cannot_rewrite_existing_events_or_leave_partial_batch(
+    database,
+    tmp_path,
+    statement,
+):
+    prefix = initial_events()
+    append_events(database, "g", prefix)
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="append-only"),
+        transaction(database),
+    ):
+        append_events(database, "g", [tool_event()])
+        database.execute(statement, ('{"prompt_version":"rewritten-history"}',))
+    assert read_events(database, "g") == prefix
+    database.close()
+    reopened = open_database(tmp_path / "store.sqlite")
+    try:
+        assert reopened.execute("PRAGMA recursive_triggers").fetchone()[0] == 1
+        assert read_events(reopened, "g") == prefix
+        append_events(reopened, "g", [tool_event()])
+        assert read_events(reopened, "g") == [*prefix, tool_event()]
+    finally:
+        reopened.close()
 
 
 @given(st.lists(st.integers(min_value=0, max_value=10000), max_size=15))
