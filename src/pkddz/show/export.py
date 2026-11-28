@@ -1,8 +1,8 @@
 """将冻结时间轴导出为 SRT、角色 PCM 音轨和 JSON；show 层无磁盘 IO。"""
 
-import html
 import io
 import json
+import re
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -18,6 +18,8 @@ MINUTES_PER_HOUR = 60
 SEATS = (0, 1, 2)
 SUPPORTED_WIDTHS = (1, 2, 3, 4)
 FIRST_PRINTABLE_CODEPOINT = 32
+SUBTITLE_TAG = re.compile(r"<\s*(?:/?[a-zA-Z][^<>]*|\d+|[!?][^<>]*|)\s*>")
+CUE_TIMING = re.compile(r"^\s*\d+:.*-->", re.MULTILINE)
 
 
 class ExportError(ValueError):
@@ -112,8 +114,17 @@ def _subtitle_text(value: JsonValue) -> str:
         raise ExportError("字幕包含不支持的控制字符")
     # 空行会提前终止 SRT cue；保留显式非空行、中文及标点。
     lines = [line.strip() for line in text.split("\n") if line.strip()]
-    escaped = html.escape("\n".join(lines), quote=False)
-    return escaped.replace("\\", "&#92;").replace("{", "&#123;").replace("}", "&#125;")
+    normalized = "\n".join(lines)
+    _validate_subtitle_syntax(normalized)
+    return normalized
+
+
+def _validate_subtitle_syntax(text: str) -> None:
+    # FFmpeg 会解释标签和伪时码；实体编码又会改变普通文字，因此显式拒绝。
+    if SUBTITLE_TAG.search(text) or any(char in text for char in "\\{}"):
+        raise ExportError("纯文本 SRT 不支持标签、反斜杠或花括号结构")
+    if CUE_TIMING.search(text):
+        raise ExportError("字幕文字不能包含 cue 时间码行")
 
 
 def _subtitle_seat(clip: _Clip) -> int:
@@ -143,7 +154,8 @@ def _check_alignment(clip: _Clip, audio: list[_Clip]) -> None:
 def render_srt(timeline: Mapping[str, JsonValue]) -> str:
     """输出确定性 SRT，空台词省略，越过同事件语音区间或同角色重叠时拒绝。
 
-    不同角色可同时说话。HTML 及 ASS 控制符编码为实体，换行规范化；
+    不同角色可同时说话。普通 &<> 原样保留；换行规范化，标签、反斜杠、
+    花括号及 cue 时间码行抛 ExportError，不声称通用播放器转义兼容。
     不按字数猜测语音，不重分配时长。输入字段遵循 05 §5。
     """
     clips = _clips(timeline)

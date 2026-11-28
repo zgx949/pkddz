@@ -1,5 +1,4 @@
 import copy
-import html
 import io
 import json
 import re
@@ -112,16 +111,37 @@ def test_srt_fixed_text_timing_order_and_parse():
 
 
 def test_multiline_markup_and_punctuation():
-    text = "  炸弹！\r\n\r\n<b>你 & 我</b>\\N{测试}\r下一行。  "
+    text = "  炸弹！\r\n\r\n你 & 我，1 < 2，3 > 2。\r下一行。  "
     result = render_srt(timeline(pair(text)))
-    assert (
-        "炸弹！\n&lt;b&gt;你 &amp; 我&lt;/b&gt;&#92;N&#123;测试&#125;\n下一行。"
-        in result
-    )
-    assert (
-        html.unescape(result.split("\n", 2)[2]).rstrip()
-        == "炸弹！\n<b>你 & 我</b>\\N{测试}\n下一行。"
-    )
+    assert result.split("\n", 2)[2] == ("炸弹！\n你 & 我，1 < 2，3 > 2。\n下一行。\n\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<b>台词</b>",
+        "< font color=red>红字</font>",
+        "<word>",
+        "<2>",
+        "<>",
+        r"台词\N下一行",
+        r"{\an8}台词",
+        "{普通}",
+        "正常\n\n2\n00:00:01,000 --> 00:00:02,000\n伪造",
+        "正常\r00:00:01.000 --> 00:00:02.000\r伪造",
+    ],
+)
+def test_unsupported_syntax_fails_without_changing_input(text):
+    data = timeline(pair(text))
+    before = copy.deepcopy(data)
+    with pytest.raises(ExportError):
+        render_srt(data)
+    assert data == before
+
+
+@pytest.mark.parametrize("text", ["&", "<", ">", "&amp;", "甲 --> 乙", "<未闭合"])
+def test_plain_symbols_are_not_encoded(text):
+    assert render_srt(timeline(pair(text))).split("\n", 2)[2] == text + "\n\n"
 
 
 @pytest.mark.parametrize("text", ["", " \r\n\t "])
