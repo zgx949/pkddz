@@ -136,6 +136,8 @@ class PlayerToolBoundary:
         """只恢复本桥拥有的暂停，不能覆盖另一控制器的外部暂停。"""
         async with self.session.tools.lock:
             if not self._owns_suspension:
+                if self.session.tools.engine.state.status != GameStatus.SUSPENDED:
+                    return
                 raise GameBoundaryError("本桥不拥有当前暂停")
             if not self._is_target():
                 self._owns_suspension = False

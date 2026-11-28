@@ -152,6 +152,10 @@ class PlayerTools:
         self._connection = connection
         self._budget_for = budget_for
         self._filter = content_filter
+        if read_events(connection, self.game_id) != [
+            event.model_dump(mode="json") for event in engine.state.events
+        ]:
+            raise GameBoundaryError("引擎和连接必须属于同一真实事件流")
         self._off_turn = restore_off_turn(engine.state)
 
     def session(self, seat: Seat) -> PlayerSession:

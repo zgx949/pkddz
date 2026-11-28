@@ -3,6 +3,8 @@
 from itertools import count
 
 import pytest
+from tool_support import Table, transition
+
 from pkddz.agents.agent_clock import TurnRuntime
 from pkddz.agents.agent_execution import ToolExecution, queue_tool
 from pkddz.agents.agent_retry import RetryRunner
@@ -12,8 +14,6 @@ from pkddz.agents.agent_types import (
     RetryPolicy,
     ToolInvocation,
 )
-from tool_support import Table, transition
-
 from pkddz.agents.tool_boundary import PlayerToolBoundary
 from pkddz.engine import (
     GameBoundaryError,
@@ -179,6 +179,21 @@ async def test_t20_retry_pause_uses_same_account_and_resume_excludes_wait(table)
     result = await bridge.execute("get_observation", {})
     assert result.response["budget"]["time_left_ms"] == 119950
     assert result.response["budget"]["queries_left"] == 15
+    before = table.engine.state
+    await bridge.boundary.resume()
+    assert table.engine.state == before
+
+
+async def test_t20_real_time_exhaustion_uses_timeout_fault(table):
+    bridge = Bridge(table)
+    table.clock.advance(120000)
+    with pytest.raises(AgentFault) as caught:
+        await bridge.execute("get_observation", {})
+    assert caught.value.cause == "timeout"
+    await bridge.boundary.fault(caught.value)
+    assert table.engine.state.status == GameStatus.FORFEITED
+    assert table.engine.state.result.payload.cause == "timeout"
+    assert bridge.runtime.budget.snapshot().queries_left == 16
 
 
 async def test_old_bridge_cannot_suspend_or_fault_the_next_seat(table):

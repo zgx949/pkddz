@@ -12,6 +12,7 @@ from pkddz.agents.tools import (
     TOOL_DEFINITIONS,
     ListLegalActionsArgs,
     PlayerSession,
+    PlayerTools,
     SubmitActionArgs,
     SubmitActionResult,
 )
@@ -102,6 +103,15 @@ def test_session_identity_is_trusted_and_immutable(table):
         table.tools.session(0)
     with pytest.raises(FrozenInstanceError):
         table.sessions[0].seat = Seat.FARMER_ONE
+
+
+def test_runtime_rejects_cross_database_assembly(table, tmp_path):
+    other = Table(tmp_path / "other.db", hands=perturb_hidden(HANDS, Seat.LANDLORD))
+    try:
+        with pytest.raises(GameBoundaryError, match="同一真实事件流"):
+            PlayerTools(table.connection, other.engine, table.accounts.budget_for)
+    finally:
+        other.close()
 
 
 @pytest.mark.parametrize(

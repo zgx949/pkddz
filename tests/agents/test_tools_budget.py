@@ -75,6 +75,16 @@ async def test_off_turn_limit_is_shared_across_turns_and_new_sessions(table):
     assert table.tools.off_turn_queries(table.sessions[2]).remaining() == 0
 
 
+@pytest.mark.parametrize("seat", [Seat.FARMER_ONE, Seat.FARMER_TWO])
+async def test_failed_off_turn_query_counts_only_requesting_seat(table, seat):
+    with pytest.raises(ToolInputError):
+        await table.sessions[seat].dispatch("get_observation", {"seat": 0})
+    assert table.tools.off_turn_queries(table.sessions[seat]).remaining() == 9
+    assert table.tools.turn_budget().snapshot().queries_left == 16
+    event = table.engine.state.events[-1]
+    assert event.payload.seat == seat and event.payload.ok is False
+
+
 @pytest.mark.parametrize(
     ("cards", "reason"),
     [
