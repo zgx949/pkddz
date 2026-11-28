@@ -1,11 +1,11 @@
-# 默认继续授权与 Q-017 待答登记（item10，2026-11-28）
+# 默认授权与实际合入事实登记（item10，2026-11-28）
 
-- 起始 HEAD/main `ce3578d7fc6a9b1f7d20862526b793f94178fa4a` 干净，已合历史保留；本轮仅正常追加分支提交，交付前 rebase 届时最新 main，实际基线见 worker_done。
-- 主人 item18 e317/e320、item17 e318/e321、item11 e319/e322 明确默认继续/继续；不是 Claude 亲审新 SHA，历史未答记录保留。
-- Q-014 新增队列授权：T-06 原审 `329594dd641f6c61238c2b36667bfaceadccbb27` 独立复核通过后排队；T-11 原审 `ce7228b1ae0e62440a36bdeac7058211f86e4e50` 独立46+50通过，统一导出/复验后排队；实际合入仅待原worker真报告更新。
-- Q-016 内部默认：可信owner匹配优先重放、内部duplicate元数据不改原响应；无法无歧义恢复owner才用最小内部store元数据/迁移，跨seat拒NOT_YOUR_TURN，不能泄漏旧move。
-- 无缓存新请求 GAME_OVER→STALE_TURN→NOT_YOUR_TURN；暂停无新执行但可可信只读重放；未准入/重复无事件、非法机会处罚或缓存；当前规则parse→在手→classify→PASS/压制。外部DUPLICATE映射留契约适配层，05不改。
-- Q-017 依T25 ask `msg_d76ae7cbab5f` 登记overlay字段形状待Claude；RefereeView不可直接作wire，建议不等于新增05字段。
-- T-25 思考时序log1p秒归一化及800..3000ms夹值、视觉slowmo/原速音频字幕真实长度后续顺延、set_taunt注入provider重合成仅为协调者内部默认，不冒称Claude裁决，不改audio payload。
-- 本轮仅QUESTIONS/此报告；Q-013及Q-015全文保留，02/05/04/06/业务/测试/config/PROGRESS不改；T-06/T-11/T-10/T-25不因登记报完成。
-- 最终SHA的四项/diff检查、计数和干净状态随worker_done记录；中央无main租约（T-06先、T-11后），不合main、不push/PR/清理/另启worker。
+- 原待审 `2d1d07deeb7f553ef9002bd3ddbadf9f5bce42c3` 从干净分支 rebase 到实际 main `62d93785890366c90808cf534c146932323518c6`，成为 `ca0375d9336fd84def64453504092cf60888e577`；单笔 range-diff 为 `=`，原补丁仅 QUESTIONS/报告。
+- Q-014 补实际事实：T-06 原审 `329594dd641f6c61238c2b36667bfaceadccbb27` → 重放 `bd5894ac09427b24c7f29ca42e5e1cdc655fd43c` → main `57933798bf991bf870f09b904163730e28db9e4b`；原 worker 分支/main oracle126、四项0，1867默认通过/61排除/0跳过；10045局面，配置2/规范1/UD1/未知0（PROGRESS26、t06报告）。
+- T-11 原审 `ce7228b1ae0e62440a36bdeac7058211f86e4e50` → 重放 `19366a3628b6190c5376ee6bb39f97df650f38cf` → 14导出后 main `62d93785890366c90808cf534c146932323518c6`；独立46+50/40种子，最终分支/main专属46、四项0，1913默认通过/61排除/0跳过（PROGRESS27、t11报告）。
+- 两卡依主人默认继续及独立证据验收，不冒称Claude亲审；中央只读核对原独立报告与主干短报告，不冒称重跑原审探针。
+- T-10 原审 `383b88bddced6a4093351403c653c892f6ec5d8d` 独立95专属+9组真实SQLite/fold探针无阻塞，依e317/e320排队；六导出/合入复验未发生，未报完成。Q-016不扩wire、05不改；Q-017仍待确切overlay冻结，T-27未获最终认可。
+- 保留Q-013/Q-015和全部历史来源；Q-016默认内部模型、Q-017待答与T-25内部时序默认沿用原登记，不新增规范裁决。
+- 本轮累计差异仅QUESTIONS/此报告/唯一一条非T进度；T-06/T-11原进度原样保留，02/05/04/06/实现/测试/config不改。
+- 最终精确tip分支/main均实跑四项及diff检查，退出码/计数、精确ff-only SHA与两处干净状态见worker_done；默认排除perf60+slow1，本轮未运行排除项。
+- 本轮唯一main租约只合中央文档，完成复验即释放；不合其它业务分支，不push/PR/清理或另启worker。
