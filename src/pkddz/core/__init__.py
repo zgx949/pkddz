@@ -15,6 +15,7 @@ from pkddz.core.cards import (
     to_text,
 )
 from pkddz.core.compare import can_beat
+from pkddz.core.movegen import legal_moves
 from pkddz.core.patterns import Move, PatternKind, classify
 from pkddz.core.rules_config import RulesConfig
 
@@ -33,6 +34,7 @@ __all__ = [
     "can_beat",
     "card_id_to_rank",
     "classify",
+    "legal_moves",
     "parse",
     "rank_to_card_ids",
     "to_text",
