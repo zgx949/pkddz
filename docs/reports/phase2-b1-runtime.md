@@ -237,3 +237,66 @@ argv/cwd/HEAD/exit/wall，不复用旧输出或清理旧资源。诊断适配dif
 本轮不写main、Q026/中央文档、agents/store或其它冻结路径，不push/PR/helper/GUI、
 唤醒代理、探测旧库锁、付费或真实供应商/live/slow/perf，不夹B2/C/serve。
 作者只提交定向修复供原独立审查者复验，不自行宣布R1/R2独立关闭或Gemini最终认可。
+
+阶段2B1最终源码认可与唯一串行合入记录
+------------------------------------
+
+协调者在任务 `task_ec06465ef709` / dispatch `ctx_de1eae1fd2f4` 明确授予本轮唯一
+main合入租约、本报告及PROGRESS唯一事实行写权；授权来自协调者，不由架构消息
+自动产生。本轮起始作者分支为干净 `956f2f29e0f8d148fbfc7970519e01bd1c34ceb5`，
+实际main工作区 `/Users/lefthand/pkddz` 为干净
+`81606f1d1ccaf2aed8912a228db496cd689c2d85`。正常rebase main为up-to-date，
+原四笔range-diff全部等价，未改写既有提交。
+
+原独立审查者在 `/tmp/phase2-b1-rereview-956f2f2/review.md` 已对精确956完成R1/P2
+及R2/P3独立关闭，声明的可信关闭前提内未发现新阻塞；其亲跑原核心和安全诊断2、
+作者新关闭7、另增有限关闭邻界4、原独立30、原专项89和四目录加规则2892/4，以及
+实际HTTP/MCP/WS/SQLite/Show链路。上述为原独立审查者实跑，本轮按18批准代码/
+测试mode/path/blob逐项等于956及main未变的条件诚实复用，不冒称本轮重跑这些单独
+探针；原89仍包含在本轮必要定向套件。原92eb作者默认4691/65仅保留原SHA历史归属，
+本轮不运行或声称最终新tip默认全仓实跑。
+
+Gemini响应 `msg_b33addd1fc22`（请求 `msg_b2aea0bb9a66`，只读来源
+`/Users/lefthand/.orca/bots/bot/gemini-phase2-b1-final-ruling.md`）已整卡源码终审
+认可精确956无阻塞，确认7根导出、helper等价搬移、R1关闭准入及R2格式闭环。
+这是只读源码认可，Gemini没有亲跑测试，不能归入作者或独立实跑。
+
+有限保证继续完整保留：普通非取消Exception仅记静态日志、不回滚SQLite、不终止
+后续通知；AfterCommit回调自身主动CancelledError终止本次drain任务，剩余通知依赖
+后续业务提交或导演重连时经EventJournal补齐。close调用方必须先停持续写者并排干
+所有已准入入口，含已交出的runtime/session/engine引用，再收尾有限已提交通知。
+SQLite与WS非跨资源原子，无outbox，不承诺进程崩溃永送达或任意持续写入下原子关闭。
+
+本轮只追加本报告最终事实及PROGRESS末尾唯一阶段2B1事实行；956原报告完整字节
+前缀、PROGRESS原完整前缀和全部历史失败保留。全部18批准代码/测试mode/path/blob
+必须保持956精确相等，相对main816最终范围严格为B1原19路径加PROGRESS共20路径。
+其它既有tracked对象、中央05/06/QUESTIONS/Q021、锁和三生成物冻结；没有额外根出口、
+规则例外、代码/测试/常量修订，也不代写后续Q026。
+
+本轮唯一新证据目录为 `/tmp/phase2-b1-approved-main-ctx_de1eae1fd2f4/`，其
+`receipt.md`、`receipt.json` 记录最终完整SHA/父链、分支与main的真实argv/cwd/
+开始HEAD/exit/单调wall、18批准blob、全部范围/保护/旧前缀/来源hash，以及即时main
+确认、实际 `git merge --ff-only` 输出、前后SHA和双clean。该仓外回执作为最终已合
+事实及明确释放本轮唯一租约/报告/PROGRESS权的记录，不为自引用SHA重复制造文档
+提交，也不在合入前预写未来成功。本轮最终文档只作一笔正常提交。
+
+必要门槛在最终含本段的精确HEAD上先于分支实跑；仅分支全部通过且即时main仍816/
+clean/祖先关系成立、唯一写者条件保持时才执行精确完整已测SHA的本地ff-only。
+合后实际main同SHA再次实跑四目录加rules/layering、ruff format/check、mypy、锁内
+Prettier3.10.1仅本报告、diff、18blob/范围/保护和三生成物对816字节核验；全部
+实测结果由仓外回执据实封存。两侧使用本轮独立venv及UV/MYPY/ruff/pytest/
+Hypothesis/TMPDIR缓存，验证实际导入路径来自各自checkout，不写旧环境或依赖锁。
+本轮不运行gen，采用终审批准的三产物byteproof，不跑无关全仓或GUI。
+
+读写验证前已建立38根449212项的本轮保护快照，SHA256为
+`1e9e0c71bd90bb793ff4de277b66b2c44252a287334668fdcb6b4a9137f3e498`，并逐项确认
+原独立35根与其旧收尾manifest相等；额外加入R全树、最终裁定和main工作区。
+main Git管理目录因正常提交/ff-only而明确排除，非tracked旧资源/缓存仍作清单保护。
+最终核验将作者工作区授权报告/PROGRESS及父目录元数据、main实际获批20路径和必要
+目录变化单列，其余旧证据、E/R、作者原两证据目录和来源保持不变，不冒称授权工作区
+全树零变化。没有覆盖任何旧日志/命令JSON/报告或cleanup旧资源。
+
+完成回执后明确释放唯一main租约及本报告/PROGRESS权；事项47由协调者据实际完成
+另标Done，随后Q026中央单一写者另派，B2/C/serve仍不自动启动或转授。无push/PR/
+helper、GUI、唤醒、探旧库锁、真实供应商/付费/live/slow/perf，不宣称M4/M5/AC12/
+3D/OBS完成。
