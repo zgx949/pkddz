@@ -19,6 +19,7 @@ from pkddz.engine import (
 from pkddz.store import read_action_request
 
 _REQUEST_LIMIT = 64
+_ENVELOPE_ERROR = "持久输入失败封套结构不一致，拒绝恢复"
 
 
 def validate_remaining(state: GameState, remaining: Budget) -> None:
@@ -88,10 +89,22 @@ def _input_request(event: object) -> tuple[Seat, str] | None:
     args = event.payload.args
     if not isinstance(args, Mapping) or args.get("failure_kind") != "input_validation":
         return None
-    request_id = args.get("request_id")
-    if not isinstance(request_id, str) or not _safe_input_id(request_id):
+    request_id = _envelope_request_id(args)
+    if request_id is None:
         return None
     return event.payload.seat, request_id
+
+
+def _envelope_request_id(args: Mapping[str, object]) -> str | None:
+    if set(args) != {"failure_kind", "request_id", "input"}:
+        raise GameBoundaryError(_ENVELOPE_ERROR)
+    request_id = args["request_id"]
+    if not isinstance(request_id, str) or not _safe_input_id(request_id):
+        return None
+    source = args["input"]
+    if not isinstance(source, Mapping) or source.get("request_id") != request_id:
+        raise GameBoundaryError(_ENVELOPE_ERROR)
+    return request_id
 
 
 def _safe_input_id(request_id: str) -> bool:
