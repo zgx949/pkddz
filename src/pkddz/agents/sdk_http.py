@@ -34,7 +34,7 @@ class SDKHTTP:
             raise ValueError("SDK HTTP 只接受 AsyncBaseTransport，不接受裸客户端")
         self.owned = owned
         self.guard = SDKRequestGuard()
-        self.capture = SDKCapture(self.guard)
+        self.capture = SDKCapture()
         self.transport = SDKGuardedTransport(transport, self.guard, owned=owned)
         hooks = {}
         if event_hooks is not None:

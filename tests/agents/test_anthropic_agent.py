@@ -5,10 +5,18 @@ import sdk_fix_contract
 import sdk_fixtures
 import sdk_integration
 import sdk_local_error_contract
+import sdk_observer_contract
 import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_n4_normal_observer = sdk_observer_contract.check_normal
+test_n4_real_fault = sdk_observer_contract.check_real_fault
+test_n4_observer_cancel = sdk_observer_contract.check_cancel
+test_n4_partial_close = sdk_observer_contract.check_partial_close
+test_n4_iterator_entry = sdk_observer_contract.check_iterator_entry
+test_n4_stream_close = sdk_observer_contract.check_stream_close_error
 
 test_n3_local_round = sdk_local_error_contract.check_local_round
 test_n3_network_round = sdk_local_error_contract.check_network_round

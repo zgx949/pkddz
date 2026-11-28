@@ -3,6 +3,7 @@
 import httpx2
 
 from pkddz.agents.sdk_request_guard import SDKRequestGuard
+from pkddz.agents.sdk_response_stream import SDKResponseStream
 
 
 class SDKGuardedTransport(httpx2.AsyncBaseTransport):
@@ -26,10 +27,13 @@ class SDKGuardedTransport(httpx2.AsyncBaseTransport):
                 self.guard.reject()
             await self.guard.verify(request, client)
             try:
-                return await self.inner.handle_async_request(request)
+                response = await self.inner.handle_async_request(request)
             except httpx2.TransportError as error:
                 self.guard.record_transport_error(error)
                 raise
+            if isinstance(response.stream, httpx2.AsyncByteStream):
+                response.stream = SDKResponseStream(response.stream, self.guard)
+            return response
         finally:
             self.guard.pending.pop(request, None)
 
