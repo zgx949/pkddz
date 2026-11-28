@@ -1,5 +1,13 @@
 """演出层：事件编译为时间轴，导演覆盖。"""
 
+from pkddz.show._models import (
+    Clip,
+    Marker,
+    SeatPresentation,
+    Timeline,
+    TimelineError,
+)
+from pkddz.show._plan import Overrides
 from pkddz.show.export import (
     AudioSource,
     ExportError,
@@ -9,11 +17,21 @@ from pkddz.show.export import (
     render_srt,
     render_timeline_json,
 )
+from pkddz.show.overrides import apply_overrides
+from pkddz.show.timeline import compile_timeline
 
 __all__ = [
     "AudioSource",
+    "Clip",
     "ExportError",
     "JsonValue",
+    "Marker",
+    "Overrides",
+    "SeatPresentation",
+    "Timeline",
+    "TimelineError",
+    "apply_overrides",
+    "compile_timeline",
     "format_srt_time",
     "render_audio_tracks",
     "render_srt",
