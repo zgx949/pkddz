@@ -24,3 +24,20 @@
 正常提交后仅rebase当时main一次，最终精确SHA/基线、实际四项/默认pytest/diff退出码及
 clean随worker_done交协调者精确复核。若验证期间main前进，注明待最终对齐复验，
 不以旧tip冒称新tip；无main/PROGRESS写入、push/PR/清理/helper/付费或后序任务。
+
+本轮正式合入记录（以上准备阶段原文完整保留）：原审5914875e0aa5379b5463dc172836d52ba1eba7f8
+经协调者完整diff/来源及轻量核对通过，来源q022-terminal-q023-coordinator-review.md及其脚本；
+原准备132283d基线的format211/mypy73/2564通过/62排除、四项/diff均0只归原准备精确tip。
+当前确认T24真实合9136fd87、T28真实合8b6c04e8并各释放，来源各自报告/PROGRESS41、42；
+本轮另授唯一文档租约，干净最新基线8b6c04e83fe275cbfe7a2641f3a4c496b82479b4上等价rebase
+得ae0ee89f6e2741ce9bc4038a593213780fab2275，range-diff为=，事实追加前两原审blob完全相同。
+仅QUESTIONS/本报告事实追加及PROGRESS唯一非T第43行；旧QUESTION与原封套/优先级/Q023
+例外逐字保护，05v0.7 blob49112099、06、wire-v0.6 SHA256 4c5c8f0eacdcd79a4f4c1a62d3a5cc546652a67b61c44d74c645ca4310ffcb8f及实现/测试/锁/公共入口不改。
+独立t17-rereview-c146e20/review.md：c146e203的179/37/82/350/42过且R1/R2关闭，新51邻界
+46过5失败归C1-P2仍阻塞，原作者限定修复不升级新规范/授权；非本文档作者执行或架构批准。
+独立t16-cli-review-10c1488/review.md：10c14881字符串"null"与None文本混淆1P2待修，
+Q023只批准lint例外，不报T17/T16整卡终审通过或M3/M4/M5完成，不纳入未合实现。
+本分支预检发现缺既有extras/Node依赖，仅按原锁uv sync --locked --extra server --extra llm
+及原package-lock的离线npm ci补足环境，不改依赖声明或锁。
+最终精确tip的分支及合后main四项/默认pytest、文档保护与两JSON/hash、gen:types --check、
+diff/clean和准确SHA/实际结果随worker_done；不重跑全前端/浏览器或slow/perf/live，不接后序。
