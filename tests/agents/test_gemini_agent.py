@@ -1,0 +1,70 @@
+import pytest
+import sdk_contract
+import sdk_edge_contract
+import sdk_fixtures
+import sdk_integration
+
+adapter = sdk_fixtures.adapter
+
+test_native_tools = sdk_contract.test_sdk_serializes_native_tools_text_calls_and_results
+test_platform_errors = sdk_contract.test_platform_mapping_has_exactly_one_http_attempt
+test_network_cancel = (
+    sdk_contract.test_network_error_and_cancel_propagate_without_hidden_retry
+)
+test_invalid_response = sdk_contract.test_bad_response_is_audited_and_stops_before_tools
+test_missing_startup_config = (
+    sdk_contract.test_live_factory_rejects_missing_config_with_zero_requests
+)
+test_result_ids = (
+    sdk_contract.test_unknown_tool_result_or_cross_game_is_rejected_before_network
+)
+test_client_ownership = sdk_contract.test_close_and_borrowed_client_ownership
+
+
+@pytest.fixture
+def provider_name():
+    return "gemini"
+
+
+test_real_turn_repair = (
+    sdk_integration.test_complete_turn_replays_known_failure_then_new_id_corrects
+)
+test_fail_closed = (
+    sdk_integration.test_unknown_usage_suspends_without_tool_or_player_penalty
+)
+test_t20_retry = sdk_integration.test_t20_owns_platform_retry_and_audits_both_attempts
+test_inflight_cancel = (
+    sdk_integration.test_cancel_inflight_http_propagates_and_can_close
+)
+
+test_strict_json = sdk_edge_contract.test_strict_json_arguments_never_become_empty_calls
+test_optional_gemini_id = (
+    sdk_edge_contract.test_optional_gemini_id_is_local_only_and_signature_is_preserved
+)
+test_missing_result = (
+    sdk_edge_contract.test_same_round_missing_or_wrong_results_never_reach_http
+)
+test_signature_isolation = (
+    sdk_edge_contract.test_signed_native_history_cannot_be_forged_in_another_instance
+)
+test_bad_http_json = (
+    sdk_edge_contract.test_bad_http_json_is_nonretryable_and_full_text_is_audited
+)
+test_config_isolation = (
+    sdk_edge_contract.test_configuration_is_copied_and_attempt_budget_is_finite
+)
+test_private_projection = sdk_edge_contract.test_no_secret_or_referee_projection_is_sent
+
+test_game_rule = (
+    sdk_integration.test_rule_failure_same_id_replays_before_new_id_correction
+)
+
+test_usage_types = sdk_edge_contract.test_raw_usage_cannot_be_coerced_by_sdk_models
+
+test_pruned_signature = (
+    sdk_integration.test_gemini_pruned_signed_call_fails_closed_with_real_t20_history
+)
+
+test_echoed_secret = (
+    sdk_integration.test_echoed_credential_never_reaches_sql_wal_or_logs
+)
