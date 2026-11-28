@@ -1,10 +1,11 @@
-# Q-015 主人默认内部模型授权（item10，2026-11-28）
+# 默认继续授权与 Q-017 待答登记（item10，2026-11-28）
 
-- 基线 `f9e6b7abbb5637bb21cb21039907783d0e027671` 的已合历史完整保留；本轮分支/main 起始同为该 SHA 且干净，自己的分支 rebase 最新 main 无冲突。
-- 来源：主人 item17 `e286` 原话及协调者 `msg_e5dbdd0f5b37`；准确登记“主人授权协调者选择默认内部模型并先查明确文档”，历史未答仍保留，不冒称 Claude 补问已答或代码已验收。
-- 默认模型：逻辑 request_id 重试稳定、实际执行 attempt_id 唯一；attempt 幂等互斥终态、失败平台 attempt 回滚不重开，新 attempt 可成功，逻辑最多一次 commit 计费，成功重复只重放，pending 不并发绕过配额。
-- 回滚仅归还本 attempt 实际预留/归责时间次数，不退其他成功调用、不倒退单调时间/补空余额；16/2、平台免计费、玩家/未知归责 commit 记因及暂停两态/拒 reserve-commit/可 rollback 保持。
-- 有更具体明确文档时 T-11 先遵守并报告，不为 helper 命名再请主人选择；T-11 实现及验收仍归原 worker，不新增 wire/事件/config 字段。
-- 本轮仅 QUESTIONS 的 Q-015、此报告及一条真实非 T 任务 PROGRESS；02/05/04/06/实现/测试/config 不改，Q-013/Q-014 和 Q-016 全文保留，后者仍待 Claude，不外推 e286 授权。
-- T-06/T-11/T-10 不因登记而完成；本轮不合业务分支、不 push/PR/清理、不另启 worker。
-- 最终精确 tip 的四项/diff检查、计数与分支/main SHA及两处干净状态随本次 worker_done 记录；按新唯一租约 ff-only 精确已测 tip，main 四项复验后明确释放租约。
+- 起始 HEAD/main `ce3578d7fc6a9b1f7d20862526b793f94178fa4a` 干净，已合历史保留；本轮仅正常追加分支提交，交付前 rebase 届时最新 main，实际基线见 worker_done。
+- 主人 item18 e317/e320、item17 e318/e321、item11 e319/e322 明确默认继续/继续；不是 Claude 亲审新 SHA，历史未答记录保留。
+- Q-014 新增队列授权：T-06 原审 `329594dd641f6c61238c2b36667bfaceadccbb27` 独立复核通过后排队；T-11 原审 `ce7228b1ae0e62440a36bdeac7058211f86e4e50` 独立46+50通过，统一导出/复验后排队；实际合入仅待原worker真报告更新。
+- Q-016 内部默认：可信owner匹配优先重放、内部duplicate元数据不改原响应；无法无歧义恢复owner才用最小内部store元数据/迁移，跨seat拒NOT_YOUR_TURN，不能泄漏旧move。
+- 无缓存新请求 GAME_OVER→STALE_TURN→NOT_YOUR_TURN；暂停无新执行但可可信只读重放；未准入/重复无事件、非法机会处罚或缓存；当前规则parse→在手→classify→PASS/压制。外部DUPLICATE映射留契约适配层，05不改。
+- Q-017 依T25 ask `msg_d76ae7cbab5f` 登记overlay字段形状待Claude；RefereeView不可直接作wire，建议不等于新增05字段。
+- T-25 思考时序log1p秒归一化及800..3000ms夹值、视觉slowmo/原速音频字幕真实长度后续顺延、set_taunt注入provider重合成仅为协调者内部默认，不冒称Claude裁决，不改audio payload。
+- 本轮仅QUESTIONS/此报告；Q-013及Q-015全文保留，02/05/04/06/业务/测试/config/PROGRESS不改；T-06/T-11/T-10/T-25不因登记报完成。
+- 最终SHA的四项/diff检查、计数和干净状态随worker_done记录；中央无main租约（T-06先、T-11后），不合main、不push/PR/清理/另启worker。
