@@ -27,3 +27,19 @@
 正常提交及对齐当时main后的最终精确tip复验、基线/清洁状态随worker_done，不用旧tip冒称新tip。
 仅分支准备待协调者精确核对；不写进度或main、不push/PR/清理/派worker/付费调用，
 不跑slow/perf；尚未收到T15真实回执，不记录T15合入完成事实。
+
+本轮合入记录（上述均为准备阶段历史）：原审 `156720e725bd010b5fafb8490e439d090266d0dd`
+已获协调者完整两文档/来源核对及轻量检查通过，来源 `q022-coordinator-document-review.md`
+与 `check-q022-doc.py`；协调者没有重跑四项/2564，也没有批准T17代码。
+本轮正式确认T15真实main `3cc3a88015dfb4b4f838b533685b0c57252764f1` 并已释放main/CLI；
+现另授唯一Q022文档租约。对干净该main执行rebase为up-to-date，原审重放SHA仍156720e，
+range-diff等价、追加事实前QUESTIONS/本报告与原审逐字节相同。
+准备旧基线04a369c检查为format196/mypy67/2479通过/62排除；原审156720e在新基线3cc3a880
+已实际复验format210/mypy73/2564通过/62排除，四项/文档/diff均0，二者不混称本轮最终tip。
+独立 `t17-rereview-ab6713d/review.md` 对ab6713def7cd9b39402470829104b7835196a97c实跑
+133/37/350/42均通过、邻界79过3失败归R1-P1/R2-P2仍阻塞；非本文档作者实跑，不报T17终审/
+可合入。未答的新恢复分类不升级为裁决，原Q022契约不变。
+本轮仅上述两文档加PROGRESS唯一非T第40行；05blob49112099、Schema SHA256仍
+4c5c8f0eacdcd79a4f4c1a62d3a5cc546652a67b61c44d74c645ca4310ffcb8f，业务/测试/配置/
+锁/公共入口不改、T16分支不纳入。最终精确tip分支实测、ff-only、合后main四项/文档/diff
+结果和clean及租约释放在完成后随worker_done给出；不以旧tip结果替代，不跑slow/perf/live。
