@@ -206,6 +206,7 @@ player_token：`secrets.token_urlsafe(32)`，库中只存 SHA-256；与 (game_id
 | GET | `/referee/games/{id}/timeline` | 最终时间轴（基础 + 覆盖） |
 | PUT | `/referee/games/{id}/overrides` | 保存覆盖文件 |
 | GET | `/media/audio/{hash}.wav` | 缓存音频（舞台可匿名访问，仅限本机） |
+| GET | `/media/audio/{hash}.env.json` | 缓存音频20ms包络JSON（舞台可匿名访问，仅限本机） |
 
 **Q-021 覆盖发布 503 与隔离边界（v0.7）：** Gemini `msg_6c308312ae8f`
 （答 `msg_e3fe52da6651`）仅批准以下覆盖发布故障语义。维持 HTTP 503 与 `{detail: str}`
