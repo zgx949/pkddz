@@ -4,6 +4,7 @@ import sdk_contract
 import sdk_edge_contract
 import sdk_fix_contract
 import sdk_fixtures
+import sdk_hook_cancel_contract
 import sdk_integration
 import sdk_local_error_contract
 import sdk_observer_contract
@@ -11,6 +12,12 @@ import sdk_transport_contract
 from sdk_fix_support import billing_cases
 
 adapter = sdk_fixtures.adapter
+
+test_n6_hook_cancel_round = sdk_hook_cancel_contract.check_hook_cancel_round
+test_n6_hook_cancel_with_io = sdk_hook_cancel_contract.check_hook_cancel_with_io
+test_n6_explicit_next_call = (
+    sdk_hook_cancel_contract.check_explicit_call_after_hook_cancel
+)
 
 test_n5_cancel_round = sdk_cancel_contract.check_cancel_round
 test_n5_uncancelled_io = sdk_cancel_contract.check_not_cancelled_io

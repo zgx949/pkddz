@@ -79,6 +79,7 @@ class AnthropicProvider:
         try:
             await self.http.guard.cancellation.checkpoint()
             raw = await self._request(request)
+            await self.http.guard.cancellation.checkpoint()
             response = self._response(raw)
             blocks = []
             if response.usage is not None:

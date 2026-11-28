@@ -75,6 +75,7 @@ class GeminiProvider:
         try:
             await self.http.guard.cancellation.checkpoint()
             raw = await self._request(request)
+            await self.http.guard.cancellation.checkpoint()
             response, blocks = self._response(request, raw)
             return self.session.finish(request, response, blocks)
         finally:

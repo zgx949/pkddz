@@ -26,6 +26,7 @@ class SDKGuardedTransport(httpx2.AsyncBaseTransport):
             if client is None or self.is_closed:
                 self.guard.reject()
             await self.guard.verify(request, client)
+            await self.guard.cancellation.checkpoint()
             try:
                 response = await self.inner.handle_async_request(request)
             except httpx2.TransportError as error:

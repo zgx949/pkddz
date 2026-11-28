@@ -41,10 +41,20 @@ class AttemptCancellation:
         return error
 
     async def checkpoint(self) -> None:
-        """已有取消计数时先交付尚未交付的取消；sleep(0)仅让出执行，不建timer。"""
+        """交付待处理取消并阻止本次新增取消后继续；旧已处理计数不阻止主动调用。"""
         task = self.task
-        if task is not None and task.cancelling():
-            await asyncio.sleep(0)
+        if task is None:
+            return
+        count = task.cancelling()
+        if task is asyncio.current_task() and count:
+            try:
+                await asyncio.sleep(0)
+            except asyncio.CancelledError as caught:
+                self.remember(caught)
+                raise
+        error = self.current()
+        if error is not None:
+            raise error
 
     def release(self) -> None:
         """调用结束释放Task/异常引用，只留有限cleanup失败布尔供诊断。"""
