@@ -3,6 +3,8 @@
 - 分支 `guoxiang/central-q017-freeze`；起始分支/main 干净且均为
   `9056f3fe9972e28886f4752812d324f7c9c16589`，已确认 v0.6 与权威机器文件真实落 main。
   本轮只准备分支，精确交付 SHA 随 worker_done，避免自引用。
+- 交付前 main 更新为 `1ab5d6cbf77aef9fce8cc2174d79e619254fddb0`；原准备提交 b13bccbc
+  等价重放为 fc486885，range-diff 为 `=`，继承 main 新内容，三文档之外零差异。
 - 唯一批准来源：Gemini `msg_6c308312ae8f`（答 `msg_e3fe52da6651`），完整逐条读取；
   仅字段/隔离/恢复文档许可，不批准旧 T-24 交付290128a，新修复仍须精确独立审查和架构审批。
 - 范围仅 05 标题v0.6→v0.7及§4.2追加、QUESTIONS追加Q-021、本报告；
@@ -17,7 +19,7 @@
   `4c5c8f0eacdcd79a4f4c1a62d3a5cc546652a67b61c44d74c645ca4310ffcb8f`；T25/T28冻结类型不变。
 
 仓外核验exit0：2份静态JSON、7类响应/隔离情形、4项备份规则、30项正文边界及保护字节断言。
-四项初验与diff均exit0：format176文件、ruff通过、mypy58源文件、pytest2390 passed /
+9056f3fe基线的四项初验与diff均exit0：format176文件、ruff通过、mypy58源文件、pytest2390 passed /
 62 deselected / 0 skipped（30.06s）；正常commit/rebase后精确tip与实际复验随worker_done。
 额外核验材料仅 `/tmp`，不新增仓内测试或依赖；本轮不跑perf60/slow2。
 本轮无main租约，不合main/push/PR/清理/派worker；待协调者精确核对后另授合入。
