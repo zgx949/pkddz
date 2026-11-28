@@ -9,6 +9,7 @@ from pkddz.agents.bots.policy import Decision
 from pkddz.core import Move, RulesConfig, classify, legal_moves, parse
 from pkddz.engine import (
     Budget,
+    BudgetExhaustedError,
     CallKind,
     CallOutcome,
     ExecutionContext,
@@ -25,8 +26,10 @@ from pkddz.engine import (
 )
 from pkddz.store import (
     GameCache,
+    JsonObject,
     append_events,
     read_action_request,
+    read_events,
     transaction,
     update_game_cache,
 )
@@ -48,6 +51,22 @@ class BotClock:
     wait: Callable[[int], None]
 
 
+@dataclass(frozen=True)
+class _Attempt:
+    call_id: str
+    request_id: str
+    started_ms: int
+    state: GameState
+    account: TurnBudget
+
+
+def _settle(attempt: _Attempt, response: JsonObject) -> None:
+    outcome = CallOutcome.PLAYER_FAILURE
+    if response["ok"]:
+        outcome = CallOutcome.SUCCESS
+    attempt.account.commit(attempt.call_id, outcome, reason="bot submission")
+
+
 class BotDriver:
     """一局串行驱动，不调度赛事、不调用模型；状态由真实 DB/fold 恢复。"""
 
@@ -61,6 +80,7 @@ class BotDriver:
         self._paused_ms: int | None = None
         self._excluded_ms = 0
         self._turn_id: int | None = None
+        self._attempt_number = 0
         self.budget = TurnBudget(clock.now)
         self.engine = GameEngine(connection, game_id, self.context)
         self._account(self.engine.state)
@@ -199,15 +219,58 @@ class BotDriver:
         if read_action_request(self._connection, self._game_id, request_id) is not None:
             return await self.engine.submit(seat, turn_id, request_id, decision.text)
         self._account(state)
-        account = self.budget
-        account.reserve(request_id, CallKind.SUBMIT)
-        self._clock.wait(decision.delay_ms)
-        result = await self.engine.submit(seat, turn_id, request_id, decision.text)
-        outcome = CallOutcome.PLAYER_FAILURE
-        if result.response["ok"]:
-            outcome = CallOutcome.SUCCESS
-        account.commit(request_id, outcome, reason="bot submission")
+        attempt = self._reserve(request_id, state)
+        if attempt is None:
+            # 截止已经耗尽，仍须由真实 T10 context/fault 落冻结判罚事实。
+            return await self.engine.submit(seat, turn_id, request_id, decision.text)
+        try:
+            self._clock.wait(decision.delay_ms)
+            result = await self.engine.submit(seat, turn_id, request_id, decision.text)
+            _settle(attempt, result.response)
+        except (sqlite3.Error, OSError):
+            self._platform_failure(attempt)
+            raise
         return result
+
+    def _reserve(self, request_id: str, state: GameState) -> _Attempt | None:
+        self._attempt_number += 1
+        call_id = f"bot-attempt-{self._attempt_number}"
+        started_ms = self._clock.now()
+        try:
+            self.budget.reserve(call_id, CallKind.SUBMIT, request_id=request_id)
+        except BudgetExhaustedError:
+            if self.budget.snapshot().time_left_ms == 0:
+                return None
+            raise
+        return _Attempt(call_id, request_id, started_ms, state, self.budget)
+
+    def _platform_failure(self, attempt: _Attempt) -> None:
+        # 只处理串行边界可证明的 SQLite/IO 失败，不把任意内部错误归责平台。
+        # 证明读取本身失败时保留原异常，不作未经证实的退款。
+        try:
+            self._verified_failure(attempt)
+        except (sqlite3.Error, OSError):
+            return
+
+    def _verified_failure(self, attempt: _Attempt) -> None:
+        response = read_action_request(
+            self._connection, self._game_id, attempt.request_id
+        )
+        if response is not None:
+            # 持久提交成功后的边界异常：结算原 attempt，绝不盲目退款/重执行。
+            _settle(attempt, response)
+            self.engine = GameEngine(self._connection, self._game_id, self.context)
+            self._account(self.engine.state)
+            return
+        before = [event.model_dump(mode="json") for event in attempt.state.events]
+        if read_events(self._connection, self._game_id) != before:
+            return
+        attempt.account.rollback(attempt.call_id, reason="verified platform failure")
+        self._excluded_ms += self._clock.now() - attempt.started_ms
+        self.budget = attempt.account
+        self._turn_id = None
+        if attempt.state.turn is not None:
+            self._turn_id = attempt.state.turn.payload.turn_id
 
     async def step(
         self, policy: Callable[[tuple[Move, ...]], Decision]

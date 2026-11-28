@@ -1,3 +1,4 @@
+import sqlite3
 from contextlib import closing
 from functools import partial
 
@@ -108,3 +109,49 @@ async def test_recovery_of_suspended_game_never_forfeits_player(tmp_path):
         assert driver.budget.snapshot().time_left_ms == 120000
         driver.resume()
         await finish(driver, Choices().policy)
+
+
+async def failed_insert(connection, driver):
+    connection.execute(
+        "CREATE TEMP TRIGGER fail_event BEFORE INSERT ON events "
+        "BEGIN SELECT RAISE(ABORT, 'recovery SQL failure'); END"
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="recovery SQL failure"):
+        await driver.submit(Decision("INVALID", 17), "platform")
+    connection.execute("DROP TRIGGER fail_event")
+
+
+async def sql_trajectory(path, *, interrupted):
+    connection = database(path)
+    clock = Clock()
+    driver = await started(connection, clock)
+    if interrupted:
+        await failed_insert(connection, driver)
+    await driver.submit(Decision("INVALID", 9), "platform")
+    clock.wait(23)
+    driver.suspend()
+    clock.wait(999999)
+    if interrupted:
+        connection.close()
+        del driver, clock
+        connection = open_database(path)
+        raw = read_events(connection, "game")
+        clock = Clock(raw[-1]["game_clock_ms"])
+        driver = BotDriver(connection, "game", clock.binding())
+    driver.resume()
+    assert driver.budget.snapshot().time_left_ms == 119968
+    assert driver.budget.snapshot().submits_left == 1
+    replay = await driver.submit(Decision("different", 120000), "platform")
+    assert replay.duplicate
+    await finish(driver, partial(timed_policy, Choices()))
+    result = driver.engine.state, read_events(connection, "game")
+    connection.close()
+    return result
+
+
+async def test_failed_sql_then_pause_recovery_matches_uninterrupted_trajectory(
+    tmp_path,
+):
+    expected = await sql_trajectory(tmp_path / "baseline-sql.db", interrupted=False)
+    actual = await sql_trajectory(tmp_path / "recovered-sql.db", interrupted=True)
+    assert actual == expected
