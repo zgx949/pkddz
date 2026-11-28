@@ -16,7 +16,7 @@
 
 | 实跑检查（提交前及最终 rebase 后复验） | 结果 |
 |---|---|
-| `uv run ruff format --check` | exit 0；136 文件 |
+| `uv run ruff format --check` | exit 0；初查 136 文件，含本报告复验 137 文件 |
 | `uv run ruff check` | exit 0 |
 | `uv run mypy src` | exit 0；45 源文件 |
 | `uv run pytest` | exit 0；2121 passed / 61 deselected / 0 skipped |
