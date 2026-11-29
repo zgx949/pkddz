@@ -1,7 +1,8 @@
 """Arena 同席 Provider 组装；本地 Bot 和受硬预算保护的官方 DeepSeek。"""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
@@ -34,11 +35,34 @@ from pkddz.server.runtime_registry import GameRuntime
 from pkddz.store import JsonObject
 
 _JSON = TypeAdapter(JsonObject)
+type _Close = Callable[[], Awaitable[None]]
 
 
 class _OwnedProvider(Protocol):
     async def complete(self, request: ProviderRequest) -> ProviderResponse: ...
     async def aclose(self) -> None: ...
+
+
+@dataclass
+class _OwnedCleanup:
+    close_sdk: _Close
+    close_inner: _Close | None
+    complete: bool = False
+    retry_inner: bool = False
+
+    async def aclose(self) -> None:
+        """只以实际 await 成功确认清理；SDK 提前 closed 不丢失 inner 所有权。"""
+        if self.complete:
+            return
+        if self.retry_inner and self.close_inner is not None:
+            await self.close_inner()
+            self.retry_inner = False
+        try:
+            await self.close_sdk()
+        except BaseException:
+            self.retry_inner = self.close_inner is not None
+            raise
+        self.complete = True
 
 
 class BotProvider:
@@ -135,6 +159,7 @@ class ConfiguredProviders:
         self.key = key
         self.games: dict[str, Players] = {}
         self.owned: list[_OwnedProvider] = []
+        self._cleanups: list[_OwnedCleanup] = []
         self.closed = False
         self._close_task: asyncio.Task[None] | None = None
 
@@ -182,6 +207,10 @@ class ConfiguredProviders:
         )
         provider = sdk.create_deepseek_provider(config)
         self.owned.append(provider)
+        close_inner = None
+        if provider.http.owned:
+            close_inner = provider.http.transport.inner.aclose
+        self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
         return BudgetedProvider(provider, self.ledger, identity.game_id, price)
 
     def _settings(
@@ -210,14 +239,18 @@ class ConfiguredProviders:
     async def aclose(self) -> None:
         """controller 已终止全部任务后关闭自有 SDK；取消可重试。"""
         self.closed = True
-        if self._close_task is None:
+        if self._close_task is None or _cleanup_failed(self._close_task):
             self._close_task = asyncio.create_task(self._close_owned())
         await asyncio.shield(self._close_task)
 
     async def _close_owned(self) -> None:
         """真实清理拥有独立 Task；取消等待者不取消已进入的 inner.aclose。"""
-        for provider in self.owned:
-            await provider.aclose()
+        for cleanup in self._cleanups:
+            await cleanup.aclose()
+
+
+def _cleanup_failed(task: asyncio.Task[None]) -> bool:
+    return task.done() and (task.cancelled() or task.exception() is not None)
 
 
 def _observation(request: ProviderRequest) -> Observation:

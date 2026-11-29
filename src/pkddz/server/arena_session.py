@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -28,6 +27,7 @@ from pkddz.server.arena_config import (
     _CachedTimeline,
     _created,
     _dealt,
+    _Game,
     _ObservedAgent,
     provider_factory,
     read_credential,
@@ -63,16 +63,8 @@ _LABELS = {
 }
 
 
-@dataclass
-class _Game:
-    # 可变进度只属于 Arena owner；真正事实始终来自 registry 中原 engine。
-    players: Players
-    task: asyncio.Task[GameState]
-    stopped: bool = False
-    error: str | None = None
-    live_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    started: asyncio.Event = field(default_factory=asyncio.Event)
-    turn_id: int | None = None
+class _SpendingUnavailableError(RefereeError):
+    """只标记锁内、任何建局写入之前已确定的 blocked 模型准入拒绝。"""
 
 
 class ArenaSession:
@@ -163,7 +155,7 @@ class ArenaSession:
             if "deepseek" in players and not self.configured:
                 raise RefereeError(503, "DeepSeek unavailable")
             if "deepseek" in players and self.ledger.data.blocked:
-                raise RefereeError(503, "Arena spending unavailable")
+                raise _SpendingUnavailableError(503, "Arena spending unavailable")
             game_id = "arena-" + uuid4().hex
             self.ledger.create(game_id, cap)
             self.providers.configure(game_id, players)
@@ -173,7 +165,9 @@ class ArenaSession:
             self.current = game_id
             task.add_done_callback(partial(self._settled, game_id))
             # 201 前等原 controller 真正开始；请求取消不取消所拥有的驱动 Task。
-            await self.games[game_id].started.wait()
+            await self.games[game_id].wait_startup(self.games[game_id].started.wait())
+            if self.registry.game(game_id).engine.state.status == GameStatus.DEALT:
+                raise RefereeError(503, "Arena startup unavailable")
             return self.status()
 
     def _create_facts(self, game_id: str, players: Players, seed: int) -> None:
@@ -215,19 +209,28 @@ class ArenaSession:
         failed = not task.cancelled() and task.exception() is not None
         if failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
             game.error = "Arena execution paused; explicit control required"
+        # 初次 start 失败没有开放回合，不能伪造暂停；保留真实历史并撤销未获 201 的准入。
+        if state.status == GameStatus.DEALT and self.current == game_id:
+            self.current = None
 
     def _observe(self, game_id: str) -> None:
         game = self.games[game_id]
         task = cast("asyncio.Task[GameState] | None", asyncio.current_task())
         if task is None:
             raise RuntimeError("Arena driver task required")
-        if task is not game.task:
-            game.task = task
-            task.add_done_callback(partial(self._settled, game_id))
+        self._track(game_id, task)
         state = self.registry.game(game_id).engine.state
         if state.turn is not None:
             game.turn_id = state.turn.payload.turn_id
         game.started.set()
+
+    def _track(self, game_id: str, task: asyncio.Task[GameState]) -> None:
+        game = self.games[game_id]
+        if task is not game.task:
+            game.task = task
+            task.add_done_callback(partial(self._settled, game_id))
+        if task.done():
+            self._settled(game_id, task)
 
     def _game(self, game_id: str) -> _Game:
         self._controller()
@@ -295,14 +298,26 @@ class ArenaSession:
                     "deepseek" in game.players and self.ledger.data.blocked
                 ):
                     raise RefereeError(409, "Arena game cannot resume")
-                game.error = None
-                game.started.clear()
-                await controller.resume(game_id)
-                await game.started.wait()
+                await self._resume(game_id, controller)
             else:
                 await self._suspend(game_id)
                 game.stopped = action == "stop"
             return self.status(game_id)
+
+    async def _resume(self, game_id: str, controller: RuntimeController) -> None:
+        game = self.games[game_id]
+        previous_task = controller.driver_task(game_id)
+        game.error = None
+        game.started.clear()
+        try:
+            await game.wait_startup(controller.resume(game_id))
+        finally:
+            current_task = controller.driver_task(game_id)
+            if current_task is not None and current_task is not previous_task:
+                self._track(game_id, current_task)
+        if current_task is None or current_task is previous_task:
+            raise RefereeError(503, "Arena startup unavailable")
+        await game.wait_startup(game.started.wait())
 
     async def _suspend(self, game_id: str) -> None:
         controller = self._controller()

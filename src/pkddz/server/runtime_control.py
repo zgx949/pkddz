@@ -92,6 +92,15 @@ class RuntimeController:
             raise GameBoundaryError("该局控制尚在进行")
         return driver.launch()
 
+    def driver_task(self, game_id: str) -> asyncio.Task[GameState] | None:
+        """只读查询已登记驱动的当前 Task；不惰性附着、不修改状态或绕过关闭准入。"""
+        if not isinstance(game_id, str) or not game_id:
+            raise GameBoundaryError("需要非空局标识")
+        driver = self._drivers.get(game_id)
+        if driver is None:
+            return None
+        return driver.task
+
     async def _stop(self, driver: GameDriver) -> None:
         if not driver.is_active():
             return

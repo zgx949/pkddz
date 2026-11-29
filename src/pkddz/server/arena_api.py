@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse
 
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
 from pkddz.server.arena_cost import ArenaBudgetError
-from pkddz.server.arena_session import ArenaSession
+from pkddz.server.arena_session import ArenaSession, _SpendingUnavailableError
 from pkddz.server.referee_models import RefereeError
 from pkddz.store import JsonObject
 
@@ -85,6 +85,10 @@ class ArenaApi:
             seed = secrets.randbits(64)
         try:
             result = await self.session.create(body.players, seed, cap)
+        except _SpendingUnavailableError:
+            return JSONResponse(
+                {"detail": "Arena spending unavailable"}, status_code=503
+            )
         except ArenaBudgetError:
             raise RefereeError(503, "Arena spending unavailable") from None
         return JSONResponse(result, status_code=201)

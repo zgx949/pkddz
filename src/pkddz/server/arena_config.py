@@ -1,11 +1,12 @@
 """显式 Arena 可信配置与单变量凭证输入；普通 serve 不读取任何模型环境。"""
 
+import asyncio
 import importlib
 import os
 import stat
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal, Protocol, Self, cast
@@ -29,8 +30,8 @@ from pkddz.agents import (
     TurnRuntime,
 )
 from pkddz.core import RulesConfig
-from pkddz.engine import Dealt, GameCreated, Seat
-from pkddz.server.referee_models import Overrides
+from pkddz.engine import Dealt, GameCreated, GameState, Seat
+from pkddz.server.referee_models import Overrides, RefereeError
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.store import JsonObject
@@ -48,6 +49,28 @@ GAME_LIMIT = Decimal("0.50")
 TOTAL_LIMIT = Decimal("2.00")
 DEFAULT_PLAYERS: Players = ("deepseek", "greedy_bot", "greedy_bot")
 _QUOTE_PAIR_LENGTH = 2
+_START_TIMEOUT_S = 5.0
+
+
+@dataclass
+class _Game:
+    # 进度只属于 Arena owner；事实始终来自 registry 中原 engine。
+    players: Players
+    task: asyncio.Task[GameState]
+    stopped: bool = False
+    error: str | None = None
+    live_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    started: asyncio.Event = field(default_factory=asyncio.Event)
+    turn_id: int | None = None
+
+    async def wait_startup(self, readiness: Awaitable[object]) -> None:
+        """有界等待控制响应或 ready/done；超时不取消驱动或释放准入。"""
+        try:
+            async with asyncio.timeout(_START_TIMEOUT_S):
+                await readiness
+        except TimeoutError:
+            self.error = "Arena execution paused; explicit control required"
+            raise RefereeError(503, "Arena startup unavailable") from None
 
 
 class ArenaConfig(BaseModel):

@@ -148,3 +148,59 @@ live 使用原固定 RefereeView 与 ShowTimelineSource 编译 Timeline；seq �
 本轮原 19 文件中仅五个 Arena 生产叶与本文报告有差异，其余十三路径原字节不变；新增四个同目录测试/子进程辅助文件，共 32 个仓内新测试。`protection.json` 记录本轮十文件范围、冻结范围排除白名单后的零差异、三生成物逐字节比较及各 Python 文件行数（仍全部 <400）。三生成物哈希仍与前文、a59137f、原基线全等。未重跑无关前端或 GUI；真实网络/模型请求与真实费用均为 0。
 
 本节随追加普通提交交原独立审定向复验；新精确 SHA 与最终 clean 状态写入 E 的 `receipt.json` 和 worker_done，避免文档自引用 SHA。当前只报告作者修复与离线结果，不越权声称独立审/架构终审放行或真实 API 体验完成。
+
+## d9d89c0 复验后 N1/N2/N3 邻界修复（进行中）
+
+本轮只接续原审 `/tmp/arena-backend-rereview-d9d89c0-q86ox_o2/review.md` 的三项剩余邻界，R1/R2/R5/R6 的独立关闭结论及上文全部旧红保持。独占证据目录 E 为 `/tmp/arena-backend-fix-d9d89c0-g4dnh_79`；`original-manifest.json` 记录原报告、三邻界输入、执行器、guard 和旧日志的逐字节来源/哈希，原件不改。`fix_run.py` 绑定作者 cwd、`.venv/bin/python` 和 `src`，先核验实际模块路径，环境只含独占 HOME/TMP/缓存和必要白名单变量，强制 `UV_NO_SYNC=1 UV_OFFLINE=1`；每项完整 argv/cwd/exit/耗时、运行前后 HEAD/tree/dirty 状态、生产与测试字节哈希另存同名 JSON。初次机械复现的前后来源均为 clean `d9d89c0a815867dd8fa851102b2f843f7a290141`，三项原断言均红（exit 1，3 failed），未重跑旧 2923 全范围。
+
+N1：原 controller 初次 Task 完成而真实引擎仍为 DEALT，代表启动未成功；仅 Event 置位不再产生 201。此路径保留原 GameCreated/Dealt、失败 Task 和零付费账本事实，返回固定 503 JSON（`detail: Resource unavailable`），撤销该次未接受的 active 准入，后续请求可重新建局；没有伪造任何暂停/终局事实，也不改 engine/controller。新仓内回归验证连续一次和两次失败后的准入、历史字节对应事实及零付费。按本卡已授权纪律，原 N1 探针不改断言复跑，在其预设 201 并取 active_game_id 处 KeyError 提前终止（仍 exit 1，绝不称原探针通过）；`test_neighbors_start_derived.py` 只将该块改成严格固定 503、精确 OSError 原因、真实 DEALT 两事实、零费用及后续 201 的断言，其注入输入、其它用例和 guard 原字节保持，机械差异与哈希分别见 `start-derived.diff`/`start-derived-manifest.json`，衍生断言通过。
+
+N3：Arena owner 另保留已拥有 SDK 的关闭回调和仅 owned=True 的真实 inner 关闭回调。清理实际 await 成功才确认完成，真实 inner 失败后下一独立清理 Task 会重试该 inner；已完成的其它 owner 不重复关闭，尚未完成的资源不释放 ledger。等待者取消仍由 shield 保护唯一在途清理 Task，borrowed inner 从不取得关闭回调。原 N3 原断言转绿（两次真实 inner 调用，ledger 只在实际完成后释放）；新增三 owner 回归验证第二 owner 连续两次失败、前后 owner 进度、真正重试与重复关闭幂等，旧取消/借用回归亦绿。此次没有修改冻结 SDK transport/client，也不以其 closed 布尔值确认真实资源完成。
+
+N2：原 resume 在 turn_runtime 取得账户时失败的邻界仍红：公开 controller.resume 只返回 GameState，替换 Task 不公开；agent 工厂和观察代理尚未进入，Arena 的旧 Task 引用无法观察此失败。生产没有读取 controller 私有字典或扫描其它 Task，正请求唯一最小闭包：controller 增只读当前 driver Task getter，Arena 才能跟踪准确替换 Task，并用有界握手等待 readiness 或准确 Task 完成；不得因超时取消仍活 driver/关闭资源。该闭包批准前不修改冻结文件、不声称 N2 完成，暂不作最终提交/完整验收。
+
+| 亲跑标签 | exit | 墙钟秒 | log SHA-256 |
+|---|---:|---:|---|
+| `baseline-three` | 1 | 5.763 | `e9e84e1bb09559ff787b13e980c56c353f1533dce18e2b6d579477c669df4e27` |
+| `independent-fixes` | 0 | 15.415 | `c1e5d280ffad9b2043a12285d7823b6438ac47ca4637f65bf4a65528303cf8ef` |
+| `after-independent-three` | 1 | 5.993 | `fb2d1fc41382e32853748f69ee6fdd9d5fce51339fa876cfcad78c08fe354f7c` |
+| `independent-rules` | 0 | 1.025 | `45e00f2cc162072e381af0198bc09a54daa73544fa9cd47b4ed25760a061c4aa` |
+| `independent-ruff` | 1 | 0.206 | `bfd5476fda7affe859fa7c69460bbb1248c11fe47199f250e64ce68eb88de95e` |
+| `independent-ruff-fixed` | 0 | 0.041 | `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` |
+| `independent-mypy` | 0 | 8.784 | `6cc51e6d734f69afc4b639a3379d25d6b00f3cd05159e86430b9b95bc9fb1745` |
+
+`independent-fixes` 为 6 passed（新 N1/N3 三例、原取消/借用两例、原 N3 一例）；`after-independent-three` 为 2 passed/2 failed，绿项是原 N3 和精确 N1 衍生，红项为原 N1 前置取 id 终止与尚待授权 N2。rules/layering 42 passed；mypy src 147 文件通过。中间 ruff 唯一红为新测试正则字串未标 raw，修正后全 ruff 通过，红日志保留。当前只改原 Arena session/provider 与一个同目录新测试；费用、精度、快照一致性生产实现未重做。最终受影响门禁、三生成物/冻结范围保护及精确新提交 SHA 在授权闭包完成后追加。
+
+后续协调者 msg_454a04c955d2 转达 Gemini msg_190577285ba0 的唯一 `driver_task` 闭包，完整裁定已读并原字节保存于 E。现方法按冻结签名/实现原样追加，`controller-ast-proof-initial.json` 机械确认整个模块删除此唯一新增方法后的 AST 与 d9d89c0 全等，其余方法、导入及模块语句均未变。Arena 在 resume 前记录 previous、finally 同步读取 current，仅 identity 确实变化才跟踪并挂 done 观察，ready/done 事件等待已有界且不取消 driver；私有进度类移入既有 Arena config 叶保持 session <400 行。
+
+严格原 N2 又暴露一个验收调度前提：`restored-preobserver` 为 6 passed/1 failed，原 N2 在 replacement 已完成后仅一次 sleep(0) 就断言整个 resume 已结束，而此时真实 controller 仍 await `GameEngine.drain_notifications`，尚未执行 finally；这并非进入新的 ready Event 后永久等待。只读诊断 `resume-diagnostic`（exit 0，1.976s，log SHA-256 `ae59e927fb9d7cdc1b94597cda6de639508d49ba85882369117138170a2cb687`）记录完整公开协程等待链，并仅在同一原输入/注入和断言前加 `wait_for(shield(resumer), 2)` 等待实际控制调用：最终准确跟踪替换 Task、固定脱敏 error、锁释放、请求结束全部为真。诊断机械 diff 在 E 的 `resume-diagnostic.diff`；它是定位证据，未获原断言验收修正前不冒称原探针转绿，也不改原输入/断言文件。正向协调者请求只修正“单次调度即应结束”的测试前提为有限等待真实 resume 完成，生产启动/超时/所有权安全目标不变。
+
+### 本轮最终收口、负面对照与实际 HTTP 契约
+
+上述“进行中”和两次 ask 为当时阶段记录；本节为最终作者交付状态。协调者 `msg_0589a9b24a29` 明确批准 N2 的唯一验收修正：原文件/输入/注入/断言/guard 全字节保留并最终原样复跑，另建衍生文件只在原 sleep(0) 后增加一行 `await asyncio.wait_for(asyncio.shield(resumer),2)`，不增加捕获、不降低身份/锁断言。正式最小差异见 `resume-derived.diff`，原/衍生哈希与批准来源见 `resume-derived-manifest.json`；等待链诊断另存，未混入正式一行差异。N1 非201失败响应的衍生沿用本卡原授权与 `start-derived.diff`。`original-byte-verification-final.json` 和最终 protection 再次核对副本及原路径字节/哈希一致，旧 a59137f 原23探针、R1获批衍生、原作者四红和 d9 原三项永久等待/不可恢复/清理失败旧红均保留，不把旧漏洞改写为仅测试问题。
+
+N2 负面对照来自 `git archive d9d89c0a815867dd8fa851102b2f843f7a290141` 的独占 source mirror，归档 SHA-256 为 `355dce58472b7b416e002a37bbe643f2d3fdf912f248976dff9e8c7dc41a48e0`；`baseline-mirror-manifest.json` 保存全部 Python 源码哈希，负面对照运行前后都逐项相等，未变作者历史/分支。`negative_run.py` 用同一个正式衍生输入、原 guard、作者只读虚拟环境和隔离 HOME/TMP/缓存；明确绑定镜像 cwd/PYTHONPATH。其结果仍为 TimeoutError（exit 1），shielded resumer 等待实耗 **2.001079 秒**且未完成；不是任意异常捕获后算绿。新源码同一等待最终实耗 **0.000139 秒**，完成后 request_done=true、session_lock_held=false、精确替换 Task 身份=true、固定错误可见；两项衍生总计 exit 0。此2秒只是本地回归上限，不是对任意环境通知耗时的服务 SLA。`source-binding-author` / `source-binding-baseline` 额外逐个核验 session、controller、API、DeepSeek 与 Serve 测试装配真实模块路径，避免错绑旧/新源码。
+
+最终 N2 实现严格在 resume 前保存公开 getter 的 previous，在 finally 同步读取 current，仅非None且 identity 变化才安装 done 观察；已结束的新 Task 同步结算观察，代理前故障不再等待不存在的入口 Event。控制响应和 ready/done 等待分别有限，超时只结束当前控制等待，原 controller 的通知/驱动所有权保持；不直接取消 driver，不释放活局准入或 SDK/账本。私有进度 dataclass 仅从 session 移入既有 config 叶，字段不变，以满足文件长度；无新生产叶/根出口。新增仓内回归覆盖非法/未知 getter 零附着、launch/resume精确身份、隔离/closing/closed只读零副作用、重启前失败不误认旧 Task、代理前账户失败后的 stop/下一局、初次 DEALT 超时和恢复 readiness 超时保留活驱动/准入、恢复等待者取消仍精确持有替换 Task。N1 连续一次/两次启动失败和 N3 多 owner/多次真实 inner 重试亦保留，连同先前取消/借用/隔离关闭全定向通过。
+
+协调者 `msg_b3acee3921dd` 另补两线实际接口闭包：仅 session 锁内、任何 game_id/ledger.create/事实/controller.launch 之前确认“含 DeepSeek 席且 ledger.blocked”的分支抛出私有明确准入拒绝类型，Arena 路由只捕获此类型，直接返回 HTTP503 application/json 与精确 `{"detail":"Arena spending unavailable"}`。没有修改冻结 app 全局 handler，不按异常文本判断或回显，不宽捕获 RefereeError/503/SDK 异常；其它同文本通用503、账本写盘不确定和已建真实事实的 startup 失败仍保留 `Resource unavailable`。完整 ServeBundle/ASGI 回归先真实生成一个合成在途请求，stop 后保留未结预留/blocked，再核对拒绝前后 ledger 文件、SQLite games/events、Arena/controller局集合和付费请求数完全不变，随后显式三本地Bot能201并真实 FINISHED；两个相同文本但其它异常类型的503也实测仍通用脱敏。三项新增测试全部通过。此实际 HTTP 闭包之后重跑最终受影响487项，包含原 runtime_control 全量、已关闭 R1/R6 费用/精度、R2快照一致性和 R5金额解析保护，未再运行无关2923/前端/GUI。
+
+| 亲跑标签/范围 | exit | 墙钟秒 | log SHA-256 |
+|---|---:|---:|---|
+| `baseline-three`：clean d9 原三邻界；3 failed | 1 | 5.763 | `e9e84e1bb09559ff787b13e980c56c353f1533dce18e2b6d579477c669df4e27` |
+| `negative-derived`：旧 d9 归档镜像，N2 获批衍生；2 秒 TimeoutError | 1 | 4.442 | `7ffff224cd0d7e28c97869a4fca8ccf78e3b0c90c9fa9d457a5180b9f82213fd` |
+| `final-new-boundaries`：新 N1/N2/N3 + rules/layering；57 passed（其中新增15） | 0 | 7.106 | `e84014442f8f2c20ee02061156b6aeb380c81ab42ac68aa2b9d8e1154c71bf57` |
+| `final-contract-original`：原三邻界原断言；N3 过，N1/N2 两个已获批前提红 | 1 | 5.156 | `dad5582fb85868a248ee3c822bc31519fef4b7eb3eee9a741352022a73c3dbca` |
+| `final-contract-derived`：N1/N2 获批最小衍生；2 passed | 0 | 2.118 | `07686101533d867b12ab7812d029f1565388fdd8564d701779e3664477cf7288` |
+| `final-contract-affected`：最终含实际 HTTP 契约闭包的 Arena/serve/runtime/DeepSeek/SDK facade/rules/layering；487 passed | 0 | 61.892 | `0665c2b2f6f2f20a8dfd8aa13a5af7feb1592b1d9cc28772635965ea887126ac` |
+| `final-contract-format`：ruff format --check；449 文件 | 0 | 0.08 | `ba125731aee4475d0522fe9eb59a9ddfe3aad88bcddb2bfec3a9d8d67ae9da36` |
+| `final-contract-ruff`：ruff check | 0 | 0.085 | `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` |
+| `final-contract-mypy`：mypy src；147 文件 | 0 | 1.178 | `6cc51e6d734f69afc4b639a3379d25d6b00f3cd05159e86430b9b95bc9fb1745` |
+
+最终原 N1 仍在旧探针第39行取 active_game_id 处 KeyError 前置终止，因为真实响应现在是固定503；原 N2 仍在第71行单tick即时完成断言处失败，冻结通知排空尚未返回，**不得称两条原探针通过**。其原回归目标由获批衍生及真实仓内边界闭环分别验证；N3原断言已通过。487已包含新增18项与旧保护，不与57重复累加。所有运行的完整 argv/cwd/exit/耗时/日志哈希/源码绑定/运行时 HEAD与dirty 来源在同名 JSON；最终检查在作者 d9 HEAD 的未提交工作树上执行，生产和测试逐文件哈希前后相同，提交后按该哈希重新核对。旧 clean d9 负面对照另按归档镜像标识，未假称镜像有 git clean 状态。
+
+中间新增红也全部保留：`driver-boundaries-first` 的两红分别为测试注入到了该暂停归属未走的 manual 路径及 RefereeError属性名误用，改为实际 BaseAgent恢复边界和公开status属性后通过；`admission-http` 的两红为测试误假设完整 Serve fixture 的games表初始为空，已改为比较实际前后完整事实快照；原真实blocked拒绝用例该轮已绿。`admission-ruff` 为私有异常名缺 Error 后缀，命名修正后通过；无规则/断言豁免，也未覆盖旧日志。
+
+最终只改五个生产叶（arena_api/config/provider/session及唯一获批runtime_control方法）、三个新同目录测试和本报告，共九路径；初始19路径中其余十四文件原字节不变，上一轮新增费用/身份/快照回归亦未改。`controller-ast-proof.json` 对整个 runtime_control 模块删除唯一新增 getter 后与 d9 AST 全等，并逐项记录全部旧方法 AST 哈希；`protection.json`/`delivery-protection.json` 保存精确白名单外 git diff exit0、初始19逐项字节、各 Python 行数/哈希、三生成物与 d9/原基线字节全等、R2 live/BudgetedProvider及R5金额校验 AST保持、R1/R6成本叶原字节保持和原输入/guard核验。最大变更 Python 为 session 392行，零新豁免。最终报告写入后再执行 `delivery-diff`，精确新提交/parent/tree/clean及测试源码字节匹配结果置于 E 的 `receipt.json`，避免报告自引用提交 SHA。
+
+本轮正常追加普通提交交原独立审复验及架构终审；这里仅报告作者离线修复完成，不声称审查放行或真实模型效果验证。未读取主根.env/真实key、未操作main/push/PR/rebase或持续演示；真实外网生成请求与费用均为0。真实一局仍由协调者另派集成验证。
