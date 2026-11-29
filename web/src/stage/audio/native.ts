@@ -5,6 +5,98 @@ import type {
   AudioRuntime, CueName, DecodedAudio, SoundHandle, VoiceRequest,
 } from "./types";
 
+const RESUME_TIMEOUT_MS = 5000;
+const RESUME_POLL_MS = 20;
+
+/** Running can precede the device clock; one attempt owns its entire deadline. */
+class ResumeAttempt {
+  readonly promise: Promise<void>;
+  private resolve = () => {};
+  private reject: (error: Error) => void = () => {};
+  private active = true;
+  private nativeDone = false;
+  private observedRunning = false;
+  private baseline = 0;
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private deadline: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly context: AudioContext) {
+    this.promise = new Promise((resolve, reject) => {
+      this.resolve = resolve; this.reject = reject;
+    });
+  }
+
+  start(): void {
+    this.baseline = this.context.currentTime;
+    if (!Number.isFinite(this.baseline)) { this.fail(); return; }
+    this.observedRunning = this.context.state === "running";
+    this.deadline = setTimeout(this.fail, RESUME_TIMEOUT_MS);
+    this.poll = setInterval(() => this.observe(), RESUME_POLL_MS);
+    this.context.addEventListener("statechange", this.changed);
+    try {
+      void this.context.resume().then(() => {
+        if (!this.active) return;
+        this.nativeDone = true; this.observe();
+      }, this.fail);
+    } catch { this.fail(); }
+  }
+
+  cancel = (): void => { this.fail(); };
+  private changed = (): void => { this.observe(true); };
+  private fail = (): void => {
+    this.finish(new Error("Local audio resume unavailable"));
+  };
+
+  private observe(changed = false): void {
+    if (!this.active) return;
+    const state = this.context.state;
+    const time = this.context.currentTime;
+    if (!Number.isFinite(time)) { this.fail(); return; }
+    if (state === "running") {
+      this.observedRunning = true;
+      if (this.nativeDone && time > this.baseline) this.finish();
+      return;
+    }
+    // The initial suspended input may wait for native resume, never beyond 5s.
+    if (changed || this.nativeDone || this.observedRunning || state !== "suspended")
+      this.fail();
+  }
+
+  private finish(error?: Error): void {
+    if (!this.active) return;
+    this.active = false;
+    if (this.poll !== null) clearInterval(this.poll);
+    if (this.deadline !== null) clearTimeout(this.deadline);
+    this.context.removeEventListener("statechange", this.changed);
+    if (error) { this.reject(error); return; }
+    this.resolve();
+  }
+}
+
+/** Close cancels readiness permanently; failed context.close remains retryable. */
+class NativeResume {
+  private pending: ResumeAttempt | null = null;
+  private closed = false;
+  constructor(private readonly context: AudioContext) {}
+
+  resume = (): Promise<void> => {
+    if (this.closed || this.context.state === "closed")
+      return Promise.reject(new Error("Local audio context closed"));
+    if (this.pending) return this.pending.promise;
+    const attempt = new ResumeAttempt(this.context);
+    this.pending = attempt;
+    const clear = () => { if (this.pending === attempt) this.pending = null; };
+    void attempt.promise.then(clear, clear);
+    attempt.start();
+    return attempt.promise;
+  };
+
+  close(): void {
+    this.closed = true;
+    this.pending?.cancel(); this.pending = null;
+  }
+}
+
 /** Render and jsdom never construct contexts, load files, or synthesize nodes. */
 export function browserAudioAvailable(): boolean {
   if (typeof window === "undefined" || typeof AudioContext === "undefined") {
@@ -72,6 +164,7 @@ function startNote(
 /** Caller owns this context and must close it when muted or unmounted. */
 export function createBrowserAudio(): AudioRuntime {
   const context = new AudioContext();
+  const readiness = new NativeResume(context);
   const nodes = new Set<SoundHandle>();
   const track = (handle: SoundHandle) => {
     nodes.add(handle);
@@ -80,8 +173,9 @@ export function createBrowserAudio(): AudioRuntime {
   };
   return {
     get state() { return context.state; },
-    resume: () => context.resume(),
+    resume: readiness.resume,
     async close() {
+      readiness.close();
       nodes.forEach((node) => { node.stop(); }); nodes.clear();
       if (context.state !== "closed") await context.close();
     },
