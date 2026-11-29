@@ -377,3 +377,14 @@ stdlib、site-packages、PYTHONPATH 已核对，pkddz 绑定每侧真实源码�
 精确 SHA/tree、再次双侧 557 与全部门禁、源码/产物全文件哈希、保护/clean 结果记在
 仓外 receipt，避免为自引用最终 SHA 改写已提交报告。本轮没有覆盖任何旧 web/dist、
 切换当前演示服务或接入生产页面，统一挂载与生产音画联合验收仍待事项 71。
+
+### 本轮仓外格式检查前提更正
+
+最终候选的首轮代码门禁仍为 557/557 及 typecheck/build/gen/source-rules 通过；
+随后回执检查发现，从仓库 cwd 传入 canonical 仓外路径的 Prettier 片段检查虽 exit0，
+但 file-info 为 ignored=true，因此此前片段格式通过不能计入验收。该原日志与 runner
+exit1 完整保留在本轮仓外 logs，不改源码或断言修绿。
+改在该独占临时目录作为 cwd，以片段相对路径运行锁内 Prettier 3.10.1，先确认
+ignored=false，再实际格式化/检查标准表头和唯一新行，最后仍为 ignored=false。
+只更新获准新增行的排版，PROGRESS 旧完整字节前缀和历史 whole exit1 均保留；
+最终普通文档提交以这一有效片段检查和再次双侧门禁为准，详见仓外 receipt。
