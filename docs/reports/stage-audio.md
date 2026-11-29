@@ -172,3 +172,151 @@ tracked diff 的自然变化已如实列出，未宣称其他作者工作树完�
 源码/browser/build/test 证据与最终 Git blob 对应关系见 final-source-binding.json。
 无 helper/worker、无 main/merge/rebase/push/PR、无真实 API/付费/凭证操作。
 剩余仅为协调者独立审、架构终审、统一 Arena 控制栏挂载与生产实测。
+
+## R1：独立审三个 P2 修复追加
+
+本节更正首轮对关闭失败和下载边界的覆盖不足，首轮通过记录不覆盖这三个反例。
+基线是原作者分支 clean `404c70d94c1e2bcc8bce5371e4f944893e703549`，正常追加提交，
+不 rebase、不改 main。最终 SHA/clean 仍记交付消息及本轮 `final-status.json`。
+独立审来源为 `/tmp/review-stage-audio-66-fcb5c0/review.md` 与 receipt；本轮作者证据根
+为 `/tmp/stage-audio-66-fix-20261129`（下称 F），日志目录为 `F/evidence`。
+
+### 旧输入、旧红和本轮修复
+
+开始前完整阅读独立审报告、receipt、原浏览器和真实编译探针。
+在 clean 404c70d 上，先机械复现三原反例，再改源码：真实 Context 为
+`[running, closed]`，无 Content-Length 的流完整写出 12582912 字节后才拒绝，
+原真实反春时间轴产生 `[win]` 而原断言要求 `[lose]`。
+`reproduce-browser.log` exit1（5 绿/2 红）、`reproduce-compiler.log` exit1
+（1 绿/1 红）及 `clean-baseline-source.json` 绑定该原源码和输入。
+原报告、receipt、全部旧输入/日志/脚本在 F/original 逐字节归档，哈希为
+`original-hashes.json`；旧目录从未写入。原探针只替换工作区和输出根，
+机械差异在 mechanical-diff、final-original-mechanical-proof 等文件。
+
+P2-1：新增每个控制器独有的 `RuntimeCleanup`，退役 runtime 在解绑 active 引用前
+进入保留表，只有 close 成功才删除。相同 runtime 的未结束关闭任务去重；失败后不定时
+重试，由下一次明确 mute/dispose 收尾。已经 disposed 的对象仍允许这些收尾动作，
+不会因早退永久失去重试入口；旧失败沿用 generation 隔离，不污染新 enabled session。
+收尾只针对本控制器已保留的对象，并跳过当前 active，不扫描全局 Context，不关闭
+其他控制器资源。持续关闭失败仍保留待收尾条目，需要后续显式生命周期动作；没有无限
+自动重试。原节点停止、Abort、buffer 清空逻辑保留。
+
+真实原公开反例最终按原断言通过：第一次原生 close 故障解除后，dispose 重试旧
+Context 并关闭新 Context，实际状态 `[closed, closed]`，尝试数 `[2,1]`，两条源均
+停止、断开且清空 buffer。仓内补了失败后恢复、并发去重、disposed 后再试、同步抛错、
+旧拒绝与新/无关 session 隔离、关闭失败时旧 decode 迟到仍取消的回归。
+
+P2-2：去掉全量 `response.arrayBuffer()`，使用 reader 逐块累计实际 body 字节；
+`size > 8*1024*1024` 的首个 read 后进入取消路径，不把超限块加入保留数组，不再 read，
+不会到达聚合返回或后续音频 decode。取消 Promise 的成功/失败被观测，finally 移除
+Abort 监听并 releaseLock。Abort 可取消挂起的 read；无 body 或读取异常安全拒绝，
+没有无界 fallback。Content-Length 仅作额外提前拒绝；路径、MIME、redirect、凭证、
+referrer 与固定中文 UI 脱敏策略不变。合法上限包含等号，测试覆盖恰好 8 MiB、8 MiB+1、
+超大首块、64 KiB 与 1 KiB 分块、长度头低报/超标、取消自身拒绝、reader 异常及释放。
+跨 realm 字节用 ArrayBuffer.isView 和 Uint8Array tag 验证，兼容原 jsdom/Node Response。
+
+P2-3：spring 不再固定映射 win，而是读取 seat 0 的真实 win/lose 角色结果，缺少结果
+姿态时仅从终局正式比分选取；没有结果则不凭空播放胜利音。同 event_seq 的优先级/去重
+保留，因此反春 lose 不会被相反 win 抢占。没有修改 wire、show、正式积分或游戏规则。
+
+独立原合法事件在私有临时数据库中经真实 GameEngine 再次提交并 fold 核对，再经真实
+compile_timeline 重生；anti-spring 原事件、时间轴及默认时间轴与独立原输入字节一致，
+详见 `recompiled-byteproof.json`。另用同一真实引擎合法打出地主春天，正式分
+`[2,-1,-1]`；原农民反春为 `[-2,1,1]`。仓内两个完整 JSON fixture 来自这些编译输出，
+不是手改 StageState。原 compiler.test.ts 的断言未改，和原 7 个状态探针合计 9/9 通过。
+
+真实 Chrome 新增终局验证在上述编译输入上记录到唯一 `[lose]` / `[win]`，分别为 3 / 4
+个实际振荡器，全部结束并断开，非零样本分别为 16034 / 20973，峰值约 0.01749 / 0.01727，
+Context 最后均 closed。已有 WAV 也按合法哈希路径映射；仅透明记录 native adapter 的
+cue，仍调用真实 WebAudio，不以 mock 调用次数代替发声链路验证。截图已实看。
+
+### P2-2 协调者验收前提修订与原红分列
+
+协调者回复 `msg_ad3e3454f4e9` 批准衍生判定：原服务端每 2 ms 写 64 KiB 的队列计数，
+不能当作客户端实际 read/保留/拼接/解码字节数，不能要求不可控的网络已写数据永远只多
+一块。**8 MiB 上限和其他边界没有放宽。** 上限约束接受/保留/拼接的音频，不宣称限制
+浏览器、内核和 TCP 的所有缓冲总占用。
+
+原件最终仍完整复跑，`browser-original-final.log` exit1：6 绿/1 红。
+P2-1、键盘用户解锁、迟到 decode、redirect、无 WebAudio、只读入口原断言都通过；
+服务端“一块”断言仍红，实际为 8519680 字节、finished=false、cancelled=true，
+没有完整下载到 12 MiB。原输入/断言/阈值和红日志逐字节保留，**不称全原探针绿**。
+旧源码完整下载 12 MiB 的负面对照仍绑定 reproduce-browser.log，未换成新源码伪造旧红。
+
+衍生副本 `browser-stream-derived.mjs` 只替换这条无效前提，并加无等待/限速的被动 reader、
+实际分块 push、聚合分配观测；其他输入、故障、断言和时限保留。
+最小差异在 `approved-derived-diff.patch`，独立观测在 `stream-observer.mjs`。
+`browser-stream-derived.log` exit0、7/7，通过的可核记录为：
+
+- reads=255，firstOverflowRead=255，chunkSizes 和 acceptedChunkSizes 全量保留。
+- cancelAt=8454137，cancelCalls=1，cancelOutcome=fulfilled，readAfterOverflow=0。
+- 实际 acceptedChunksBytes=8388608，超限块未加入，joinCalls/joinedBytes/
+  allocatedAudioBytes 均为 0。
+- release=1，lockedAfterRelease=false，reader EOF=false。
+- 服务端 8519680 字节、finished=false、cancelled=true，在 12 MiB/EOF 前收到取消。
+
+详细记录在 `derived/evidence/browser-independent/stream-reader.json` 和 results.json。
+之前原串行红（after-serial）和仅加观测后原断言 7/7 的诊断绿（after-diagnostic）各自保留；
+不以诊断绿证明原串行红的确定根因。此处是协调者验收前提修订，原独立审仍须使用精确
+新 SHA 复核流式边界，不能把本作者证明当成独立复审通过。
+
+### 全量门禁、旧音频回归与隔离
+
+基线原 537 项首先通过；原 49 个测试文件 SHA256 均未变化，证据为
+`original-537-tests-byteproof.json`，原 466 和原音频 71 项断言全部保留。
+本轮在新目录增加 20 项（cleanup 5、stream 11、result 4），最终 52 文件 / 557 项通过。
+source-rules 扫描 24 个 TS/TSX/CSS，400/40/5/88、无三目/显式 any，零发现、零豁免。
+build 包含最终真实 tsc；gen 检查及临时再生三产物字节保持不变。
+无全仓 Python 无关重跑，真实 Python 仅生成上述合法临时输入及读取类型契约。
+
+旧浏览器回归仍证明：真实 click 前及 render 模式零自动 Context/音频 IO，真实点击后
+合法 WAV 解码、1×/2×实际时长、后向回放、暂停、9 类短音、静音、404 固定提示、pagehide
+回收均通过。1×实播 2.68267 秒，2×剩余源秒 2.12179、实播 1.06133 秒；
+386048 处理样本中 274356 非零，峰值 0.124626，28 个振荡器均释放。
+实际 HTTP Abort 的首请求 sent=false/cancelled=true，旧 Context closed 且无源；
+新 session 请求一次、正常播放并清空 buffer，最后两个 Context 均 closed，页面无错误。
+旧场景 1024 静音/失败及真实春天/反春截图已实看。
+
+中间失败也完整保留：targeted-first/second 是新跨 realm 字节检查误拒原 Response 的红，
+修复实现后原断言转绿；typecheck.log 是新 JSON fixture 的 TS 字面量拓宽转换错误，
+修正新测试的类型转换后真实 tsc 通过，没有改 tsc 或旧断言；source-first 是新文件行宽红。
+曾误将 browser-result-cues 提早启动，和 browser-fixed 短暂重叠，该组不计本次串行验收；
+其中一次键盘场景原 30 秒超时的原因未确定，不归因模块或重叠，也未修改原时限。
+随后全部结束，使用新独占 profile 完成有 started_utc/finished_utc 的串行验证，
+顺序及无交叠核对在 `serial-validation.json`，旧日志不覆盖。
+
+沿用本作者真实独占 node_modules，13928 普通文件与主仓无共享 inode/外部 symlink；
+本次另完整复制私有 Python（14925 普通文件及独占解释器）与 Playwright（116 文件），
+HOME/TMP/cache 全新隔离。UV_NO_SYNC/UV_OFFLINE/PYTHONDONTWRITEBYTECODE 与本工作区
+PYTHONPATH 绑定，无受管环境 install/sync。保护前后、依赖、生成物与源码/提交绑定见本轮
+对应 JSON；所有原独立证据的末次哈希复核仍须一致。所有本轮 loopback/server/profile 均
+由各脚本 finally 关闭，未操作 8427/PID7471 演示、真实 API、费用、凭证或其它作者资源。
+
+**生产仍未挂载，未主观试听。** Arena 调用方 seekCommandId 与有效 rate 是协调者待冻结
+的另一项集成契约；本修复没有修改 Arena/playback/live-progress 或自行接线，不声称生产
+音画同步完成。剩余为原独立审复验、架构终审及协调者统一接线验收。
+
+### R1 执行回执
+
+以下为本轮作者亲跑；完整 argv/cwd/exit/耗时/HOME/TMP/cache 与输出 SHA256 均在 F/evidence/commands.jsonl，未把原审或首轮作者通过外推成本轮通过。
+
+| 日志                           | 结果                                      |      秒 | 输出 SHA256                                                        |
+| ------------------------------ | ----------------------------------------- | ------: | ------------------------------------------------------------------ |
+| reproduce-browser.log          | 原源码 5 绿/2 红，exit1                   |  4.9822 | `974335987fd95513b3039a5f409420b98764e4b05be26cc9d6280892088de933` |
+| reproduce-compiler.log         | 原源码 1 绿/1 红，exit1                   |  0.5364 | `111a33a8e99ea91591fa211c6e410456a299311b7c3fce6d1104fd6455b9f2f2` |
+| baseline-537.log               | 原 537/537，exit0                         | 19.0530 | `e65fe2a792101a646b793f24397180007b2b1d9922dbd108956099e57465d728` |
+| full-final-approved.log        | 最终 557/557，exit0                       | 24.3559 | `a02eb84dfb0d4a7402248809fec40225e192f09156ccd9df88f381a10a30eac0` |
+| typecheck-fixed.log            | 真实 tsc，exit0                           |  2.4587 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| build-approved.log             | 含最终真实 tsc，exit0                     |  9.0917 | `0c1c128474b654d1e66a9bd508536da6cc10c49227651d7690dbf217f2ec0ac8` |
+| gen-check-approved.log         | 只读三生成物，exit0                       |  0.7783 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| gen-temp-approved.log          | 独占临时再生字节相同，exit0               |  0.5680 | `2d7f8a98563012a8ccc3a4008033a9b52669de57e08d14924b7381b96ae9f48e` |
+| source-approved.log            | 24 文件零发现，exit0                      |  0.4728 | `ddf8007935ebc1dbbec166c5e586c0fb09dfd20350b80f368803183b49bbfb2f` |
+| probes-fixed.log               | 原编译与状态断言 9/9，exit0               |  0.5121 | `15a0756f630b11f7a32964da8257eb150f54c91f01f7d694b3f286218cd451f1` |
+| browser-original-final.log     | 原件最终 6 绿/1 红，exit1（阈值旧红保留） |  6.4010 | `7c20f8bf56dbb5896f0e9e66ed14d6735e73c04862d703574eeb28ae014a7307` |
+| browser-stream-derived.log     | 协调者批准的衍生 7/7，exit0               |  5.6470 | `99460ab1c612504e065f740a430acd0c27358840efe083b661bf6f151f91284c` |
+| browser-result-cues-serial.log | 真实春天/反春结果音，exit0                |  2.6399 | `9977660c47c49fbf754270bdcd98aeb3a1de4770ed81c3d7ba6e5449c589bd48` |
+| browser-old-scenes.log         | 原 WAV/时长/seek/rate/音效/回收，exit0    | 10.8952 | `0520138c6d7d12ec46594c3f861422a1a566ba1b62c72b6274d215e6b54ec582` |
+| browser-http-abort.log         | 真实 HTTP Abort/新 session/回收，exit0    |  4.7043 | `db84ef6a52721dcb47ee24350efd2f29a3970741dc4733d17effb0cf9cb89f9d` |
+| final-audit.log                | 原件/源码/隔离/串行/资源核对，exit0       |  0.2041 | `46f4204c673781d0de1ecf3de1d61d8c0bf3372d24c64c10f745830ee3cfc384` |
+
+最终保护比较：开始 24 个受保护 worktree、结束观察 26 个；main 的 HEAD、tracked diff、依赖、dist、三生成物全部一致，所有开始已存在的受管依赖和生成物指纹一致。review-visual-hud/showmatch-s1/visual-hud 的本地作者变化逐项记账，arena-dealing-window/review-showmatch-s1 为新观察根，没有起始指纹，不宣称其前后相同。155 个原独立文件及其归档逐字节一致；49 原测试文件、28 当前音频源码/fixture 与浏览器前后清单一致，最终与提交 Git blob 的绑定见 final-source-binding.json。本报告继续由锁内 Prettier 3.10.1 检查，最终 scope/diff/clean 见交付回执。

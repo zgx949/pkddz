@@ -1,0 +1,2168 @@
+{
+  "game_id": "game",
+  "rev": 1,
+  "duration_ms": 57260,
+  "seats": [
+    {
+      "seat": 0,
+      "agent_id": "agent0",
+      "display_name": "Review 0",
+      "character": "local",
+      "voice": "v0"
+    },
+    {
+      "seat": 1,
+      "agent_id": "agent1",
+      "display_name": "Review 1",
+      "character": "local",
+      "voice": "v1"
+    },
+    {
+      "seat": 2,
+      "agent_id": "agent2",
+      "display_name": "Review 2",
+      "character": "local",
+      "voice": "v2"
+    }
+  ],
+  "clips": [
+    {
+      "id": "e1:camera",
+      "event_seq": 1,
+      "track": "camera",
+      "start_ms": 0,
+      "duration_ms": 0,
+      "payload": {
+        "preset": "top",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e2:anim:0",
+      "event_seq": 2,
+      "track": "anim:0",
+      "start_ms": 0,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e2:camera",
+      "event_seq": 2,
+      "track": "camera",
+      "start_ms": 0,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e2:overlay",
+      "event_seq": 2,
+      "track": "overlay",
+      "start_ms": 0,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 1,
+        "seat": 0,
+        "hands": {
+          "0": "33334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJQ"
+        },
+        "cards_left": {
+          "0": 20,
+          "1": 17,
+          "2": 17
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e4:anim:0",
+      "event_seq": 4,
+      "track": "anim:0",
+      "start_ms": 800,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e4:camera",
+      "event_seq": 4,
+      "track": "camera",
+      "start_ms": 800,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e4:overlay",
+      "event_seq": 4,
+      "track": "overlay",
+      "start_ms": 800,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJQ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 17
+        },
+        "last_move": {
+          "seat": 0,
+          "move": {
+            "kind": "single",
+            "main_rank": 0,
+            "length": 1,
+            "text": "3"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e4:audio:0",
+      "event_seq": 4,
+      "track": "audio:0",
+      "start_ms": 1000,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e4:subtitle",
+      "event_seq": 4,
+      "track": "subtitle",
+      "start_ms": 1000,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 0,
+        "text": "三"
+      }
+    },
+    {
+      "id": "e5:anim:1",
+      "event_seq": 5,
+      "track": "anim:1",
+      "start_ms": 3684,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e5:camera",
+      "event_seq": 5,
+      "track": "camera",
+      "start_ms": 3684,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e5:overlay",
+      "event_seq": 5,
+      "track": "overlay",
+      "start_ms": 3684,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 2,
+        "seat": 1,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJQ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 17
+        },
+        "last_move": {
+          "seat": 0,
+          "move": {
+            "kind": "single",
+            "main_rank": 0,
+            "length": 1,
+            "text": "3"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e7:anim:1",
+      "event_seq": 7,
+      "track": "anim:1",
+      "start_ms": 4484,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e7:camera",
+      "event_seq": 7,
+      "track": "camera",
+      "start_ms": 4484,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e7:overlay",
+      "event_seq": 7,
+      "track": "overlay",
+      "start_ms": 4484,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJQ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 17
+        },
+        "last_move": {
+          "seat": 0,
+          "move": {
+            "kind": "single",
+            "main_rank": 0,
+            "length": 1,
+            "text": "3"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e7:audio:1",
+      "event_seq": 7,
+      "track": "audio:1",
+      "start_ms": 4684,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e7:subtitle",
+      "event_seq": 7,
+      "track": "subtitle",
+      "start_ms": 4684,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 1,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e8:anim:2",
+      "event_seq": 8,
+      "track": "anim:2",
+      "start_ms": 7368,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e8:camera",
+      "event_seq": 8,
+      "track": "camera",
+      "start_ms": 7368,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e8:overlay",
+      "event_seq": 8,
+      "track": "overlay",
+      "start_ms": 7368,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 3,
+        "seat": 2,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJQ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 17
+        },
+        "last_move": {
+          "seat": 0,
+          "move": {
+            "kind": "single",
+            "main_rank": 0,
+            "length": 1,
+            "text": "3"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e10:anim:2",
+      "event_seq": 10,
+      "track": "anim:2",
+      "start_ms": 8168,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e10:camera",
+      "event_seq": 10,
+      "track": "camera",
+      "start_ms": 8168,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e10:overlay",
+      "event_seq": 10,
+      "track": "overlay",
+      "start_ms": 8168,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "single",
+            "main_rank": 9,
+            "length": 1,
+            "text": "Q"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e10:audio:2",
+      "event_seq": 10,
+      "track": "audio:2",
+      "start_ms": 8368,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e10:subtitle",
+      "event_seq": 10,
+      "track": "subtitle",
+      "start_ms": 8368,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 2,
+        "text": "Q"
+      }
+    },
+    {
+      "id": "e11:anim:0",
+      "event_seq": 11,
+      "track": "anim:0",
+      "start_ms": 11052,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e11:camera",
+      "event_seq": 11,
+      "track": "camera",
+      "start_ms": 11052,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e11:overlay",
+      "event_seq": 11,
+      "track": "overlay",
+      "start_ms": 11052,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 4,
+        "seat": 0,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "single",
+            "main_rank": 9,
+            "length": 1,
+            "text": "Q"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e13:anim:0",
+      "event_seq": 13,
+      "track": "anim:0",
+      "start_ms": 11852,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e13:camera",
+      "event_seq": 13,
+      "track": "camera",
+      "start_ms": 11852,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e13:overlay",
+      "event_seq": 13,
+      "track": "overlay",
+      "start_ms": 11852,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "single",
+            "main_rank": 9,
+            "length": 1,
+            "text": "Q"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e13:audio:0",
+      "event_seq": 13,
+      "track": "audio:0",
+      "start_ms": 12052,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e13:subtitle",
+      "event_seq": 13,
+      "track": "subtitle",
+      "start_ms": 12052,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 0,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e14:anim:1",
+      "event_seq": 14,
+      "track": "anim:1",
+      "start_ms": 14736,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e14:camera",
+      "event_seq": 14,
+      "track": "camera",
+      "start_ms": 14736,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e14:overlay",
+      "event_seq": 14,
+      "track": "overlay",
+      "start_ms": 14736,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 5,
+        "seat": 1,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "single",
+            "main_rank": 9,
+            "length": 1,
+            "text": "Q"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e16:anim:1",
+      "event_seq": 16,
+      "track": "anim:1",
+      "start_ms": 15536,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e16:camera",
+      "event_seq": 16,
+      "track": "camera",
+      "start_ms": 15536,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e16:overlay",
+      "event_seq": 16,
+      "track": "overlay",
+      "start_ms": 15536,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e16:audio:1",
+      "event_seq": 16,
+      "track": "audio:1",
+      "start_ms": 15736,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e16:subtitle",
+      "event_seq": 16,
+      "track": "subtitle",
+      "start_ms": 15736,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 1,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e17:anim:2",
+      "event_seq": 17,
+      "track": "anim:2",
+      "start_ms": 18420,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e17:camera",
+      "event_seq": 17,
+      "track": "camera",
+      "start_ms": 18420,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e17:overlay",
+      "event_seq": 17,
+      "track": "overlay",
+      "start_ms": 18420,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 6,
+        "seat": 2,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "88889999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 16
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e19:anim:2",
+      "event_seq": 19,
+      "track": "anim:2",
+      "start_ms": 19220,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e19:camera",
+      "event_seq": 19,
+      "track": "camera",
+      "start_ms": 19220,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e19:fx",
+      "event_seq": 19,
+      "track": "fx",
+      "start_ms": 19220,
+      "duration_ms": 1500,
+      "payload": {
+        "fx": "bomb"
+      }
+    },
+    {
+      "id": "e19:overlay",
+      "event_seq": 19,
+      "track": "overlay",
+      "start_ms": 19220,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 5,
+            "length": 1,
+            "text": "8888"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e19:audio:2",
+      "event_seq": 19,
+      "track": "audio:2",
+      "start_ms": 19420,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e19:subtitle",
+      "event_seq": 19,
+      "track": "subtitle",
+      "start_ms": 19420,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 2,
+        "text": "炸弹！"
+      }
+    },
+    {
+      "id": "e20:anim:0",
+      "event_seq": 20,
+      "track": "anim:0",
+      "start_ms": 22104,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e20:camera",
+      "event_seq": 20,
+      "track": "camera",
+      "start_ms": 22104,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e20:overlay",
+      "event_seq": 20,
+      "track": "overlay",
+      "start_ms": 22104,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 7,
+        "seat": 0,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 5,
+            "length": 1,
+            "text": "8888"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e22:anim:0",
+      "event_seq": 22,
+      "track": "anim:0",
+      "start_ms": 22904,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e22:camera",
+      "event_seq": 22,
+      "track": "camera",
+      "start_ms": 22904,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e22:overlay",
+      "event_seq": 22,
+      "track": "overlay",
+      "start_ms": 22904,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 5,
+            "length": 1,
+            "text": "8888"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e22:audio:0",
+      "event_seq": 22,
+      "track": "audio:0",
+      "start_ms": 23104,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e22:subtitle",
+      "event_seq": 22,
+      "track": "subtitle",
+      "start_ms": 23104,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 0,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e23:anim:1",
+      "event_seq": 23,
+      "track": "anim:1",
+      "start_ms": 25788,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e23:camera",
+      "event_seq": 23,
+      "track": "camera",
+      "start_ms": 25788,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e23:overlay",
+      "event_seq": 23,
+      "track": "overlay",
+      "start_ms": 25788,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 8,
+        "seat": 1,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 5,
+            "length": 1,
+            "text": "8888"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e25:anim:1",
+      "event_seq": 25,
+      "track": "anim:1",
+      "start_ms": 26588,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e25:camera",
+      "event_seq": 25,
+      "track": "camera",
+      "start_ms": 26588,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e25:overlay",
+      "event_seq": 25,
+      "track": "overlay",
+      "start_ms": 26588,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e25:audio:1",
+      "event_seq": 25,
+      "track": "audio:1",
+      "start_ms": 26788,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e25:subtitle",
+      "event_seq": 25,
+      "track": "subtitle",
+      "start_ms": 26788,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 1,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e26:anim:2",
+      "event_seq": 26,
+      "track": "anim:2",
+      "start_ms": 29472,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e26:camera",
+      "event_seq": 26,
+      "track": "camera",
+      "start_ms": 29472,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e26:overlay",
+      "event_seq": 26,
+      "track": "overlay",
+      "start_ms": 29472,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 9,
+        "seat": 2,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "9999TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 12
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e28:anim:2",
+      "event_seq": 28,
+      "track": "anim:2",
+      "start_ms": 30272,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e28:camera",
+      "event_seq": 28,
+      "track": "camera",
+      "start_ms": 30272,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e28:fx",
+      "event_seq": 28,
+      "track": "fx",
+      "start_ms": 30272,
+      "duration_ms": 1500,
+      "payload": {
+        "fx": "bomb"
+      }
+    },
+    {
+      "id": "e28:overlay",
+      "event_seq": 28,
+      "track": "overlay",
+      "start_ms": 30272,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 6,
+            "length": 1,
+            "text": "9999"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e28:audio:2",
+      "event_seq": 28,
+      "track": "audio:2",
+      "start_ms": 30472,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e28:subtitle",
+      "event_seq": 28,
+      "track": "subtitle",
+      "start_ms": 30472,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 2,
+        "text": "炸弹！"
+      }
+    },
+    {
+      "id": "e29:anim:0",
+      "event_seq": 29,
+      "track": "anim:0",
+      "start_ms": 33156,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e29:camera",
+      "event_seq": 29,
+      "track": "camera",
+      "start_ms": 33156,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e29:overlay",
+      "event_seq": 29,
+      "track": "overlay",
+      "start_ms": 33156,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 10,
+        "seat": 0,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 6,
+            "length": 1,
+            "text": "9999"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e31:anim:0",
+      "event_seq": 31,
+      "track": "anim:0",
+      "start_ms": 33956,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e31:camera",
+      "event_seq": 31,
+      "track": "camera",
+      "start_ms": 33956,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e31:overlay",
+      "event_seq": 31,
+      "track": "overlay",
+      "start_ms": 33956,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 6,
+            "length": 1,
+            "text": "9999"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e31:audio:0",
+      "event_seq": 31,
+      "track": "audio:0",
+      "start_ms": 34156,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e31:subtitle",
+      "event_seq": 31,
+      "track": "subtitle",
+      "start_ms": 34156,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 0,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e32:anim:1",
+      "event_seq": 32,
+      "track": "anim:1",
+      "start_ms": 36840,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e32:camera",
+      "event_seq": 32,
+      "track": "camera",
+      "start_ms": 36840,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e32:overlay",
+      "event_seq": 32,
+      "track": "overlay",
+      "start_ms": 36840,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 11,
+        "seat": 1,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 6,
+            "length": 1,
+            "text": "9999"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e34:anim:1",
+      "event_seq": 34,
+      "track": "anim:1",
+      "start_ms": 37640,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e34:camera",
+      "event_seq": 34,
+      "track": "camera",
+      "start_ms": 37640,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e34:overlay",
+      "event_seq": 34,
+      "track": "overlay",
+      "start_ms": 37640,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e34:audio:1",
+      "event_seq": 34,
+      "track": "audio:1",
+      "start_ms": 37840,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e34:subtitle",
+      "event_seq": 34,
+      "track": "subtitle",
+      "start_ms": 37840,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 1,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e35:anim:2",
+      "event_seq": 35,
+      "track": "anim:2",
+      "start_ms": 40524,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e35:camera",
+      "event_seq": 35,
+      "track": "camera",
+      "start_ms": 40524,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e35:overlay",
+      "event_seq": 35,
+      "track": "overlay",
+      "start_ms": 40524,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 12,
+        "seat": 2,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "TTTTJJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 8
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e37:anim:2",
+      "event_seq": 37,
+      "track": "anim:2",
+      "start_ms": 41324,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e37:camera",
+      "event_seq": 37,
+      "track": "camera",
+      "start_ms": 41324,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e37:fx",
+      "event_seq": 37,
+      "track": "fx",
+      "start_ms": 41324,
+      "duration_ms": 1500,
+      "payload": {
+        "fx": "bomb"
+      }
+    },
+    {
+      "id": "e37:overlay",
+      "event_seq": 37,
+      "track": "overlay",
+      "start_ms": 41324,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 7,
+            "length": 1,
+            "text": "TTTT"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e37:audio:2",
+      "event_seq": 37,
+      "track": "audio:2",
+      "start_ms": 41524,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e37:subtitle",
+      "event_seq": 37,
+      "track": "subtitle",
+      "start_ms": 41524,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 2,
+        "text": "炸弹！"
+      }
+    },
+    {
+      "id": "e38:anim:0",
+      "event_seq": 38,
+      "track": "anim:0",
+      "start_ms": 44208,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e38:camera",
+      "event_seq": 38,
+      "track": "camera",
+      "start_ms": 44208,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e38:overlay",
+      "event_seq": 38,
+      "track": "overlay",
+      "start_ms": 44208,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 13,
+        "seat": 0,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 7,
+            "length": 1,
+            "text": "TTTT"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e40:anim:0",
+      "event_seq": 40,
+      "track": "anim:0",
+      "start_ms": 45008,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e40:camera",
+      "event_seq": 40,
+      "track": "camera",
+      "start_ms": 45008,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_0",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e40:overlay",
+      "event_seq": 40,
+      "track": "overlay",
+      "start_ms": 45008,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 7,
+            "length": 1,
+            "text": "TTTT"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e40:audio:0",
+      "event_seq": 40,
+      "track": "audio:0",
+      "start_ms": 45208,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e40:subtitle",
+      "event_seq": 40,
+      "track": "subtitle",
+      "start_ms": 45208,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 0,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e41:anim:1",
+      "event_seq": 41,
+      "track": "anim:1",
+      "start_ms": 47892,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e41:camera",
+      "event_seq": 41,
+      "track": "camera",
+      "start_ms": 47892,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e41:overlay",
+      "event_seq": 41,
+      "track": "overlay",
+      "start_ms": 47892,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 14,
+        "seat": 1,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 7,
+            "length": 1,
+            "text": "TTTT"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e43:anim:1",
+      "event_seq": 43,
+      "track": "anim:1",
+      "start_ms": 48692,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "idle"
+      }
+    },
+    {
+      "id": "e43:camera",
+      "event_seq": 43,
+      "track": "camera",
+      "start_ms": 48692,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_1",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e43:overlay",
+      "event_seq": 43,
+      "track": "overlay",
+      "start_ms": 48692,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e43:audio:1",
+      "event_seq": 43,
+      "track": "audio:1",
+      "start_ms": 48892,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e43:subtitle",
+      "event_seq": 43,
+      "track": "subtitle",
+      "start_ms": 48892,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 1,
+        "text": "要不起"
+      }
+    },
+    {
+      "id": "e44:anim:2",
+      "event_seq": 44,
+      "track": "anim:2",
+      "start_ms": 51576,
+      "duration_ms": 800,
+      "payload": {
+        "anim": "think"
+      }
+    },
+    {
+      "id": "e44:camera",
+      "event_seq": 44,
+      "track": "camera",
+      "start_ms": 51576,
+      "duration_ms": 800,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e44:overlay",
+      "event_seq": 44,
+      "track": "overlay",
+      "start_ms": 51576,
+      "duration_ms": 800,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": 15,
+        "seat": 2,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": "JJJJ"
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 4
+        },
+        "last_move": null,
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e46:anim:2",
+      "event_seq": 46,
+      "track": "anim:2",
+      "start_ms": 52376,
+      "duration_ms": 600,
+      "payload": {
+        "anim": "play_card"
+      }
+    },
+    {
+      "id": "e46:camera",
+      "event_seq": 46,
+      "track": "camera",
+      "start_ms": 52376,
+      "duration_ms": 2884,
+      "payload": {
+        "preset": "closeup_2",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e46:fx",
+      "event_seq": 46,
+      "track": "fx",
+      "start_ms": 52376,
+      "duration_ms": 1500,
+      "payload": {
+        "fx": "bomb"
+      }
+    },
+    {
+      "id": "e46:overlay",
+      "event_seq": 46,
+      "track": "overlay",
+      "start_ms": 52376,
+      "duration_ms": 2884,
+      "payload": {
+        "status": "PLAYING",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": ""
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 0
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 8,
+            "length": 1,
+            "text": "JJJJ"
+          }
+        },
+        "scores": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "e46:audio:2",
+      "event_seq": 46,
+      "track": "audio:2",
+      "start_ms": 52576,
+      "duration_ms": 2684,
+      "payload": {
+        "src": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.wav",
+        "envelope": "/media/audio/09f26c977807996d4387ce255b28b1cf0e38e6816176084b5d3bff163257950a.env.json"
+      }
+    },
+    {
+      "id": "e46:subtitle",
+      "event_seq": 46,
+      "track": "subtitle",
+      "start_ms": 52576,
+      "duration_ms": 2684,
+      "payload": {
+        "seat": 2,
+        "text": "炸弹！"
+      }
+    },
+    {
+      "id": "e47:anim:0",
+      "event_seq": 47,
+      "track": "anim:0",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "anim": "lose"
+      }
+    },
+    {
+      "id": "e47:anim:1",
+      "event_seq": 47,
+      "track": "anim:1",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "anim": "win"
+      }
+    },
+    {
+      "id": "e47:anim:2",
+      "event_seq": 47,
+      "track": "anim:2",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "anim": "win"
+      }
+    },
+    {
+      "id": "e47:camera",
+      "event_seq": 47,
+      "track": "camera",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "preset": "wide",
+        "transition_ms": 300
+      }
+    },
+    {
+      "id": "e47:fx",
+      "event_seq": 47,
+      "track": "fx",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "fx": "spring"
+      }
+    },
+    {
+      "id": "e47:overlay",
+      "event_seq": 47,
+      "track": "overlay",
+      "start_ms": 55260,
+      "duration_ms": 2000,
+      "payload": {
+        "status": "FINISHED",
+        "landlord_seat": 0,
+        "turn_id": null,
+        "seat": null,
+        "hands": {
+          "0": "3334444555566667777",
+          "1": "QQQKKKKAAAA2222XD",
+          "2": ""
+        },
+        "cards_left": {
+          "0": 19,
+          "1": 17,
+          "2": 0
+        },
+        "last_move": {
+          "seat": 2,
+          "move": {
+            "kind": "bomb",
+            "main_rank": 8,
+            "length": 1,
+            "text": "JJJJ"
+          }
+        },
+        "scores": [
+          -2,
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "markers": []
+}

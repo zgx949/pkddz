@@ -1,6 +1,7 @@
 /** Imperative transport observer; never advances or mutates the show timeline. */
 import { collectCues } from "./cues";
 import { browserAudioAvailable, createBrowserAudio } from "./native";
+import { RuntimeCleanup } from "./runtime-cleanup";
 import {
   AUDIO_FAILURE, MUTED_AUDIO, audioVolume,
   type AudioFrame, type AudioOptions, type AudioRuntime, type AudioSnapshot,
@@ -28,6 +29,7 @@ class Controller implements StageAudio {
   private readonly clock: () => number;
   private readonly available: () => boolean;
   private runtime: AudioRuntime | null = null;
+  private readonly cleanup = new RuntimeCleanup(() => this.runtime);
   private voices: VoiceBank | null = null;
   private frame: AudioFrame | null = null;
   private observed = 0;
@@ -85,13 +87,13 @@ class Controller implements StageAudio {
   }
 
   mute(): void {
-    if (this.snapshot.mode === "disposed") return;
+    if (this.snapshot.mode === "disposed") { this.retryCleanup(); return; }
     this.release();
     this.set({ mode: "muted", issue: this.snapshot.issue });
   }
 
   dispose(): void {
-    if (this.snapshot.mode === "disposed") return;
+    if (this.snapshot.mode === "disposed") { this.retryCleanup(); return; }
     this.release(); this.frame = null;
     this.set({ mode: "disposed", issue: this.snapshot.issue });
     this.listeners.clear();
@@ -157,9 +159,14 @@ class Controller implements StageAudio {
 
   private release(): void {
     ++this.generation; this.unlocking = false; this.clear(); this.voices = null;
-    const runtime = this.runtime; this.runtime = null;
+    if (this.runtime) this.cleanup.retain(this.runtime);
+    this.runtime = null;
+    this.retryCleanup();
+  }
+
+  private retryCleanup(): void {
     const generation = this.generation;
-    if (runtime) void runtime.close().catch(() => {
+    this.cleanup.retry(() => {
       if (generation === this.generation) this.fail();
     });
   }

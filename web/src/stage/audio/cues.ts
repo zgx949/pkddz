@@ -1,6 +1,6 @@
 /** Derive only newly crossed presentation cues; initial/seek frames stay quiet. */
 import type { FxName } from "../../shared/types";
-import type { ActiveClip } from "../../timeline/state";
+import type { ActiveClip, StageState } from "../../timeline/state";
 import type { AudioFrame, AudioOptions, CueName } from "./types";
 
 export interface Cue {
@@ -9,8 +9,8 @@ export interface Cue {
   readonly name: CueName;
 }
 
-const EFFECTS: Record<FxName, CueName> = {
-  bomb: "bomb", rocket: "rocket", plane: "plane", spring: "win",
+const EFFECTS: Record<Exclude<FxName, "spring">, CueName> = {
+  bomb: "bomb", rocket: "rocket", plane: "plane",
   alert_one: "tick", alert_two: "tick",
 };
 const PASSES = new Set(["要不起", "不出", "过", "PASS"]);
@@ -19,12 +19,27 @@ function crossed(item: ActiveClip, previous: number, current: number): boolean {
   return item.clip.start_ms > previous && item.clip.start_ms <= current;
 }
 
+function springResult(state: StageState): CueName | null {
+  const anim = state.characters[0].anim;
+  if (anim === "win" || anim === "lose") return anim;
+  if (!["FINISHED", "FORFEITED"].includes(state.overlay.status)) return null;
+  const results: Record<number, CueName> = { [-1]: "lose", 1: "win" };
+  return results[Math.sign(state.overlay.scores[0])] ?? null;
+}
+
 function effectCues(frame: AudioFrame, previous: number): Cue[] {
   if (!frame.state) return [];
-  return frame.state.effects.filter((item) =>
-    crossed(item, previous, frame.state!.timeMs)).map(({ clip }) => ({
-    id: clip.id, sequence: clip.event_seq, name: EFFECTS[clip.payload.fx],
-  }));
+  const cues: Cue[] = [];
+  for (const item of frame.state.effects) {
+    if (!crossed(item, previous, frame.state.timeMs)) continue;
+    const { clip } = item;
+    const fx = clip.payload.fx;
+    let name: CueName | null = null;
+    if (fx === "spring") name = springResult(frame.state);
+    else name = EFFECTS[fx];
+    if (name) cues.push({ id: clip.id, sequence: clip.event_seq, name });
+  }
+  return cues;
 }
 
 function actionCues(frame: AudioFrame, previous: number): Cue[] {
