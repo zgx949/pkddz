@@ -7,6 +7,7 @@ import { ReadOnlyLive } from "./readonly-live";
 import { Thinking, usd } from "./SessionInfo";
 import { STATUS_NAMES, type ArenaApi } from "./types";
 import { usePlayback } from "./use-playback";
+import { useHud } from "./use-hud";
 
 export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi }) {
   const game = stageGame(search);
@@ -16,6 +17,9 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
   );
   const snapshot = useSyncExternalStore(reader.subscribe, reader.getSnapshot);
   const { view } = usePlayback(snapshot.live?.timeline ?? null);
+  const hud = useHud(view, snapshot.live, {
+    connected: !snapshot.checking && !snapshot.error,
+  });
   useEffect(() => {
     reader.start();
     return reader.stop;
@@ -28,7 +32,7 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
   if (snapshot.error) thinking = null;
   return (
     <main className="arena-screen" aria-label="Arena 只读大屏">
-      <ArenaTable view={view} emptyNote="尚未获取到本局画面" />
+      <ArenaTable view={view} hud={hud} emptyNote="尚未获取到本局画面" />
       <div className="arena-screen-status" aria-live="polite">
         <p>{note}</p>
         <Thinking live={thinking} />

@@ -1,0 +1,49 @@
+/** Coordinate opt-in sound with a fixed transport before exposing playable frames. */
+import { useEffect, useLayoutEffect, useState } from "react";
+import type { AudioFrame, AudioOptions } from "../stage/audio/types";
+import { useStageAudio } from "../stage/audio/useStageAudio";
+import type { ArenaPlayback, ArenaPlaybackState } from "./playback";
+
+const EMPTY_IDENTITY = Object.freeze({ gameId: "", revision: 0 });
+
+/** Polling object identity is irrelevant; the audio core compares game/revision. */
+export function arenaAudioFrame(view: ArenaPlaybackState, ready: boolean): AudioFrame {
+  let identity: AudioFrame["identity"] = EMPTY_IDENTITY;
+  let state = null;
+  let rate = view.rate;
+  if (view.timeline)
+    identity = { gameId: view.timeline.game_id, revision: view.timeline.rev };
+  if (view.timeline) state = view.state;
+  const synchronized = ready && view.presentationRate === view.rate;
+  if (synchronized) rate = view.presentationRate;
+  return {
+    identity, state, rate, seekId: view.seekCommandId,
+    playing: synchronized && view.playing && !!view.timeline
+      && view.time < view.timeline.duration_ms,
+  };
+}
+
+/** Unlock sees a nonplaying frame; layout synchronization then releases audio. */
+export function useArenaAudio(view: ArenaPlaybackState, playback: ArenaPlayback,
+  audible: boolean, options: AudioOptions = {}) {
+  const [synchronized, setSynchronized] = useState(false);
+  const audio = useStageAudio(arenaAudioFrame(view, audible && synchronized), options);
+  useLayoutEffect(() => {
+    const enabled = audio.snapshot.mode === "enabled" && !audio.snapshot.issue;
+    if (audio.snapshot.mode === "enabled" && audio.snapshot.issue) audio.mute();
+    playback.audioSync(enabled);
+    setSynchronized(enabled);
+  }, [audio.snapshot.mode, audio.snapshot.issue, audio.mute, playback]);
+  useEffect(() => {
+    const stop = () => {
+      playback.audioSync(false);
+      setSynchronized(false);
+    };
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      playback.audioSync(false);
+    };
+  }, [playback]);
+  return audio;
+}

@@ -1,14 +1,15 @@
 /** Minimal Chinese entry point: a visible table and a single game setup panel. */
 import { useState } from "react";
-import { ArenaTable } from "./ArenaTable";
+import { ArenaWatch } from "./ArenaWatch";
 import { ArenaStageView } from "./ArenaStageView";
-import { PlaybackControls } from "./PlaybackControls";
 import { ServiceControls } from "./ServiceControls";
 import { SessionInfo } from "./SessionInfo";
 import { SetupControls } from "./SetupControls";
 import { MIXED, type ArenaApi, type Players } from "./types";
 import { useArena } from "./use-arena";
 import { usePlayback } from "./use-playback";
+import { useHud } from "./use-hud";
+import { useArenaAudio } from "./use-arena-audio";
 import "./arena.css";
 import "./transport.css";
 
@@ -47,16 +48,18 @@ function Heading() {
 function ArenaHome({ api }: { api?: ArenaApi }) {
   const { snapshot, controller } = useArena(api);
   const { view, playback } = usePlayback(snapshot.live?.timeline ?? null);
+  const connected = snapshot.connection === "ready" && !snapshot.error;
+  const hud = useHud(view, snapshot.live, { connected });
+  const audible = connected && !snapshot.live?.error
+    && !["paused", "stopped"].includes(snapshot.live?.status ?? "stopped");
+  const audio = useArenaAudio(view, playback, audible);
   const [players, setPlayers] = useState<Players>(() => [...MIXED]);
   return (
     <main className="arena-shell">
       <ArenaHeader game={snapshot.status?.active_game_id ?? null} />
       <Heading />
       <div className="arena-layout">
-        <section className="arena-watch" aria-label="牌桌与回放">
-          <ArenaTable view={view} />
-          <PlaybackControls view={view} playback={playback} />
-        </section>
+        <ArenaWatch view={view} playback={playback} hud={hud} audio={audio} />
         <aside className="arena-controls" aria-label="开局与实时信息">
           <SetupControls
             players={players}

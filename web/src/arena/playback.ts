@@ -12,6 +12,8 @@ export interface ArenaPlaybackState {
   rate: number;
   camera: CameraPreset | null;
   time: number;
+  readonly presentationRate: number;
+  readonly seekCommandId: number;
 }
 export class ArenaPlayback {
   private progress = new LiveProgress();
@@ -23,7 +25,10 @@ export class ArenaPlayback {
     rate: 1,
     camera: null,
     time: 0,
+    presentationRate: 1,
+    seekCommandId: 0,
   };
+  private synchronizedAudio = false;
   private listeners = new Set<() => void>();
   private updatedAt = 0;
   constructor(private now: () => number = () => performance.now()) {}
@@ -38,6 +43,7 @@ export class ArenaPlayback {
     const next = { ...this.snapshot, ...patch };
     if (next.timeline) next.state = evaluate(next.timeline, next.time);
     if (next.mode === "live" && next.state) this.progress.observe(next.state);
+    next.presentationRate = this.effectiveRate(next);
     this.updatedAt = this.now();
     this.snapshot = next;
     this.listeners.forEach((listener) => listener());
@@ -48,19 +54,23 @@ export class ArenaPlayback {
     if (timeline === null || timeline.game_id !== current.timeline?.game_id) {
       this.progress.reset(timeline);
       this.draw({ timeline, state: null, time: 0, mode: "live", playing: true });
-      if (timeline) this.follow();
+      if (timeline) this.followPosition();
       return;
     }
     let time = Math.min(current.time, timeline.duration_ms);
-    if (current.mode === "live") time = this.progress.position(timeline);
+    if (current.mode === "live" && !this.synchronizedAudio)
+      time = this.progress.position(timeline);
     this.draw({ timeline, time });
   };
   follow = (): void => {
+    this.followPosition(this.snapshot.seekCommandId + 1);
+  };
+  private followPosition(seekCommandId = this.snapshot.seekCommandId): void {
     const timeline = this.snapshot.timeline;
     let time = 0;
     if (timeline) time = this.progress.position(timeline);
-    this.draw({ mode: "live", playing: true, time });
-  };
+    this.draw({ mode: "live", playing: true, time, seekCommandId });
+  }
   seek = (time: number): void => {
     if (!Number.isFinite(time)) return;
     const duration = this.snapshot.timeline?.duration_ms ?? 0;
@@ -69,12 +79,24 @@ export class ArenaPlayback {
       time: Math.min(duration, Math.max(0, time)),
       mode: "replay",
       playing: false,
+      seekCommandId: this.snapshot.seekCommandId + 1,
     });
   };
   toggle = (): void => this.draw({ mode: "replay", playing: !this.snapshot.playing });
   speed = (rate: number): void => {
     if ([0.5, 1, 2, 4].includes(rate)) this.draw({ rate });
   };
+  /** Enabled audio uses a fixed presentation clock, including silent gaps. */
+  audioSync = (enabled = false): void => {
+    if (this.synchronizedAudio === enabled) return;
+    this.synchronizedAudio = enabled;
+    this.draw({});
+  };
+  private effectiveRate(state: ArenaPlaybackState): number {
+    if (state.mode === "live" && state.timeline && !this.synchronizedAudio)
+      return this.progress.speed(state.timeline, state.rate);
+    return state.rate;
+  }
   camera = (camera: CameraPreset | null): void => this.draw({ camera });
   tick = (): void => {
     const state = this.snapshot;
@@ -82,8 +104,7 @@ export class ArenaPlayback {
       this.updatedAt = this.now();
       return;
     }
-    let rate = state.rate;
-    if (state.mode === "live") rate = this.progress.speed(state.timeline, rate);
+    const rate = state.presentationRate;
     let time = Math.min(
       state.timeline.duration_ms,
       state.time + Math.max(0, this.now() - this.updatedAt) * rate,

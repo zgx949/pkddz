@@ -1,0 +1,27 @@
+/* Sound controls belong only to the homepage watch panel. */
+.arena-audio-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 18px;
+  background: #14241b;
+  border-bottom: 1px solid var(--arena-line);
+}
+.arena-audio-bar .stage-audio-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.arena-audio-bar small,
+.arena-audio-bar [role="status"] {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #b7c9b2;
+}
+.arena-audio-bar small { margin-left: auto; }
+@media (max-width: 1160px) {
+  .arena-audio-bar { padding-inline: 12px; }
+  .arena-audio-bar small { margin-left: 0; }
+}

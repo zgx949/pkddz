@@ -30,5 +30,5 @@ export function hudFixture(name = "base") {
 }
 export function hudView(timeline: Timeline, time: number): ArenaPlaybackState {
   return { timeline, state: evaluate(timeline, time), mode: "live", playing: true,
-    rate: 1, camera: null, time };
+    rate: 1, camera: null, time, presentationRate: 1, seekCommandId: 0 };
 }

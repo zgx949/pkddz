@@ -21,7 +21,7 @@ function HudFixture() {
   const [mount, setMount] = useState(0);
   const view: ArenaPlaybackState = { timeline: source.timeline,
     state: evaluate(source.timeline, time), time, mode: "replay", playing: false,
-    rate: 1, camera: "wide" };
+    rate: 1, camera: "wide", presentationRate: 1, seekCommandId: 0 };
   const hud: HudFacts = buildHudFacts(view, fixtureLive(source));
   if (view.state?.overlay.seat !== null && view.state?.overlay.seat !== undefined) {
     hud.turnTimer = { seat: view.state.overlay.seat, remainingMs: 9800,
