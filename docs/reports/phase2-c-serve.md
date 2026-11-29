@@ -181,3 +181,39 @@ web、真实页面/CLI和静态门槛。历史旧资源清单属于本轮来源�
 上凭空恢复。最终回执列出真实 argv/cwd/HEAD/exit/wall、完整父链、批准 mode/blob、
 range-diff、clean、来源和117个 web 文件/三生成物字节证明；本报告不以未来计划代替
 已测事实，也不自宣独立关闭、Gemini终审、M4/M5/AC12或后续事项完成。
+
+## 独立复核、架构终审与唯一合入租约
+
+原作者交付的最终代码为 `4f6b7334fbdef8177a05e72ea7eb5b4c11ba8678`。
+独立复核 `/tmp/phase2-c-independent-4f6b733/review.md` 已通过且无合入阻塞：
+其亲跑定向 3194 passed / 4 deselected / 1 既有 warning，真实 production 双页、
+官方 MCP 与 HTTP 在途 SIGTERM、装配 owner Task、base-only 冷导入及终局 demo
+均按该报告的实测归属保留。独立官方 MCP 探针初版重定向和 v2 封门后 list_tools
+两次 harness 失败仍留存；v3 通过不抹去旧失败。作者默认一次 4874 passed /
+65 deselected / 1 既有 warning 仅归原精确 tip，本合入轮不重跑无关全仓或六场景 GUI。
+
+Gemini 响应 `msg_21dec6eb4e5b`（请求 `msg_760cd66d5304`）对精确 `4f6b733`
+整卡只读源码终审零阻塞通过，批准 C 绝对 P0 第一顺位串行合入；架构师未亲跑测试。
+完整裁定位于 `/Users/lefthand/.orca/bots/bot/gemini-phase2-c-final-ruling.md`。
+协调者随后以任务 `task_85df632fe985` / dispatch `ctx_2a29c5e47de0` 独家授予
+本轮 main、此报告与 PROGRESS 唯一 C 事实行写权；初始作者为上述精确 tip、main 为
+`c4189785f93ade2019227731ea66dfbca347979d`，双侧 clean，正常 rebase 为 up-to-date。
+
+本轮严格冻结 26 代码/测试 mode/blob，只追加本节与 PROGRESS 末尾唯一 C 行，最终
+范围 28 路径。原 519 保护对象中仅 PROGRESS 获准追加，其余 518、117 个 web 文件
+与三生成物保持原字节；原报告和进度完整前缀及全部历史失败不改。独立 3194/双页/
+SIGTERM/base-only 与作者 4874 的证据按等价 blob 复用，**不是本合入轮重跑**。
+原 9430 项外部清理及旧来源限制仍沿用上文事实，不重新遍历几十万旧资源或改写原证据。
+
+本轮独占证据目录为 `/tmp/phase2-c-approved-main-ctx_2a29c5e47de0/`。
+分支及精确 ff-only 合后实际 main 各一次展开排序路径的最小 pytest、format/ruff/mypy、
+锁内 Prettier 3.10.1 报告检查、diff、只读 gen 与保护/clean，以及 main 一次含
+typecheck 的 build 和绑定 main/src、main/web/dist 的实际已安装 CLI 终局短烟验，
+其真实 argv/cwd/HEAD/exit/单调耗时、merge stdout、最终 SHA/tree、lease 见证及明确
+释放唯一写权，以该目录 `receipt.md` / `receipt.json` 的最终实测为准；本追加不在合前
+预写未来成功，不通过循环事实提交自引用 SHA。原 main dist 另保存在该目录供来源审计。
+
+新的可复用 demo、0600 合成 token 文件和启动/停止脚本只在该独占目录创建，服务短烟验
+后停止，由协调者核回执后启动持续演示。范围仅离线合成已终局 2D 可操作基础版，
+零真实凭证/供应商/云/付费；不宣称自动真实模型对局、T-32 3D、OBS、AC-12、M4/M5。
+本租约不包含 Q-027 登记或其它卡，后续中央单写者仍须协调者另授，不 push/PR/helper。
