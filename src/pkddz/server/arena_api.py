@@ -3,7 +3,7 @@
 import ipaddress
 import json
 import secrets
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -78,7 +78,7 @@ class ArenaApi:
                 cap = Decimal(body.cost_cap_usd)
             if not cap.is_finite() or not 0 < cap <= self.session.config.game_cap_usd:
                 raise ValueError("Invalid Arena cap")
-        except ValueError:
+        except (ValueError, InvalidOperation):
             raise RefereeError(422, "Invalid Arena request") from None
         seed = body.seed
         if seed is None:

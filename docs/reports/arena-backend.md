@@ -86,3 +86,65 @@ live 使用原固定 RefereeView 与 ShowTimelineSource 编译 Timeline；seq �
 真实 DeepSeek schema 接受性、模型能力及实际费用体验不在本 worker 权限；本报告不把 fake 或配置存在标成真实 API 已验证。`strict: false` 的原 schema 已离线逐值验证；服务端若拒绝请求会诚实暂停并保留预留，不放宽 schema/自动重发。真实模型与费用封顶下的一次集成验证由协调者另派。
 
 本报告随本独立分支普通提交交付，精确 SHA 与 clean 状态由 worker_done 回执提供，避免在提交内伪造自引用 SHA。独立审、架构终审、协调者合入与一次真实封顶验证仍待后续授权执行；本 worker 没有 main 租约或合入权。
+
+## a59137f 独立审七项修复（task_05197c2c2c64）
+
+以上为 a59137f 的历史实现与证据，不代表其独立审已放行。本节记录原作者分支的追加修复；原独立审结论为 2 项 P1、5 项 P2，本轮不掩盖原 23 探针的 15 绿/8 红，也不改变原作者旧四红记录。
+
+本轮依据协调者 `ctx_c21ccdbe1582` 修复授权；R1 两个复现器的验收修正由 `msg_6ddc3032c08f` 明确批准（问询 `msg_8ca9d50ceb3d`）。修复仍限定五个 Arena 生产叶及对应测试，不修改冻结 controller、SDK transport、engine/store、wire、前端、依赖锁或规则，不新增生产叶、公开出口或豁免。
+
+### 机械复现与原件保护
+
+先在 clean 的精确 `a59137fda067ac6a146d9facd28b52a9b5db3e92` 亲跑原 23 项探针，得到 **15 passed / 8 failed，exit 1**。执行前后 HEAD、tree `c017fb68324c06e2bc3223711ce47a922bed3147`、clean 状态一致；不是在错误的独立审旧源码上运行。原审完整报告及探针目录 `/tmp/arena-backend-independent-a59137f-52u4yklo` 始终只读。
+
+本轮独占证据目录 E 为 `/tmp/arena-backend-fix-a59137f-wdl0y0gk`。`original-manifest.json`、`original-byte-verification.json` 逐字节核验复制的原报告、执行器、guard、四个探针文件、ledger_child 及旧日志/JSON共 16 项；原件和副本哈希全部未变。原作者旧四红、原断言版本与原 JSON 另完整保存于 `E/author-old-four-red/`，沿用前文原 SHA-256，未覆盖任何旧失败。没有重新声称亲跑原审的其它历史门禁。
+
+`E/fix_run.py` 沿用原执行器的参数与隔离 guard，但 cwd/PYTHONPATH 明确绑定本作者工作树；每次先核实 `pkddz.server.arena_cost.__file__` 在本树 src 内。所有运行记录完整 argv、cwd、exit、墙钟秒数、执行前后 HEAD/tree/dirty 状态、tracked diff SHA-256、Arena 源码及新增测试文件 SHA-256。测试环境只继承明确白名单，HOME/TMPDIR/缓存均在 E；外网连接/DNS及 E 外 `.env` 访问由原 guard 拒绝。没有真实 API、费用、主仓 `.env` 或聊天秘密读取，没有操作持续演示 22916/8427/T31、main、push/PR/rebase 或 helper。
+
+### 七项修复与证据
+
+| 项 | 实现变化 | 验证结果 |
+|---|---|---|
+| R1 / P1 | 生命周期同时持 sidecar 和当前 ledger inode 的 flock，固定目录 FD；每次准入/保存前核对目录、锁、账本路径与已持 FD 的身份及账本内容元数据。自有原子 replace 在发布前锁定新 inode，接管新 FD 后才释放旧 FD。 | B 换 sidecar 后在账本 inode flock 处收到指定 `ArenaBudgetError: Arena ledger ownership unavailable`；A 检测锁身份变化收到 `Arena ledger identity unavailable`，两进程预留均为 0，原持久事实字节不变。另有正常原子 replace/进程接管阳性对照、常规 ledger 替换/父目录替换/原 inode 内容变化与未结预留保留测试。 |
+| R2 / P1 | live 在编译入口同步取 state/seq/事实状态，TTS await 后仅刷新允许变化的调用/费用/错误元数据，不拼接新终局状态。 | 阻塞 TTS 后推进至 finished、pause、stop 三种结局：本轮保持一致旧前缀；下一次轮询取得真实最终 seq/state/Timeline/result。每次只编译一次，不用无界重编译等待游戏停止。原 TTS 终局反例原断言通过。 |
+| R3 / P2 | create 的 201 前等待原 controller 已进入真实玩家回合的事件握手；等待者取消不取消受管驱动。 | ASGI 无额外 sleep 的立即 stop、pause→stop、pause→resume→stop 均成功，留下 TurnSuspended 而非伪造胜负，下一局可创建。若取消期间刚好换回合，仅在所观察回合已推进且真实 Task 已结束后，再经公开 suspend 完成整局暂停意图；原 controller 不改。 |
+| R4 / P2 | 工厂入口与原 BaseAgent 公开 run_turn 的窄代理观察 `asyncio.current_task()`，更新同局真实 Task 归属及回调；resume 等待替换 Task 进入，忽略旧 Task 的迟到回调，已结束的非终局驱动不再显示 running。 | 原恢复工厂失败反例通过，session.task 确为替换 Task、固定脱敏 error 可见；缓存 agent 的恢复 run_turn 抛错也可见，显式 stop 后能新建下一局。不读取 controller 私有字典，也不新增引擎/供应商/审计实例。 |
+| R5 / P2 | 金额解析的窄 try 同时捕获 Decimal InvalidOperation 与 ValueError。 | 坏语法、非有限、负值、零、越上限及错误类型均返回 422 application/json / `{detail: Invalid request}`；零建局、零预留、零假 HTTP。原纯文本 500 反例通过。 |
+| R6 / P2 | 预留、累计、比较均使用 Fraction 与足够精度的有限 Decimal 转换，不依赖 ambient Decimal context。 | 原高精度费率反例通过；将 context.prec 降至 4 后连续 15 笔结算及持久化重启仍逐项等于独立 Fraction 判据，单局/总额等号边界允许，低于一次精确预留的上限拒绝。默认预留仍精确为 0.3024576。 |
+| R7 / P2 | Arena provider owner 持有唯一真实清理 Task，通过 shield 等待；取消关闭调用者不取消已进入的 inner.aclose，后续关闭等待同一 Task，完成后才释放 ledger。 | 原 inner 关闭事件反例通过；新增取消/并发重试/重复关闭确保 inner 实际完成且仅调用一次，ledger 在完成前保持持有；borrowed inner 调用数为 0。原 controller 隔离、取消前关闭与邻界 13 项继续通过，不以 wrapper/client.closed 推断实际完成。 |
+
+为保持 400/40/5，原 `_created`、`_dealt`、`_CachedTimeline` 在两个既有 Arena 叶之间机械搬移，内容逻辑不变；新增的 `_ObservedAgent` 只委托原 BaseAgent 的公开协议和同一个 audit/history。没有增加 root 包出口或更改原公开签名。
+
+### R1 验收修正的精确归属
+
+原 `test_probes.py:34` 与 `test_totalcap.py:31` 强制第二进程构造成功并输出 ready，随后还无条件要求旧 owner reserve 成功；正确的前置拒绝无法让这两条原复现器原样 exit 0。协调者已核对并更正该要求，生产 fail-closed 目标未放宽。
+
+- **旧产品漏洞**：clean a59137f 原 23 探针 exit 1，15 通过/8 失败，原同局双预留 0.6049152 超过 0.50、原跨局总授权 2.2172032 超过 2.00。
+- **修复后原复现器**：原文件/输入/断言/guard 不改，原样复跑 exit 1，21 通过/2 在 ready 断言处终止；明确标为“原攻击复现器在前置安全拒绝处终止”，不称原两项通过。B 已在构造时被账本 inode 锁拒绝，不能进入费用准入。
+- **获批衍生安全断言**：`test_probes_derived.py`、`test_totalcap_derived.py` 与 `ledger_child_derived.py` 只增加这一明确拒绝分支；`r1-derivation.diff` 保存逐行机械差异，`r1-derivation-manifest.json` 保存原/衍生哈希。只捕获指定领域异常并核对原/替换锁 inode、常规单链接、子进程正常退出/无 stderr、无新预留且磁盘字节未改；崩溃、JSON 解析失败、通信超时或其它异常均不会被视为安全成功。两项均 exit 0。
+
+衍生完整日志记录两进程各自是否准入及金额、原历史已花费、未结预留、持久 facts、实际共享总额和原假设双授权等式：同局 A=0/B=0；不同局 A=0/B=0，原历史 `1.612288` 原样保留，合计仍 `1.612288 <= 2.00`。失效 owner 再次 reserve 仍拒绝。仓内回归还有正常接管成功及未结预留保留的阳性/阴性对照，防止一律拒绝蒙混。
+
+这些证据覆盖本次确定性的 sidecar/账本/目录替换及内容身份边界；没有穷举外部同时恶意替换全部可信路径/内容与任意 syscall 竞态，不声称抵御所有外部文件系统攻击。底层关闭证据使用可观察的 MockTransport 清理事件，不冒称实际外网连接或真实网络 FD 测量。
+
+### 本轮完整门禁与来源
+
+所有完整 argv/cwd/exit/耗时/执行时来源/日志哈希见 E 下同名 `.json`，原始输出为同名 `.log`。各门禁在本轮未提交源码工作树上运行，HEAD 为 a59137f，执行前后相同的生产 diff SHA-256 为 `bc409d83c229341950ef3ebf6b9174cc8b9ab22a2fadd1f5f96d69d5f9d9a869`；五叶和新测试的逐文件哈希另存于每次记录，提交后再按这些哈希核对，不把 dirty 工作树假称 clean 提交。
+
+| 亲跑标签/范围 | exit 与结果 | 墙钟秒 | log SHA-256 |
+|---|---|---:|---|
+| `baseline-probes`，原四文件 23 探针 | 1；15 passed/8 failed | 7.947 | `9002406d54e70bea10c83cf8e8e1c2132cd869bf8f6741c2bef986ec2d4d4d79` |
+| `final-original-probes`，原四文件/原断言不改 | 1；21 passed，2 项 R1 前置安全拒绝终止 | 7.680 | `3ef0c4550bca8cbe01d16e745e393e02b060145861654bdbf668062714344815` |
+| `derived-r1`，精确获批衍生两项 | 0；2 passed | 2.809 | `810209ee101c8be14ab778d3357de00b896f8a49c2bbb30065fb4a180529bb72` |
+| `final-boundary-regressions`，新增七项邻界 + rules/layering | 0；74 passed | 12.670 | `bb304debff56ffa2513439c567c40e00cbbd64deb96adb8392df688d8294a41a` |
+| `final-targeted`，全 agents/server/tournament/rules/layering | 0；2923 passed，3 deselected，1 原 warning | 122.022 | `71819b335b5d65a1fe6a943301e24e40947aff10b341966ba874f4e66b9179f8` |
+| `final-format`，ruff format --check | 0；446 files already formatted | 0.112 | `799d447a7516fd2f468ccd50e4718e03d8e155401fb80c5bd2b62245885d5d4c` |
+| `final-ruff`，ruff check | 0 | 0.077 | `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` |
+| `final-mypy`，mypy src | 0；147 source files | 9.036 | `6cc51e6d734f69afc4b639a3379d25d6b00f3cd05159e86430b9b95bc9fb1745` |
+| `final-diff`，git diff --check a59137f | 0 | 0.308 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+中间新失败也未覆盖：`first-fixed-probes`/`second-fixed-probes` 留下暂停换回合窗口的失败；按公开接口补齐整局暂停后 `resume-focused` 通过。`boundary-regressions` 的唯一规则红是测试等待循环内直接 any 推导式，抽取具名函数后通过；早期 ruff 的 import/格式与测试语句数错误同样经具名函数整理，未加豁免。全部日志保留，不把中间失败替换成最终绿测。
+
+本轮原 19 文件中仅五个 Arena 生产叶与本文报告有差异，其余十三路径原字节不变；新增四个同目录测试/子进程辅助文件，共 32 个仓内新测试。`protection.json` 记录本轮十文件范围、冻结范围排除白名单后的零差异、三生成物逐字节比较及各 Python 文件行数（仍全部 <400）。三生成物哈希仍与前文、a59137f、原基线全等。未重跑无关前端或 GUI；真实网络/模型请求与真实费用均为 0。
+
+本节随追加普通提交交原独立审定向复验；新精确 SHA 与最终 clean 状态写入 E 的 `receipt.json` 和 worker_done，避免文档自引用 SHA。当前只报告作者修复与离线结果，不越权声称独立审/架构终审放行或真实 API 体验完成。

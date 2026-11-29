@@ -4,6 +4,8 @@ import importlib
 import os
 import stat
 from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal, Protocol, Self, cast
@@ -19,9 +21,20 @@ from pydantic import (
     model_validator,
 )
 
-from pkddz.agents import BaseAgent, PlayerBoundary
-from pkddz.engine import Seat
-from pkddz.server.runtime_registry import GameRuntime
+from pkddz.agents import (
+    BaseAgent,
+    DriverPolicy,
+    PlayerBoundary,
+    TurnOutcome,
+    TurnRuntime,
+)
+from pkddz.core import RulesConfig
+from pkddz.engine import Dealt, GameCreated, Seat
+from pkddz.server.referee_models import Overrides
+from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
+from pkddz.server.show_source import ShowTimelineSource
+from pkddz.store import JsonObject
+from pkddz.tournament import Deal
 from pkddz.tts import SpeechAudio, TTSProvider
 
 if TYPE_CHECKING:
@@ -188,3 +201,96 @@ class CachedSpeech:
         if key not in self.cache:
             self.cache[key] = await self.provider.synthesize(text, voice_id)
         return self.cache[key]
+
+
+class _ObservedAgent(BaseAgent):
+    """只代理原 BaseAgent 的公开协议，观察每次真实驱动 Task 的进入。"""
+
+    def __init__(self, agent: BaseAgent, observe: Callable[[], None]) -> None:
+        self._agent = agent
+        self._observe = observe
+        self.audit = agent.audit
+        self.suspension_error = agent.suspension_error
+
+    @property
+    def history(self) -> tuple[JsonObject, ...]:
+        """委托原同席历史，不创建第二份会话或审计。"""
+        return self._agent.history
+
+    async def run_turn(
+        self, runtime: TurnRuntime, observation: JsonObject, policy: DriverPolicy
+    ) -> TurnOutcome:
+        """缓存 agent 恢复时同样观察真实 Task，再委托原 BaseAgent。"""
+        self._observe()
+        try:
+            return await self._agent.run_turn(runtime, observation, policy)
+        finally:
+            self.suspension_error = self._agent.suspension_error
+
+    async def resume(self) -> None:
+        """控制入口只恢复原 BaseAgent，不误把 HTTP 控制 Task 当驱动。"""
+        await self._agent.resume()
+
+
+def _created(
+    game_id: str, seats: dict[str, str], identity: str, ts: str
+) -> GameCreated:
+    return GameCreated.model_validate(
+        {
+            "game_id": game_id,
+            "seq": 0,
+            "ts": ts,
+            "game_clock_ms": 0,
+            "payload": {
+                "deal_id": identity + ":0",
+                "dealset_id": identity,
+                "perm_idx": 0,
+                "seat_map": seats,
+                "rules_version": "r1",
+                "rules_config": asdict(RulesConfig()),
+                "prompt_version": "v1",
+            },
+        }
+    )
+
+
+def _dealt(created: GameCreated, deal: Deal) -> Dealt:
+    return Dealt.model_validate(
+        {
+            "game_id": created.game_id,
+            "seq": 1,
+            "ts": created.ts,
+            "game_clock_ms": 0,
+            "payload": {
+                "hands": (
+                    tuple(sorted((*deal.hands[0], *deal.bottom))),
+                    *deal.hands[1:],
+                ),
+                "bottom": deal.bottom,
+                "landlord_seat": 0,
+            },
+        }
+    )
+
+
+class _CachedTimeline:
+    def __init__(self, source: ShowTimelineSource, registry: RuntimeRegistry) -> None:
+        self.source = source
+        self.registry = registry
+        self.cache: dict[tuple[str, int, str], JsonObject] = {}
+
+    async def read(self, game_id: str, overrides: Overrides | None) -> JsonObject:
+        state = self.registry.game(game_id).engine.state
+        revision = "base"
+        if overrides is not None:
+            revision = overrides.model_dump_json()
+        key = (game_id, state.events[-1].seq, revision)
+        if key not in self.cache:
+            result = await self.source.read(game_id, overrides)
+            self.cache = {
+                entry: value
+                for entry, value in self.cache.items()
+                if entry[0] != game_id
+            }
+            self.cache[key] = result
+        return deepcopy(self.cache[key])

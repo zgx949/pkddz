@@ -2,20 +2,18 @@
 
 import asyncio
 from collections.abc import Callable, Sequence
-from copy import deepcopy
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from uuid import uuid4
 
 from pydantic import TypeAdapter
 
 from pkddz.agents import BaseAgent, PlayerBoundary
-from pkddz.core import RulesConfig
 from pkddz.engine import (
-    Dealt,
-    GameCreated,
+    GameBoundaryError,
     GameState,
     GameStatus,
     Seat,
@@ -27,13 +25,17 @@ from pkddz.server.arena_config import (
     ArenaConfig,
     CachedSpeech,
     Players,
+    _CachedTimeline,
+    _created,
+    _dealt,
+    _ObservedAgent,
     provider_factory,
     read_credential,
 )
 from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
-from pkddz.server.referee_models import Overrides, RefereeError
+from pkddz.server.referee_models import RefereeError
 from pkddz.server.referee_timeline import RefereeTimeline
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_driver import AgentFactory
@@ -49,7 +51,7 @@ from pkddz.store import (
     transaction,
     update_game_cache,
 )
-from pkddz.tournament import Deal, create_dealset, dealset_id
+from pkddz.tournament import create_dealset, dealset_id
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
@@ -69,29 +71,8 @@ class _Game:
     stopped: bool = False
     error: str | None = None
     live_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-
-class _CachedTimeline:
-    def __init__(self, source: ShowTimelineSource, registry: RuntimeRegistry) -> None:
-        self.source = source
-        self.registry = registry
-        self.cache: dict[tuple[str, int, str], JsonObject] = {}
-
-    async def read(self, game_id: str, overrides: Overrides | None) -> JsonObject:
-        state = self.registry.game(game_id).engine.state
-        revision = "base"
-        if overrides is not None:
-            revision = overrides.model_dump_json()
-        key = (game_id, state.events[-1].seq, revision)
-        if key not in self.cache:
-            result = await self.source.read(game_id, overrides)
-            self.cache = {
-                entry: value
-                for entry, value in self.cache.items()
-                if entry[0] != game_id
-            }
-            self.cache[key] = result
-        return deepcopy(self.cache[key])
+    started: asyncio.Event = field(default_factory=asyncio.Event)
+    turn_id: int | None = None
 
 
 class ArenaSession:
@@ -150,7 +131,11 @@ class ArenaSession:
     ) -> BaseAgent | None:
         """仅供原 RuntimeController 的固定同席工厂。"""
         if runtime.engine.game_id in self.games:
-            return self.providers.agent(runtime, seat, boundary)
+            observe = partial(self._observe, runtime.engine.game_id)
+            observe()
+            return _ObservedAgent(
+                self.providers.agent(runtime, seat, boundary), observe
+            )
         if self.fallback is not None:
             return self.fallback(runtime, seat, boundary)
         return None
@@ -186,7 +171,9 @@ class ArenaSession:
             task = controller.launch(game_id)
             self.games[game_id] = _Game(players, task)
             self.current = game_id
-            task.add_done_callback(lambda settled: self._settled(game_id, settled))
+            task.add_done_callback(partial(self._settled, game_id))
+            # 201 前等原 controller 真正开始；请求取消不取消所拥有的驱动 Task。
+            await self.games[game_id].started.wait()
             return self.status()
 
     def _create_facts(self, game_id: str, players: Players, seed: int) -> None:
@@ -220,10 +207,27 @@ class ArenaSession:
             )
 
     def _settled(self, game_id: str, task: asyncio.Task[GameState]) -> None:
-        if not task.cancelled() and task.exception() is not None:
-            self.games[
-                game_id
-            ].error = "Arena execution paused; explicit control required"
+        game = self.games[game_id]
+        if task is not game.task:
+            return
+        game.started.set()
+        state = self.registry.game(game_id).engine.state
+        failed = not task.cancelled() and task.exception() is not None
+        if failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
+            game.error = "Arena execution paused; explicit control required"
+
+    def _observe(self, game_id: str) -> None:
+        game = self.games[game_id]
+        task = cast("asyncio.Task[GameState] | None", asyncio.current_task())
+        if task is None:
+            raise RuntimeError("Arena driver task required")
+        if task is not game.task:
+            game.task = task
+            task.add_done_callback(partial(self._settled, game_id))
+        state = self.registry.game(game_id).engine.state
+        if state.turn is not None:
+            game.turn_id = state.turn.payload.turn_id
+        game.started.set()
 
     def _game(self, game_id: str) -> _Game:
         self._controller()
@@ -241,7 +245,7 @@ class ArenaSession:
         if state.status == GameStatus.SUSPENDED:
             return "paused"
         status = "running"
-        if game.error is not None:
+        if game.error is not None or (game.started.is_set() and game.task.done()):
             status = "error"
         return status
 
@@ -255,6 +259,8 @@ class ArenaSession:
         players, status, error = DEFAULT_PLAYERS, "idle", None
         if game_id is not None:
             game = self._game(game_id)
+            if game.task.done():
+                self._settled(game_id, game.task)
             calls, cost, _reserved, cap = self.ledger.game(game_id)
             players, status, error = game.players, self._status(game_id), game.error
             if cost is None:
@@ -289,12 +295,32 @@ class ArenaSession:
                     "deepseek" in game.players and self.ledger.data.blocked
                 ):
                     raise RefereeError(409, "Arena game cannot resume")
-                await controller.resume(game_id)
                 game.error = None
+                game.started.clear()
+                await controller.resume(game_id)
+                await game.started.wait()
             else:
-                await controller.suspend(game_id)
+                await self._suspend(game_id)
                 game.stopped = action == "stop"
             return self.status(game_id)
+
+    async def _suspend(self, game_id: str) -> None:
+        controller = self._controller()
+        target = self.games[game_id].turn_id
+        try:
+            await controller.suspend(game_id)
+        except GameBoundaryError:
+            current = self.registry.game(game_id).engine.state
+            if (
+                target is None
+                or current.turn is None
+                or current.turn.payload.turn_id <= target
+                or current.status != GameStatus.PLAYING
+                or not self.games[game_id].task.done()
+            ):
+                raise
+            # 原 controller 已停 Task 并 hold；整局暂停意图可绑定刚推进的新回合。
+            await controller.suspend(game_id)
 
     async def live(self, game_id: str) -> JsonObject:
         """seq 是最后已提交事实；同 seq 成本/状态可更新，timeline 不编造增长。"""
@@ -309,14 +335,16 @@ class ArenaSession:
             )
             if self.timeline is None:
                 raise RefereeError(503, "Arena timeline unavailable")
+            # 事实状态必须与编译入口的 state/seq 同时取；await 后只刷新费用元数据。
+            snapshot_status = self._status(game_id)
             timeline = await self.timeline.read(game_id)
             status = self.status(game_id)
             thinking = None
-            if status["status"] == "running" and state.turn_open:
+            if snapshot_status == "running" and state.turn_open:
                 thinking = int(state.next_seat)
             return {
                 "game_id": game_id,
-                "status": status["status"],
+                "status": snapshot_status,
                 "state": _JSON.validate_python(snapshot),
                 "timeline": timeline,
                 "seq": state.events[-1].seq,
@@ -346,45 +374,4 @@ def _presentation(seat: Seat, kind: str) -> SeatPresentation:
         display_name=_LABELS[kind],
         character="local",
         voice="",
-    )
-
-
-def _created(
-    game_id: str, seats: dict[str, str], identity: str, ts: str
-) -> GameCreated:
-    return GameCreated.model_validate(
-        {
-            "game_id": game_id,
-            "seq": 0,
-            "ts": ts,
-            "game_clock_ms": 0,
-            "payload": {
-                "deal_id": identity + ":0",
-                "dealset_id": identity,
-                "perm_idx": 0,
-                "seat_map": seats,
-                "rules_version": "r1",
-                "rules_config": asdict(RulesConfig()),
-                "prompt_version": "v1",
-            },
-        }
-    )
-
-
-def _dealt(created: GameCreated, deal: Deal) -> Dealt:
-    return Dealt.model_validate(
-        {
-            "game_id": created.game_id,
-            "seq": 1,
-            "ts": created.ts,
-            "game_clock_ms": 0,
-            "payload": {
-                "hands": (
-                    tuple(sorted((*deal.hands[0], *deal.bottom))),
-                    *deal.hands[1:],
-                ),
-                "bottom": deal.bottom,
-                "landlord_seat": 0,
-            },
-        }
     )

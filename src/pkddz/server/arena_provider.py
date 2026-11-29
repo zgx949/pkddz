@@ -136,6 +136,7 @@ class ConfiguredProviders:
         self.games: dict[str, Players] = {}
         self.owned: list[_OwnedProvider] = []
         self.closed = False
+        self._close_task: asyncio.Task[None] | None = None
 
     def configure(self, game_id: str, players: Players) -> None:
         """新局配置一次后禁止换席；缺 key 时只允许显式纯 Bot。"""
@@ -209,6 +210,12 @@ class ConfiguredProviders:
     async def aclose(self) -> None:
         """controller 已终止全部任务后关闭自有 SDK；取消可重试。"""
         self.closed = True
+        if self._close_task is None:
+            self._close_task = asyncio.create_task(self._close_owned())
+        await asyncio.shield(self._close_task)
+
+    async def _close_owned(self) -> None:
+        """真实清理拥有独立 Task；取消等待者不取消已进入的 inner.aclose。"""
         for provider in self.owned:
             await provider.aclose()
 

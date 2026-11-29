@@ -3,8 +3,11 @@
 import fcntl
 import json
 import os
+import stat
 import tempfile
-from decimal import Decimal
+from collections.abc import Iterable
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -12,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from pkddz.server.arena_config import ArenaConfig, regular_file
 
-_MILLION = Decimal(1_000_000)
+_MILLION = 1_000_000
 type Amount = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 
@@ -35,6 +38,75 @@ class _Ledger(BaseModel):
     games: dict[str, _Game] = Field(default_factory=dict)
 
 
+class _Authority:
+    """同时锁定 sidecar 与当前账本 inode，并持续核对可信路径身份。"""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.ledger: int | None = None
+        self.stamp: tuple[int, ...] = ()
+        self.directory = os.open(
+            path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        )
+        try:
+            self.lock_path = path.with_name(path.name + ".lock")
+            self.lock = regular_file(self.lock_path, os.O_RDWR | os.O_CREAT)
+        except BaseException:
+            os.close(self.directory)
+            raise
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BaseException:
+            self.close()
+            raise
+
+    def load(self) -> int:
+        descriptor = regular_file(self.path, os.O_RDONLY)
+        try:
+            # 被移走的 sidecar 不能让第二实例绕过仍活着的账本 inode owner。
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(descriptor)
+            raise ArenaBudgetError("Arena ledger ownership unavailable") from None
+        except BaseException:
+            os.close(descriptor)
+            raise
+        self.ledger = descriptor
+        self.stamp = _stamp(os.fstat(descriptor))
+        self.check()
+        return os.dup(descriptor)
+
+    def check(self) -> None:
+        directory = self.path.parent.stat(follow_symlinks=False)
+        pinned = os.fstat(self.directory)
+        if not stat.S_ISDIR(directory.st_mode) or _inode(directory) != _inode(pinned):
+            raise ValueError("Arena ledger directory identity changed")
+        _same_file(self.lock, self.lock_path)
+        if self.ledger is not None:
+            _same_file(self.ledger, self.path)
+            if _stamp(os.fstat(self.ledger)) != self.stamp:
+                raise ValueError("Arena ledger content identity changed")
+        elif self.path.exists() or self.path.is_symlink():
+            raise ValueError("Arena ledger appeared before creation")
+
+    def publish(self, content: str) -> None:
+        self.check()
+        previous = self.ledger
+        self.ledger = _replace(self.path, content)
+        self.stamp = _stamp(os.fstat(self.ledger))
+        try:
+            self.check()
+        finally:
+            if previous is not None:
+                os.close(previous)
+
+    def close(self) -> None:
+        if self.ledger is not None:
+            os.close(self.ledger)
+        os.close(self.lock)
+        os.close(self.directory)
+
+
 class ArenaLedger:
     """单实例持整生命周期文件锁；每次发送前 fsync + 同目录原子替换。
 
@@ -47,20 +119,17 @@ class ArenaLedger:
         self.config = config
         self.path = config.ledger_path
         self._closed = False
-        self._lock = regular_file(
-            self.path.with_name(self.path.name + ".lock"), os.O_RDWR | os.O_CREAT
-        )
+        self._authority = _Authority(self.path)
         try:
-            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.data = self._load()
             self._validate()
         except BaseException:
-            os.close(self._lock)
+            self._authority.close()
             raise
 
     def _load(self) -> _Ledger:
         try:
-            descriptor = regular_file(self.path, os.O_RDONLY)
+            descriptor = self._authority.load()
         except FileNotFoundError:
             self.data = _Ledger()
             self._save()
@@ -76,7 +145,7 @@ class ArenaLedger:
         for game in self.data.games.values():
             if game.cap <= 0 or game.cap > self.config.game_cap_usd:
                 raise ArenaBudgetError("Arena ledger cap conflict")
-            if game.spent + sum(game.reservations.values()) > game.cap:
+            if _committed(game) > game.cap:
                 raise ArenaBudgetError("Arena ledger overspent")
         if self.committed > self.config.total_cap_usd:
             raise ArenaBudgetError("Arena ledger total cap conflict")
@@ -84,28 +153,29 @@ class ArenaLedger:
     @property
     def committed(self) -> Decimal:
         """返回全部已知支出加全部未释放预留，不把未知当零。"""
-        return sum((_committed(game) for game in self.data.games.values()), Decimal(0))
+        return _sum(_committed(game) for game in self.data.games.values())
 
     @property
     def reserved(self) -> Decimal:
         """返回服务共享的全部未释放预留。"""
-        return sum((_reserved(game) for game in self.data.games.values()), Decimal(0))
+        return _sum(_reserved(game) for game in self.data.games.values())
 
     @property
     def spent(self) -> Decimal | None:
         """未知结算时返回 None，仍保留最坏预留参与 cap。"""
         if self.data.blocked:
             return None
-        return sum((game.spent for game in self.data.games.values()), Decimal(0))
+        return _sum(game.spent for game in self.data.games.values())
 
     @property
     def worst_case(self) -> Decimal:
         """按可信 context 输入上界及 max_tokens 输出上界预留最高费率。"""
         config = self.config
-        return (
-            config.context_tokens * config.input_price_per_m_usd
-            + config.max_tokens * config.output_price_per_m_usd
+        amount = (
+            config.context_tokens * Fraction(config.input_price_per_m_usd)
+            + config.max_tokens * Fraction(config.output_price_per_m_usd)
         ) / _MILLION
+        return _decimal(amount)
 
     def create(self, game_id: str, cap: Decimal) -> None:
         """新局先保存费用身份；不能重用 ID 或抬高可信封顶。"""
@@ -123,8 +193,8 @@ class ArenaLedger:
         if self.data.blocked or attempt in game.reservations:
             raise ArenaBudgetError("Arena spending requires trusted reconciliation")
         if (
-            _committed(game) + amount > game.cap
-            or self.committed + amount > self.config.total_cap_usd
+            _sum((_committed(game), amount)) > game.cap
+            or _sum((self.committed, amount)) > self.config.total_cap_usd
         ):
             raise ArenaBudgetError("Arena budget exhausted before request")
         game.reservations[attempt] = amount
@@ -139,7 +209,7 @@ class ArenaLedger:
         if not amount.is_finite() or not 0 <= amount <= reserved:
             self.uncertain()
             raise ArenaBudgetError("Arena usage exceeds trusted reservation")
-        game.spent += amount
+        game.spent = _sum((game.spent, amount))
         del game.reservations[attempt]
         self._save()
 
@@ -159,11 +229,16 @@ class ArenaLedger:
     def _require_open(self) -> None:
         if self._closed:
             raise ArenaBudgetError("Arena ledger closed")
+        try:
+            self._authority.check()
+        except (OSError, ValueError):
+            self.data.blocked = True
+            raise ArenaBudgetError("Arena ledger identity unavailable") from None
 
     def _save(self) -> None:
         # 失败以后也不放行下一次网络；内存状态保持最保守归属。
         try:
-            _replace(self.path, self.data.model_dump_json())
+            self._authority.publish(self.data.model_dump_json())
         except (OSError, ValueError):
             self.data.blocked = True
             raise ArenaBudgetError("Arena ledger persistence unavailable") from None
@@ -172,15 +247,52 @@ class ArenaLedger:
         """仅资源所有者释放稳定文件锁，幂等且不删除持久化支出。"""
         if not self._closed:
             self._closed = True
-            os.close(self._lock)
+            self._authority.close()
 
 
 def _reserved(game: _Game) -> Decimal:
-    return sum(game.reservations.values(), Decimal(0))
+    return _sum(game.reservations.values())
 
 
 def _committed(game: _Game) -> Decimal:
-    return game.spent + _reserved(game)
+    return _sum((game.spent, _reserved(game)))
+
+
+def _sum(values: Iterable[Decimal]) -> Decimal:
+    return _decimal(sum((Fraction(value) for value in values), Fraction(0)))
+
+
+def _decimal(value: Fraction) -> Decimal:
+    # 与既有费用数学相同：有限十进制仅含 2/5 分母，足够精度保证精确终止。
+    precision = len(str(abs(value.numerator))) + len(str(value.denominator))
+    with localcontext() as context:
+        context.prec = max(context.prec, precision)
+        return Decimal(value.numerator) / Decimal(value.denominator)
+
+
+def _inode(metadata: os.stat_result) -> tuple[int, int]:
+    return metadata.st_dev, metadata.st_ino
+
+
+def _stamp(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        *_inode(metadata),
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+
+
+def _same_file(descriptor: int, path: Path) -> None:
+    actual = path.stat(follow_symlinks=False)
+    expected = os.fstat(descriptor)
+    if (
+        not stat.S_ISREG(actual.st_mode)
+        or actual.st_nlink != 1
+        or expected.st_nlink != 1
+        or _inode(actual) != _inode(expected)
+    ):
+        raise ValueError("Arena ledger file identity changed")
 
 
 def _pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -192,13 +304,15 @@ def _pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _replace(path: Path, content: str) -> None:
+def _replace(path: Path, content: str) -> int:
     if path.exists() or path.is_symlink():
         os.close(regular_file(path, os.O_RDONLY))
     descriptor, temporary = tempfile.mkstemp(prefix=".arena-", dir=path.parent)
     temporary_path = Path(temporary)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        # 新 inode 在发布前已加锁；旧 inode 仅在 owner 接管新 FD 后才关闭。
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with os.fdopen(descriptor, "w", encoding="utf-8", closefd=False) as output:
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
@@ -208,5 +322,9 @@ def _replace(path: Path, content: str) -> None:
             os.fsync(directory)
         finally:
             os.close(directory)
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
     finally:
         temporary_path.unlink(missing_ok=True)
