@@ -4,9 +4,10 @@ import json
 from dataclasses import replace
 
 import pytest
-from test_bidding_game import locked, persist_play, read_play
+from test_bidding_game import context, locked, persist_play, read_play
 from test_bidding_state import STAMP, actions, boundary, header
 
+from pkddz.engine import GameEngine, GameStatus
 from pkddz.engine import bid_events as ev
 from pkddz.engine.bid_game import BidBatch, BidBoundary, create_bid_record
 from pkddz.engine.bid_observation import (
@@ -329,4 +330,34 @@ def test_unreserved_or_cross_model_request_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="预留"):
         apply_bid(game.state, raw)
+    owner.close()
+
+
+async def test_playing_pause_resume_stop_preserves_real_canonical_facts(tmp_path):
+    owner, game = locked(tmp_path)
+    game.prepare_play(STAMP)
+    facts = canonical_play(game.state, STAMP)
+    connection = open_database(tmp_path / "play.sqlite")
+    persist_play(connection, facts)
+    game.attach_play(read_game(connection, facts.game.id), read_play(connection), STAMP)
+    engine = GameEngine(connection, facts.game.id, context)
+    await engine.start()
+    await engine.suspend(1, "manual", "offline control test")
+    game.suspend(STAMP)
+    assert game.state.resume_status == "PLAYING"
+    assert (
+        verify_play(
+            game.state, read_game(connection, facts.game.id), read_play(connection)
+        )
+        == "attached"
+    )
+    game.resume(STAMP)
+    await engine.resume(1)
+    assert game.state.status == "PLAYING" and engine.state.status == GameStatus.PLAYING
+    await engine.suspend(1, "manual", "offline stop")
+    game.stop(STAMP)
+    assert engine.state.status == GameStatus.SUSPENDED and engine.state.result is None
+    assert game.state.status == "STOPPED"
+    assert not any(event.type == "GameForfeited" for event in read_play(connection))
+    connection.close()
     owner.close()
