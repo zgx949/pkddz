@@ -20,13 +20,23 @@ import sdk_observer_contract
 import sdk_status_cancel_contract
 import sdk_transport_contract
 from sdk_fixtures import KEY, MODEL, PRICE, Adapter, continued, invocation, openai_reply
+from sdk_integration import game_agent
+from tool_support import Table
 
-from pkddz.agents import AgentIdentity, Usage, export_openai_tools
+from pkddz.agents import (
+    AgentIdentity,
+    DriverPolicy,
+    RetryPolicy,
+    Usage,
+    export_openai_tools,
+)
+from pkddz.agents.agent_cost import PricingError
 from pkddz.agents.deepseek_agent import DeepSeekProvider, create_deepseek_provider
 from pkddz.agents.sdk_config import SDKConfig
 from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import SDKError
 from pkddz.engine import Seat
+from pkddz.store import read_llm_calls
 
 OPENAI_CLIENT = importlib.import_module("openai._client")
 REDACTED_USAGE = {
@@ -92,6 +102,7 @@ async def test_native_request_response_and_multitool_continuation(adapter):
     assert response.usage == Usage(100, 20, 10)
     assert len(response.calls) == 2
     body = adapter.body()
+    assert body["tool_choice"] == "required"
     assert body["tools"] == export_openai_tools()
     assert all(tool["function"]["strict"] is False for tool in body["tools"])
     assert body["max_tokens"] == 4096
@@ -111,6 +122,45 @@ async def test_native_request_response_and_multitool_continuation(adapter):
         "tool",
     ]
     assert adapter.provider.session.cost == Decimal("0.000690")
+
+
+async def test_length_without_tools_stops_turn_without_retry(adapter, tmp_path):
+    reply = document(text="synthetic offline truncation")
+    reply["choices"][0]["finish_reason"] = "length"
+    reply["usage"] = {
+        "completion_tokens": 2048,
+        "prompt_cache_hit_tokens": 13184,
+        "prompt_cache_miss_tokens": 1013,
+        "prompt_tokens": 14197,
+        "prompt_tokens_details": {"cached_tokens": 13184},
+        "total_tokens": 16245,
+    }
+    table = Table(tmp_path / "truncated-deepseek.db", secrets=(KEY,))
+    try:
+        agent, bridge, observation = await game_agent(adapter, table)
+        start = len(table.engine.state.events)
+        adapter.script.append((200, reply))
+        with pytest.raises(PricingError):
+            await agent.run_turn(
+                bridge.runtime,
+                observation,
+                DriverPolicy(RetryPolicy(max_attempts=2), bridge.wait),
+            )
+        rows = read_llm_calls(table.connection, "game")
+        assert len(rows) == len(adapter.requests) == 1
+        assert rows[0].response["usage"] is None
+        assert rows[0].response["tool_calls"] == []
+        assert adapter.http.capture.response == reply
+        assert adapter.body()["tool_choice"] == "required"
+        assert adapter.provider.session.is_incomplete and not agent.audit.cost_complete
+        assert [event.type for event in table.engine.state.events[start:]] == [
+            "TurnSuspended"
+        ]
+        with pytest.raises(SDKError):
+            await adapter.provider.complete(adapter.request())
+        assert len(adapter.requests) == 1
+    finally:
+        table.close()
 
 
 @pytest.mark.parametrize(

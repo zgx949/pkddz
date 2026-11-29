@@ -95,6 +95,7 @@ class DeepSeekProvider:
                 model=request.model_id,
                 messages=messages,
                 tools=tools,
+                tool_choice="required",
                 max_tokens=maximum,
                 extra_body={"thinking": {"type": "disabled"}},
                 stream=False,
