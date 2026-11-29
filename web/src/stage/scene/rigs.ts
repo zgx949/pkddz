@@ -8,11 +8,19 @@ import { loadVrm, type VrmCatalog } from "./vrm";
 export async function loadRigs(
   seats: readonly Immutable<SeatPresentation>[], catalog: VrmCatalog, origin: string,
 ): Promise<CharacterRig[]> {
+  let stopped: { reason: unknown } | null = null;
   const results = await Promise.allSettled(seats.map((seat) => {
-    if (Object.hasOwn(catalog, seat.character)) {
-      return loadVrm(catalog[seat.character]!, origin);
+    // Preserve sync short-circuiting while settling every already-started load.
+    if (stopped !== null) return Promise.reject(stopped.reason);
+    try {
+      if (Object.hasOwn(catalog, seat.character)) {
+        return loadVrm(catalog[seat.character]!, origin);
+      }
+      return Promise.resolve(createPlaceholder(seat.seat));
+    } catch (reason: unknown) {
+      stopped = { reason };
+      return Promise.reject(reason);
     }
-    return Promise.resolve(createPlaceholder(seat.seat));
   }));
   const rigs: CharacterRig[] = [];
   const failures = results.filter((result) => result.status === "rejected");

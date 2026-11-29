@@ -1,5 +1,8 @@
 /** FR-STG-04: six deterministic procedural effects; no random particles or timers. */
-import { ConeGeometry, Group, Mesh, MeshBasicMaterial, TorusGeometry } from "three";
+import {
+  ConeGeometry, Group, Mesh, MeshBasicMaterial, TorusGeometry,
+  type BufferGeometry, type Material,
+} from "three";
 import type { FxName } from "../../shared/types";
 import type { StageState } from "../../timeline/state";
 
@@ -23,6 +26,19 @@ export function createEffect(name: FxName): Group {
   }
   const ring = new Mesh(geometry, material); group.add(ring);
   return group;
+}
+
+/** Release an owned effect subtree once, including materials shared by its meshes. */
+export function disposeEffects(root: Group): void {
+  const resources = new Set<BufferGeometry | Material>();
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    resources.add(object.geometry);
+    const materials = [object.material].flat();
+    materials.forEach((material) => resources.add(material));
+  });
+  resources.forEach((resource) => resource.dispose());
+  root.clear();
 }
 
 function sampleEffect(group: Group, progress: number): void {

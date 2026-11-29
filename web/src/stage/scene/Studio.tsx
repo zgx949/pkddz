@@ -3,11 +3,10 @@ import { useLayoutEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei/core/RoundedBox.js";
 import { Group, PerspectiveCamera } from "three";
-import { VRMUtils } from "@pixiv/three-vrm";
 import type { CameraPreset, SeatPresentation } from "../../shared/types";
 import type { Immutable, StageState } from "../../timeline/state";
 import { applyCamera } from "./camera";
-import { applyEffects } from "./effects";
+import { applyEffects, disposeEffects } from "./effects";
 import { SEAT_POSITIONS, type CharacterRig } from "./placeholder";
 
 export interface FrameSubmitter {
@@ -66,12 +65,15 @@ export function Studio({ rigs, seats, ready }: StudioProps) {
     if (!(camera instanceof PerspectiveCamera)) {
       throw new TypeError("Expected perspective camera");
     }
+    const ownedEffects = effects.current!;
+    let active = true;
     ready({ submit(state, override) {
+      if (!active) return;
       applyCamera(camera, state.camera, override);
       rigs.forEach((rig, index) => {
         rig.apply(state.characters[seats[index]!.seat], state.timeMs);
       });
-      applyEffects(effects.current!, state, VRMUtils.deepDispose);
+      applyEffects(ownedEffects, state, disposeEffects);
       scene.updateMatrixWorld(true);
       gl.render(scene, camera);
       // __seek returns only after GPU submission; no local R3F clock or queued rAF.
@@ -79,6 +81,7 @@ export function Studio({ rigs, seats, ready }: StudioProps) {
       gl.domElement.dataset.frameMs = String(state.timeMs);
       gl.domElement.dataset.camera = override ?? state.camera.preset;
     } });
+    return () => { active = false; disposeEffects(ownedEffects); };
   }, [camera, gl, ready, rigs, scene, seats]);
   return <>
     <Backdrop />
