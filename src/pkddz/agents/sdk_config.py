@@ -5,6 +5,7 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
 from pkddz.agents.agent_cost import TokenPrice
 from pkddz.agents.agent_types import AgentIdentity
@@ -25,10 +26,13 @@ class SDKConfig:
     cost_cap_usd: Decimal
     price: TokenPrice
     call_budget: int
+    tool_profile: Literal["play-v1", "bid-v1"] = "play-v1"
 
 
 def validate_config(config: SDKConfig) -> SDKConfig:
     """在构造任何客户端前拒绝资源缺项，复制可变参数。"""
+    if config.tool_profile not in ("play-v1", "bid-v1"):
+        raise ValueError("未知工具 profile")
     if not config.identity.model_id.strip():
         raise ValueError("必须显式提供非空模型 ID")
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*", config.api_key_env):

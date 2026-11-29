@@ -9,6 +9,7 @@ from typing import cast
 from pkddz.agents.agent_clock import await_player_deadline
 from pkddz.agents.agent_messages import object_copy, safe_json
 from pkddz.agents.agent_retry import RetryRunner
+from pkddz.agents.agent_submission import DEFAULT_SUBMISSION, SubmissionBinding
 from pkddz.agents.agent_types import (
     AgentFault,
     FaultCause,
@@ -41,6 +42,7 @@ def queue_tool(
     new_id: Callable[[], str],
     *,
     secrets: tuple[str, ...] = (),
+    submission_binding: SubmissionBinding = DEFAULT_SUBMISSION,
 ) -> QueuedTool:
     """只为提交补缺失 ID；不新增任何对外字段。"""
     raw: JsonObject = {
@@ -53,9 +55,9 @@ def queue_tool(
     arguments = object_copy(deepcopy(call.arguments))
     kind = CallKind.QUERY
     logical = f"query:{new_id()}"
-    if call.name == "submit_action":
+    if call.name == submission_binding.tool_name:
         kind = CallKind.SUBMIT
-        arguments.setdefault("turn_id", turn_id)
+        arguments.setdefault(submission_binding.decision_key, turn_id)
         arguments.setdefault("request_id", new_id())
         logical = f"submit:{arguments['request_id']}"
     normalized = ToolInvocation(call.call_id, call.name, arguments)

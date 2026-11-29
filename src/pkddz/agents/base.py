@@ -256,6 +256,7 @@ class BaseAgent:
                     turn.runtime.turn_id,
                     self._bindings.new_id,
                     secrets=self.audit.config.secrets,
+                    submission_binding=self._bindings.settings.submission_binding,
                 )
                 for call in response.calls
             )

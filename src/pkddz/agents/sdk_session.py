@@ -34,6 +34,8 @@ class SDKSession:
         """资源预检先于凭证读取和客户端构造。"""
         self.config = validate_config(config)
         self.tools = deepcopy(tools)
+        self._tools = deepcopy(tools)
+        self._profile = self.config.tool_profile
         self.key = credential(self.config)
         self.replies: dict[int, NativeReply] = {}
         self.native_ids: dict[str, str | None] = {}
@@ -47,9 +49,11 @@ class SDKSession:
         """固定模型/参数/schema；未知费用或耗尽后禁止下一次请求。"""
         if self.is_closed or self.is_busy or self.is_incomplete:
             raise SDKError("会话已关闭、正在执行或费用不完整")
+        if self.config.tool_profile != self._profile or self.tools != self._tools:
+            raise SDKError("禁止切换固定 profile 或工具声明")
         if request.model_id != self.config.identity.model_id:
             raise SDKError("请求模型不匹配固定会话")
-        if request.params != self.config.params or list(request.tools) != self.tools:
+        if request.params != self.config.params or list(request.tools) != self._tools:
             raise SDKError("请求参数或工具不匹配固定配置")
         if (
             self.attempts >= self.config.call_budget

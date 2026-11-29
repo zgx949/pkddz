@@ -25,6 +25,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import openai_messages, tool_call
+from pkddz.agents.sdk_profiles import require_play_profile
 from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import openai_usage
@@ -43,12 +44,14 @@ class OpenAIProvider:
     @staticmethod
     def preflight(config: SDKConfig) -> SDKConfig:
         """验证资源/凭证和明确推理配置；失败时不创建客户端。"""
+        require_play_profile(config)
         session = SDKSession(config, export_openai_tools())
         _params(session.config.params)
         return session.config
 
     def __init__(self, config: SDKConfig, http: SDKHTTP) -> None:
         """只构造官方异步客户端，禁用 SDK 隐式重试及环境路由。"""
+        require_play_profile(config)
         self.session = SDKSession(config, export_openai_tools())
         _params(self.session.config.params)
         self.http = http

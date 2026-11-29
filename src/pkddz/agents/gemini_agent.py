@@ -25,6 +25,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import block_messages, tool_call
+from pkddz.agents.sdk_profiles import require_play_profile
 from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import gemini_usage
@@ -37,12 +38,14 @@ class GeminiProvider:
     @staticmethod
     def preflight(config: SDKConfig) -> SDKConfig:
         """资源和推理参数齐备前不构造 SDK 或 HTTP client。"""
+        require_play_profile(config)
         session = SDKSession(config, export_gemini_tools())
         _params(session.config.params)
         return session.config
 
     def __init__(self, config: SDKConfig, http: SDKHTTP) -> None:
         """显式 Developer API 路径；借出的 HTTP client 仍属调用方。"""
+        require_play_profile(config)
         self.session = SDKSession(config, export_gemini_tools())
         _params(self.session.config.params)
         self.http = http

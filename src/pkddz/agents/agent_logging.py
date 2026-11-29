@@ -2,9 +2,10 @@
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from typing import Protocol
 
 from pkddz.agents.agent_cost import TokenPrice, Usage, add_cost
 from pkddz.agents.agent_errors import error_graph
@@ -18,6 +19,18 @@ from pkddz.agents.agent_types import (
 from pkddz.store import JsonObject, LlmCall, append_llm_call, read_llm_calls
 
 
+class AuditSink(Protocol):
+    """同一 CallAudit 的持久边界；不是第二套审计或费用计算。"""
+
+    def read_calls(self, game_id: str) -> Sequence[LlmCall]:
+        """读取已完成调用供 attempt 去重核验。"""
+        ...
+
+    def append_call(self, call: LlmCall, secrets: Sequence[str] = ()) -> int:
+        """发布完整脱敏调用，失败必须抛出且不重新请求供应商。"""
+        ...
+
+
 @dataclass(frozen=True)
 class AuditConfig:
     """绑定真实 store、身份、已确认价格和注入 UTC 时刻。"""
@@ -27,6 +40,7 @@ class AuditConfig:
     price: TokenPrice
     timestamp: Callable[[], str]
     secrets: tuple[str, ...] = ()
+    sink: AuditSink | None = None
 
     def __post_init__(self) -> None:
         """缺少已确认价格时在任何供应商调用前拒绝启动。"""
@@ -115,13 +129,21 @@ class CallAudit:
         return self._call(turn_id, record, usage, response)
 
     def _write_once(self, call: LlmCall, attempt: str) -> None:
+        sink = self.config.sink
+        if sink is None:
+            candidates = read_llm_calls(self.config.connection, call.game_id)
+        else:
+            candidates = list(sink.read_calls(call.game_id))
         matches = [
-            candidate
-            for candidate in read_llm_calls(self.config.connection, call.game_id)
-            if _same_attempt(candidate, attempt)
+            candidate for candidate in candidates if _same_attempt(candidate, attempt)
         ]
         if not matches:
-            append_llm_call(self.config.connection, call, secrets=self.config.secrets)
+            if sink is None:
+                append_llm_call(
+                    self.config.connection, call, secrets=self.config.secrets
+                )
+            else:
+                sink.append_call(call, self.config.secrets)
             return
         expected = call.model_dump(exclude={"id"})
         if len(matches) != 1 or matches[0].model_dump(exclude={"id"}) != expected:

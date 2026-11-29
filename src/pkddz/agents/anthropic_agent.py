@@ -26,6 +26,7 @@ from pkddz.agents.sdk_json import (
     status_error,
 )
 from pkddz.agents.sdk_messages import block_messages, tool_call
+from pkddz.agents.sdk_profiles import require_play_profile
 from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
 from pkddz.agents.sdk_usage import anthropic_usage
@@ -40,12 +41,14 @@ class AnthropicProvider:
     @staticmethod
     def preflight(config: SDKConfig) -> SDKConfig:
         """验证全部资源、凭证和推理参数，不创建 HTTP/SDK client。"""
+        require_play_profile(config)
         session = SDKSession(config, export_anthropic_tools())
         _params(session.config.params)
         return session.config
 
     def __init__(self, config: SDKConfig, http: SDKHTTP) -> None:
         """HTTP 绑定 owned=False 时客户端由调用方负责关闭。"""
+        require_play_profile(config)
         self.session = SDKSession(config, export_anthropic_tools())
         _params(self.session.config.params)
         self.http = http

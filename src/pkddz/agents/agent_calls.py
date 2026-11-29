@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pkddz.agents.agent_clock import TurnRuntime, await_player_deadline
 from pkddz.agents.agent_logging import AttemptRecord, CallAudit
 from pkddz.agents.agent_messages import model_object, object_copy, safe_json
+from pkddz.agents.agent_submission import DEFAULT_SUBMISSION, SubmissionBinding
 from pkddz.agents.agent_types import (
     AgentFault,
     Provider,
@@ -25,6 +26,7 @@ class ModelSettings:
     params: JsonObject
     tools: tuple[JsonObject, ...]
     initial_messages: tuple[JsonObject, ...]
+    submission_binding: SubmissionBinding = DEFAULT_SUBMISSION
 
 
 @dataclass(frozen=True)
