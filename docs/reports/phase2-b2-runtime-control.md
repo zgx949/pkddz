@@ -158,3 +158,67 @@ E/commands/edge-fix-diff.stdout，旧候选源码副本在E/source-before-edge-f
 新增相应两项仓内测试，本卡最终为53项；因这两处生产修正，旧候选全仓结果不当作最终
 结果，修正后的最终精确tip按规范重新实跑一次默认全仓。最终实跑使用sealed-*命令标签，
 旧final-*标签保留其49c候选SHA；两者不混用、不改写历史日志或独立输入。
+
+阶段2B2最终源码认可与唯一串行合入记录
+------------------------------------
+
+本次属于任务 `task_4e8fd74181cf` / dispatch `ctx_76c493bcd204`。协调者已另行正式
+授予本轮唯一main租约、本报告追加及PROGRESS末尾唯一阶段2B2事实行写权；该权限
+来自协调者，不能由架构消息自动产生或向后续卡转授。初始作者分支为干净
+`19a522a7364c641690806c615fd64b6596e52ad9`，实际main工作区
+`/Users/lefthand/pkddz` 为干净 `af6b3d1d0089c1407e5a09c022b487ededfc81f2`。
+正常 `git rebase main` 为up-to-date，原三笔range-diff逐笔等价，无改写既有提交。
+
+已完整读取独立 `/tmp/phase2-b2-independent-19a522a/review.md`（SHA256
+`3aab7ab85519c223a3dd62b8bf9e4543ccbf0613e1005e44e37f886d3603adc7`）。原独立
+在精确19a完成源码审查，原B2 53、B1 96、独立36、原edge2、新独立8及公开503控制1
+均亲跑通过，声明前提内无新增产品阻塞。新增8项最初7过1失败属于裸session冻结
+过渡窗口的oracle错误：公开BudgetError由PlayerAccess映射静态503，修正本轮探针后
+8过，并另用公开PlayerAccess证明503；原失败、修正diff及独立封版调用错误全部保留。
+这些属于原独立审查者实跑和结论，本轮不改其输入、不冒称本轮新增独立审查。
+
+Gemini响应 `msg_ea2f77e6dca4`（请求 `msg_65a7d09f6d5b`）已只读整卡源码终审
+认可精确19a无阻塞，明确认可3根导出、观测API名 `build_observation` 校正及最后两
+edge修正；原文位于 `/Users/lefthand/.orca/bots/bot/gemini-phase2-b2-final-ruling.md`，
+SHA256 `f673a38a9da644bbdd23743c0ca1e6044cb2ac6c372266674ac06768e5e13e3b`。
+Gemini未亲跑测试，原mypy错名与TypedDict类型失败仍归原历史，不改写为从未失败。
+
+本轮全部15个获批代码/测试path、mode、blob严格等于19a；只追加本报告与唯一进度行，
+原报告完整bytes前缀及全部历史失败保留。相对af6范围恰原16路径加PROGRESS共17。
+原509个保护对象中，只有PROGRESS取得单行追加授权，旧完整前缀及唯一行分别核验；
+其余508个tracked mode/blob/工作bytes严格不变，不把新PROGRESS blob伪称509全等。
+旧18个server根逐对象身份与新增3出口不变，所有agents/T21、engine/store/tournament/
+show/tts/CLI、冻结server叶、Q021、web、05/06/QUESTIONS、Schema、配置和锁均保持。
+
+本轮唯一新证据目录 `/tmp/phase2-b2-approved-main-ctx_76c493bcd204/` 的receipt.md/
+receipt.json记录实际最终完整已合SHA、父链、两侧tree/clean、三笔重放映射、实际
+ff-only前后SHA/stdout、每条真实argv/cwd/开始HEAD/exit/monotonicwall及输出hash。
+最终文档仅正常追加一笔提交，实际SHA由仓外回执给出，不为自引用重复追加事实提交。
+
+在最终含本段的精确HEAD，分支先亲跑四目录engine/tournament/server/agents加
+rules/layering（2945项门槛）、ruff format/check、mypy、锁内Prettier3.10.1仅本报告、
+diff及全部对象/前缀/来源/三产物byteproof。仅分支全通过且即时main仍af6/clean、
+祖先成立时，才以精确已测完整SHA本地 `git merge --ff-only`；合后实际main在同SHA
+再次亲跑同套门槛。新CPython3.13.7及两侧venv、UV/TMPDIR/MYPY/ruff/pytestbasetemp/
+Hypothesis/npm缓存全在本轮新目录，实际import须来自各自checkout，不写旧环境或锁。
+所有实际完成结果以该仓外回执为准，不在合入前预写未来成功。
+
+按15blob全等且main未变的批准条件，精确复用原独立19a的53/96/36/edge2/新增8+
+公开503控制1及真实HTTP/MCP/WS/SQLite/Show/Media链；原53/96已包含本轮定向。
+作者精确19a `sealed-default-once` 的4751/65/1既有warning仅按原SHA实跑归属复用，
+不是本轮新tip默认全仓。旧49c的4749、原edge失败与工作树修复结果保持各自归属。
+本轮不重复默认全仓、gen或GUI；4定向排除与既有google-genai warning按实际输出列明。
+
+原37根558242项、作者E及独立审查证据全树和来源只读保护；本轮初始41根677470项
+完整manifest SHA256为 `8007daa6f2538677d34a41dd727413cf58e58107a57ef73a3b5dbd1ce83b5677`。
+后续前后核对将作者报告/PROGRESS、main获批17路径与必要Git/目录变化单列，不声称
+授权workspace全树零变；不覆盖旧日志、manifest、脚本、输入或清旧资源。三生成物
+仅逐字节对af6证明，未运行生成器；报告使用冻结web package/lock的新副本所安装的
+Prettier3.10.1，未改web锁。保护、复用及必跑结果均随最终回执封存。
+
+可信同loop、显式factory注入、外部HTTP/MCP先停准入并排干写者、有限通知、无跨
+SQLite+WS原子事务/无outbox及Provider生命周期归外部构造方等边界完整保留。
+不宣称整app生产serve或M4/M5/AC12/3D/OBS/真实模型完成；无新增Q号/05/QUESTIONS
+登记，无C/serve/静态托管、push/PR/helper/GUI/探旧锁/唤醒/真实供应商/付费/live/
+slowperf。本轮实际完成后以明确回执释放唯一main租约及本报告/PROGRESS权，事项50
+由协调者据完成回执另标Done，C须释放后由协调者另问精确设计，本任务不继续。
