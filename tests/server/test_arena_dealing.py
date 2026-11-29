@@ -3,6 +3,7 @@
 import asyncio
 import errno
 import os
+from contextlib import asynccontextmanager
 from decimal import Decimal
 
 import pytest
@@ -46,13 +47,11 @@ class InitializationProbe:
 
     def __init__(self, bundle, patcher):
         """保存局部观测与可选门，不改变 engine 或 controller 的实现。"""
-        self.bundle = bundle
-        self.previous = bundle.arena.current
-        self.saved = []
-        self.launched = []
+        self.bundle, self.previous = bundle, bundle.arena.current
+        self.saved, self.launched = [], []
         self.failure = None
-        self.entered = asyncio.Event()
-        self.release = None
+        self.entered, self.release = asyncio.Event(), None
+        self.after = False
         self.actual_launch = bundle.controller.launch
         patcher.setattr(bundle.controller, "launch", self.launch)
         if bundle.arena.timeline is not None:
@@ -68,14 +67,32 @@ class InitializationProbe:
         _initial_facts(self.bundle, game_id)
         assert arena.ledger.reserved == 0 and arena.ledger.committed == 0
         self.saved.append((game_id, document))
-        self.entered.set()
-        if self.release is not None:
-            await self.release.wait()
+        if not self.after:
+            self.entered.set()
+            if self.release is not None:
+                await self.release.wait()
         try:
-            return await self.actual_save(game_id, document)
+            result = await self.actual_save(game_id, document)
         except (OSError, RefereeError) as error:
             self.failure = error
             raise
+        if self.after:
+            self.entered.set()
+            await self.release.wait()
+        return result
+
+    def _registry_game(self, game_id):
+        runtime = self.actual_game(game_id)
+        if game_id.startswith("arena-") and not self.observers:
+            self.observers.append(asyncio.create_task(self._read_pending(game_id)))
+        return runtime
+
+    async def _read_pending(self, game_id):
+        game = self.bundle.arena.games[game_id]
+        assert game.task.done() and self.bundle.arena.current is None
+        assert self.bundle.controller.driver_task(game_id) is None
+        response = await self.http.get(f"/api/arena/games/{game_id}/live")
+        assert response.status_code == 404 and game.error is None
 
     def launch(self, game_id):
         """启动时必须已经有持久覆盖且仍未发布新 current。"""
@@ -97,7 +114,7 @@ async def test_first_live_has_persisted_window_without_read_accumulation(
         tmp_path, monkeypatch, fake=fake, changes={"deal_animation_ms": duration}
     )
     try:
-        async with client(bundle) as http, _ProbeContext(bundle, monkeypatch) as probe:
+        async with client(bundle) as http, _probe_context(bundle, monkeypatch) as probe:
             response = await http.post("/api/arena/games", json={"seed": 60})
             assert response.status_code == 201, response.text
             game_id = response.json()["active_game_id"]
@@ -115,19 +132,16 @@ async def test_first_live_has_persisted_window_without_read_accumulation(
         await bundle.close()
 
 
-class _ProbeContext:
-    def __init__(self, bundle, monkeypatch):
-        self.bundle, self.patcher = bundle, monkeypatch.context()
-
-    async def __aenter__(self):
-        return InitializationProbe(self.bundle, self.patcher.__enter__())
-
-    async def __aexit__(self, *_args):
-        self.patcher.__exit__(None, None, None)
+@asynccontextmanager
+async def _probe_context(bundle, monkeypatch):
+    with monkeypatch.context() as patcher:
+        yield InitializationProbe(bundle, patcher)
 
 
 def _assert_window(bundle, probe, live, duration):
     game_id = live["game_id"]
+    assert bundle.arena.games[game_id].task is bundle.controller.driver_task(game_id)
+    assert live["error"] is None
     timeline = live["timeline"]
     clips = {clip["id"]: clip for clip in timeline["clips"]}
     path = bundle.arena.overrides / f"{game_id}.json"
@@ -169,10 +183,8 @@ async def _assert_old_game_untouched(http, bundle):
 
 
 def _stored_override(bundle, game_id):
-    path = bundle.arena.overrides / f"{game_id}.json"
-    if path.exists():
-        return path.read_bytes()
-    return None
+    paths = bundle.arena.overrides.glob(f"{game_id}.json")
+    return next((path.read_bytes() for path in paths), None)
 
 
 async def test_public_save_uses_revision_two_and_revision_one_conflicts(
@@ -321,8 +333,9 @@ def _assert_failure_evidence(bundle, probe, fault, game_id, timeline):
     assert isinstance(error, OverrideWriteError) and error.original is fault.original
 
 
+@pytest.mark.parametrize("phase", ["before", "after"])
 async def test_pending_initialization_is_hidden_and_cancellation_never_launches(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, phase
 ):
     bundle, _ = await arena_bundle(
         tmp_path,
@@ -331,13 +344,21 @@ async def test_pending_initialization_is_hidden_and_cancellation_never_launches(
         changes={"deal_animation_ms": 1800},
     )
     try:
-        async with client(bundle) as http, _ProbeContext(bundle, monkeypatch) as probe:
+        async with client(bundle) as http, _probe_context(bundle, monkeypatch) as probe:
             probe.release = asyncio.Event()
+            probe.after = phase == "after"
             request = asyncio.create_task(http.post("/api/arena/games", json={}))
             await probe.entered.wait()
             status = (await http.get("/api/arena/status")).json()
             assert status["active_game_id"] is None and status["status"] == "idle"
             assert not request.done() and not probe.launched
+            game_id = probe.saved[0][0]
+            live = await http.get(f"/api/arena/games/{game_id}/live")
+            assert live.status_code == 404
+            with pytest.raises(RefereeError) as rejected:
+                bundle.arena.status(game_id)
+            game = bundle.arena.games[game_id]
+            assert rejected.value.status == 404 and game.error is None
             request.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await request
@@ -346,6 +367,23 @@ async def test_pending_initialization_is_hidden_and_cancellation_never_launches(
             game_id = probe.saved[0][0]
             _initial_facts(bundle, game_id)
             assert bundle.controller.driver_task(game_id) is None
+    finally:
+        await bundle.close()
+
+
+async def test_registry_reader_never_admits_initialization(tmp_path, monkeypatch):
+    fake = FakeDeepSeek(gate=_hold_model)
+    bundle, _ = await arena_bundle(
+        tmp_path, monkeypatch, fake=fake, changes={"deal_animation_ms": 1800}
+    )
+    try:
+        async with client(bundle) as http, _probe_context(bundle, monkeypatch) as probe:
+            probe.http, probe.observers = http, []
+            probe.actual_game = bundle.registry.game
+            monkeypatch.setattr(bundle.registry, "game", probe._registry_game)
+            created = await http.post("/api/arena/games", json={"seed": 60})
+            await asyncio.gather(*probe.observers)
+            assert created.status_code == 201
     finally:
         await bundle.close()
 

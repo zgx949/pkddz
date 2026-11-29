@@ -33,7 +33,7 @@ from pkddz.server.arena_config import (
     read_credential,
 )
 from pkddz.server.arena_cost import ArenaLedger
-from pkddz.server.arena_dealing import launch_dealt_game
+from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -235,9 +235,10 @@ class ArenaSession:
 
     def _game(self, game_id: str) -> _Game:
         self._controller()
-        if game_id not in self.games:
+        game = self.games.get(game_id)
+        if game is None or isinstance(game, _InitializingGame):
             raise RefereeError(404, "Arena game missing")
-        return self.games[game_id]
+        return game
 
     def _status(self, game_id: str) -> str:
         game = self.games[game_id]

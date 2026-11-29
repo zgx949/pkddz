@@ -20,6 +20,10 @@ class DealingSession(Protocol):
     games: dict[str, _Game]
 
 
+class _InitializingGame(_Game):
+    """仅供 presentations 回查；Arena 公共入口必须拒绝，不能结算此 Task。"""
+
+
 async def launch_dealt_game(
     session: DealingSession,
     game_id: str,
@@ -48,7 +52,7 @@ async def _initialize_pause(
             timeline, game_id, session.config.deal_animation_ms, session.registry
         )
     )
-    session.games[game_id] = _Game(players, task)
+    session.games[game_id] = _InitializingGame(players, task)
     try:
         (result,) = await asyncio.gather(task, return_exceptions=True)
     finally:
