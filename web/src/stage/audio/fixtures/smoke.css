@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 48px 24px; color: #fff7e4; background: #123d32;
+  font-family: system-ui, sans-serif;
+}
+main { max-width: 920px; margin: 0 auto; }
+.eyebrow { color: #e5c98e; font-size: 14px; }
+h1 { font-size: 42px; margin: 24px 0; }
+p { line-height: 1.8; }
+section, output { display: block; margin: 28px 0; }
+button {
+  min-height: 44px; padding: 10px 20px; margin: 6px; border: 1px solid #ddc080;
+  border-radius: 12px; background: #f5d58d; color: #173e32; font-size: 16px;
+  cursor: pointer;
+}
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+button:disabled { opacity: .55; cursor: default; }
+.cues button { background: #205b4c; color: #fff7e4; }
+.stage-audio-control [role="status"] { display: inline-block; margin: 6px; }
+output { color: #aee4cf; font-variant-numeric: tabular-nums; }
+.notice { color: #c5d8cb; border-top: 1px solid #60816b; padding-top: 20px; }
