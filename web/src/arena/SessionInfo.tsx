@@ -87,14 +87,15 @@ function ConnectionStatus({ snapshot, controller }: Omit<SessionProps, "state">)
   let configured = "尚未配置";
   if (status?.deepseek_configured) configured = "服务已配置";
   const uncertain = snapshot.uncertainCreate || snapshot.error.includes("结果不确定");
+  const reconcile = uncertain || Boolean(snapshot.error);
   let reconnectLabel = "重新连接";
-  if (uncertain) reconnectLabel = "核对操作结果";
+  if (reconcile) reconnectLabel = "核对操作结果";
   return (
     <>
       <div className="arena-connection" data-connection={connection}>
         <span aria-hidden="true" />
         {labels[connection]}
-        {(connection !== "ready" || uncertain) && (
+        {(connection !== "ready" || reconcile) && (
           <button onClick={controller.reconnect} disabled={snapshot.busy}>
             {reconnectLabel}
           </button>

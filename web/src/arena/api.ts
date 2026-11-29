@@ -13,7 +13,26 @@ async function responseBody(response: Response): Promise<unknown> {
     throw new ArenaError("无法读取对局服务响应");
   }
 }
-function httpError(response: Response): never {
+async function creationRejected(response: Response): Promise<boolean> {
+  const media = response.headers.get("content-type")?.split(";")[0]?.trim();
+  if (media?.toLowerCase() !== "application/json") return false;
+  try {
+    const data: unknown = await response.json();
+    return (
+      data !== null &&
+      typeof data === "object" &&
+      !Array.isArray(data) &&
+      Object.keys(data).length === 1 &&
+      "detail" in data &&
+      data.detail === "Arena spending unavailable"
+    );
+  } catch {
+    return false;
+  }
+}
+async function httpError(response: Response, creating: boolean): Promise<never> {
+  if (creating && response.status === 503 && (await creationRejected(response)))
+    throw new ArenaError("本次创建已被费用限制拒绝，可调整选手后重试", 503, "rejected");
   if (response.status === 404) throw new ArenaError("对局服务尚未启用", 404);
   if (response.status === 409)
     throw new ArenaError("对局状态已变化，正在重新核对", 409);
@@ -45,7 +64,7 @@ async function request(
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     throw new ArenaError("无法连接对局服务，正在重试连接");
   }
-  if (!response.ok) httpError(response);
+  if (!response.ok) await httpError(response, path === "/games" && !!payload);
   return responseBody(response);
 }
 function gamePath(game: string) {

@@ -17,6 +17,7 @@ export class ArenaError extends Error {
   constructor(
     message: string,
     readonly code = 0,
+    readonly outcome: "unknown" | "rejected" = "unknown",
   ) {
     super(message);
   }

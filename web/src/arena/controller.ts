@@ -49,6 +49,7 @@ export class ArenaController {
   private active = false;
   private failures = 0;
   private uncertain: UncertainWrite | null = null;
+  private rejectedNotice = "";
   constructor(
     private api: ArenaApi,
     private clock = browserPollClock,
@@ -107,7 +108,7 @@ export class ArenaController {
   }
   private writeMessage(status: ArenaStatus): string {
     const pending = this.uncertain;
-    if (!pending) return "";
+    if (!pending) return this.rejectedNotice;
     const expected = {
       pause: "paused",
       resume: "running",
@@ -177,6 +178,7 @@ export class ArenaController {
     const previousGame = this.snapshot.status?.active_game_id ?? null;
     this.pending = pending;
     this.uncertain = null;
+    this.rejectedNotice = "";
     this.patch({ busy: true, uncertainCreate: false, error: "" });
     try {
       const status = await writeDeadline(operation, pending, this.clock);
@@ -184,9 +186,7 @@ export class ArenaController {
       this.written(status, action);
     } catch (error: unknown) {
       if (this.current(generation)) {
-        this.failure(error, true);
-        this.uncertain = { action, game: previousGame, message: this.snapshot.error };
-        this.patch({ uncertainCreate: action === "create" });
+        this.writeFailed(error, action, previousGame);
       }
     } finally {
       if (this.current(generation)) {
@@ -195,6 +195,23 @@ export class ArenaController {
         void this.poll(generation);
       }
     }
+  }
+  private writeFailed(
+    error: unknown,
+    action: Control | "create",
+    game: string | null,
+  ): void {
+    const rejected =
+      action === "create" &&
+      error instanceof ArenaError &&
+      error.outcome === "rejected";
+    this.failure(error, !rejected);
+    if (rejected) {
+      this.rejectedNotice = this.snapshot.error;
+      return;
+    }
+    this.uncertain = { action, game, message: this.snapshot.error };
+    this.patch({ uncertainCreate: action === "create" });
   }
   private written(status: ArenaStatus, action: Control | "create"): void {
     if (action === "create" && status.active_game_id === null)

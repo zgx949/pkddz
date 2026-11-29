@@ -249,3 +249,96 @@ Node与Python依赖均从本线自有工作树完整复制到FIX，未借用main
 各cleanup.json与最终端口/进程证据保留。用户PID22916启动仍为11:13:45，
 未停止、刷新或修改8427/T31；无main/merge/push/PR、key/付费、helper或工作区cleanup。
 这仍是作者追加修复自测，待原独立审复验和架构终审；真实集成和后端R2不在本卡中冒领。
+
+## R1追加：明确拒绝与未知创建结果分开（基线4a05e2b）
+
+本节仅处理原复验剩余P2，不重开已关闭F1/F2/F4/F5。
+独占证据目录（以下称R1FIX）：
+`/tmp/arena-frontend-fix-4a05e2b-20261129-153653`。
+基线为clean `4a05e2bc5b7fd4d909838016960c7e4b0b2199ab`；
+最终追加SHA和clean状态见R1FIX/final-status.json。
+
+### 最小行为修复与后端对齐边界
+
+`ArenaError.outcome`默认`unknown`。只有实际create路径的HTTP503、媒体类型
+严格为`application/json`（允许正常大小写与参数），且完整JSON是只有一个detail字段的对象、
+detail精确为`Arena spending unavailable`，才标为`rejected`。
+该固定白名单拒绝显示中文费用准入说明，不回显任意后台原文。
+GET及pause/resume/stop不进入创建拒绝分类。
+通用503/其它5xx、错误媒体类型、HTML、坏JSON、断流、网络断连、超时、
+成功状态但响应解码失败，全部保留未知结果保护。
+
+控制器在明确拒绝后不留下uncertainCreate；继续GET核对并保留固定拒绝说明，
+stopped或idle允许用户调整成本地选手后显式再次开始。
+只读「核对操作结果」入口在保留错误时仍可用；核对自身不发送POST。
+新操作清掉旧拒绝说明；未知创建结果仍必须看到真正新active_game_id才解除原保护，
+超时后的迟到拒绝/成功也不能反写当前状态。没有自动重发创建或计费请求。
+
+ask `msg_4c17c5c7d270`、协调者答复`msg_3c6d4e0ec66b`已确认：
+当前后台全局_domain_error会把费用RefereeError掩成Resource unavailable，
+不能把本轮fakeAPI固定JSON冒称已有生产行为。
+协调者负责在会话锁内、未建局/未launch的费用blocked准入分支做窄拒绝响应对齐；
+本线不改后端、全局掩码或wire字段。
+实际ASGI/浏览器双方集成必须另验这个真实拒绝分支；本轮无真实模型/key/收费调用。
+
+### 原反例、mock前提修正与新增回归
+
+原复验目录`/tmp/arena-frontend-rereview-4a05e2b-20261129-151642`完整保留。
+原R1单元文件、原两个客户端浏览器脚本、原输入、红日志及停止旧局截图/record均逐字节核验。
+原单元构造的是通用`new ArenaError('对局服务暂不可用',503)`，没有确认未建局的信息；
+依照上述批准，原文件原样复跑R1一项，**exit1，仍在第38行断言失败**，其余三项明确跳过。
+这条是缺少明确拒绝证据的mock前提不成立，未宣称原探针绿。
+派生副本仅为这个mock增加第三参数`'rejected'`，其余输入与断言不变，R1一项exit0；
+最小diff为`probe-minimal.diff`，没有改仓内原443项断言。
+
+原真实客户端脚本`known-503-stopped-ledger.mjs`和`known-503-browser.mjs`
+直接用字节一致副本执行，输出仅由import.meta所在新目录隔离，**两者原断言均exit0**。
+stopped/SUSPENDED旧局、未知费用、预留0.3024576原输入确认：
+明确拒绝后切三席本地并手动核对，开始按钮可用，POST仍仅一次；idle输入也通过。
+
+新增仓内23项覆盖严格媒体/固定对象、通用503及其它5xx、坏JSON/HTML/截断响应、
+断连、成功坏体、GET/控制不误分类、stopped和idle两种恢复、仅显式第二次POST、
+超时后迟到明确拒绝仍锁定。原10秒/120秒、晚成功、新局GET解除、error准入与
+暂停停止确认测试保持原字节并通过。全量现在为原443+23=466项、44文件。
+
+### 亲跑证据与范围保护
+
+完整argv/cwd/exit/elapsed/输出SHA256在R1FIX/commands.jsonl，主要结果：
+
+| 日志 | 结果 | 秒 | 输出SHA256 |
+| --- | --- | ---: | --- |
+| targeted.log | 相关29项通过 | 3.3341 | `2674111e472169308654eabff3a9c9f00bd7d61ab18b3e93d9f10fc0fc6007ee` |
+| full-466.log | 466/466，通过一次全前端 | 15.0259 | `830b4fb9a03dd62675bbdf1d0daddfe780a50e90b7f8c9fd2db23d96b4784a17` |
+| typecheck.log | exit0 | 2.5705 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| build.log | exit0，独占R1FIX/dist | 4.2607 | `181e0316fbbbce6b1a385559a983b1a994e65edc358484893660c32c76d72ecc` |
+| gen-check.log | exit0 | 0.4783 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| gen-temp.log | exit0 | 0.6736 | `b80b70597a48210308bb12f00f110c420a851349ceccf2bd617f062a93e04b7a` |
+| source-rules.log | 37文件零发现，400/40/5/88等原口径 | 0.2428 | `eca66846e8a4ec810486e1b3d05f6a42c1364954b9a05a2be0dc6f69dacaff71` |
+| original-r1.log | 原mock前提反证exit1 | 1.2026 | `16fa12428298074870664813941d757fe60344f80df2b2d05328355cc76eeffa` |
+| classified-r1.log | 仅显式分类的派生项exit0 | 0.9687 | `6a3dedc839903e563b0c7d979a0c396f8f24f5d09c73ea4493d9836c9bc02212` |
+| browser-original-stopped.log | 原客户端停止旧局输入exit0 | 6.1553 | `78b1e0e1e159079df402fd5ac47a380eae9895409c9a4d5ec87adc2acd8581d7` |
+| browser-original-idle.log | 原客户端idle输入exit0 | 3.8995 | `26b5fa0301205b4c8b4e54d2b9cb78ccb59b968799e5de9177742b09d717d8e3` |
+| browser-recovery.log | 显式本地开局及unknown重复保护exit0 | 10.3913 | `ca9ebaa3ceb692ccda31b93d216f5d596c8e411b5c2e662b5604416a079eb995` |
+
+最小新headless在1024×768真实渲染：明确拒绝后只读核对、切三席本地、再次显式开始，
+两次POST恰好对应两次点击；通用503连续GET核对后仍禁开始，等待后POST仍一次。
+已实看`recovery-browser/confirmed-ready.png`、`unknown-guarded.png`与
+`explicit-local-started.png`，错误/费用/核心按钮均在首屏，54张牌可见。
+全部只是fakeAPI测试；不代表真实DeepSeek整局或真实费用账本已集成验收。
+原F1即时跳尾红仍属上一轮历史，不重复无关已关闭GUI，也未覆盖旧日志或截图。
+
+source-manifest.json绑定产品web/src与验证镜像字节、42个原测试文件（443项）原blob，
+App/旧stage/director/shared/Timeline/后端/规则/锁/中央零改；仅arena相关六文件和本报告变更。
+generated-byteproof.json核对基线/当前/镜像/临时重生三生成物完全一致，
+三个SHA256仍为本报告首轮值；execution-input-hashes.json与artifact-hashes.json绑定脚本和证据。
+diff检查及范围审计结果另记独占日志，最终精确提交/clean在final-status.json。
+
+Node/Python/Playwright依赖从本线上一轮独占副本完整复制到R1FIX，无借用运行软链；
+只有副本editable pth/direct_url重定向至R1FIX/mirror，实际导入/解释器前缀已核。
+全部运行启用UV_NO_SYNC=1、UV_OFFLINE=1；Vite配置仅副本增加cacheDir，
+build输出、后续npm/UV缓存与TMPDIR在R1FIX，未写main dist或共享依赖。
+没有运行无关Python全仓，没有读取key/env或后端WIP测试，没有处理旧审隔离事故环境。
+既有synthetic SecurityError与大chunk提示原样保留，均非失败。
+三个动态测试端口与临时Chrome均finally收尾，process-cleanup-proof.json实际核验端口关闭。
+未操作22916/8427/T31或用户浏览器，无helper/main/merge/push/PR/真实API/付费/工作区cleanup。
+这是作者最小追加修复，待原独立审定向复验、架构终审及协调者双方真实分支集成。
