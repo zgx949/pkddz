@@ -86,14 +86,17 @@ function ConnectionStatus({ snapshot, controller }: Omit<SessionProps, "state">)
   };
   let configured = "尚未配置";
   if (status?.deepseek_configured) configured = "服务已配置";
+  const uncertain = snapshot.uncertainCreate || snapshot.error.includes("结果不确定");
+  let reconnectLabel = "重新连接";
+  if (uncertain) reconnectLabel = "核对操作结果";
   return (
     <>
       <div className="arena-connection" data-connection={connection}>
         <span aria-hidden="true" />
         {labels[connection]}
-        {connection !== "ready" && (
+        {(connection !== "ready" || uncertain) && (
           <button onClick={controller.reconnect} disabled={snapshot.busy}>
-            重新连接
+            {reconnectLabel}
           </button>
         )}
       </div>
@@ -109,15 +112,23 @@ export function SessionInfo({ snapshot, controller, state }: SessionProps) {
   let thinking = null;
   if (snapshot.connection === "ready") thinking = snapshot.live;
   return (
-    <section className="arena-session" aria-label="实时对局信息">
+    <section
+      className="arena-session"
+      aria-label="实时对局信息"
+      data-error={Boolean(error)}
+    >
       <ConnectionStatus snapshot={snapshot} controller={controller} />
-      <Thinking live={thinking} />
-      <RecentMove state={state} />
-      <Metering snapshot={snapshot} />
       {error && (
         <p className="arena-error" role="alert">
           {error}
         </p>
+      )}
+      <Metering snapshot={snapshot} />
+      {!error && (
+        <>
+          <Thinking live={thinking} />
+          <RecentMove state={state} />
+        </>
       )}
     </section>
   );

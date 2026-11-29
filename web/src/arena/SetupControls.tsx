@@ -55,9 +55,10 @@ export function canStart(snapshot: ArenaSnapshot, players: Players): boolean {
   return (
     snapshot.connection === "ready" &&
     !snapshot.busy &&
+    !snapshot.uncertainCreate &&
     status !== null &&
     status.enabled &&
-    !["running", "paused"].includes(status.status) &&
+    !["running", "paused", "error"].includes(status.status) &&
     (!players.includes("deepseek") || status.deepseek_configured)
   );
 }

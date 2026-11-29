@@ -1,5 +1,5 @@
 /** Monotonic fact acceptance, using the original public Timeline validator. */
-import type { Timeline } from "../shared/types";
+import type { OverlayPayload, Timeline } from "../shared/types";
 import { isStageTimeline } from "../stage/overlay/contracts";
 import { immutableCopy } from "../timeline/state";
 import { ArenaError } from "./decode";
@@ -25,14 +25,39 @@ function historyPrefix(previous: ArenaLive, incoming: ArenaLive): void {
   )
     throw new ArenaError("已知出牌记录发生矛盾，画面已保留，请核对服务");
 }
+function stableState(previous: ArenaLive, incoming: ArenaLive): void {
+  if (previous.seq !== incoming.seq) return;
+  const fields = [
+    "status",
+    "turn_id",
+    "hands",
+    "bottom_cards",
+    "landlord_seat",
+    "history",
+    "seat_map",
+    "result",
+  ] as const;
+  if (
+    !fields.every(
+      (field) => canonical(previous.state[field]) === canonical(incoming.state[field]),
+    )
+  )
+    throw new ArenaError("同一事实序号的手牌或牌权发生矛盾，画面已保留");
+}
 function overlayPrefix(before: Timeline, after: Timeline): void {
-  const incoming = new Map(after.clips.map((clip) => [clip.id, clip]));
+  const incoming = new Map(
+    after.clips
+      .filter((clip) => clip.track === "overlay")
+      .map((clip) => [clip.event_seq, clip]),
+  );
   const durable = before.clips.filter(
     (clip) => clip.track === "overlay" && clip.duration_ms > 0,
   );
   if (
     !durable.every((clip) => {
-      const next = incoming.get(clip.id);
+      const next = incoming.get(clip.event_seq);
+      // Re-timing can merge a zero-length snapshot into the next event at that time.
+      if (!next) return after.rev > before.rev;
       return (
         next?.track === "overlay" &&
         next.event_seq === clip.event_seq &&
@@ -49,6 +74,7 @@ export function acceptLive(incoming: ArenaLive, previous: ArenaLive | null): Are
     if (incoming.seq < previous.seq)
       throw new ArenaError("直播事实暂时落后，正在重新核对");
     historyPrefix(previous, incoming);
+    stableState(previous, incoming);
   }
   const timeline = incoming.timeline;
   if (timeline === null) {
@@ -71,4 +97,28 @@ export function acceptLive(incoming: ArenaLive, previous: ArenaLive | null): Are
     throw new ArenaError("直播时间轴校验失败，画面已保留");
   if (prior) overlayPrefix(prior, timeline);
   return immutableCopy(incoming);
+}
+
+/** Keep factual payloads after a revision merges their visible projection. */
+export class ArenaFacts {
+  private game: string | null = null;
+  private payloads = new Map<number, Readonly<OverlayPayload>>();
+  accept(incoming: ArenaLive, previous: ArenaLive | null): ArenaLive {
+    const next = acceptLive(incoming, previous);
+    if (next.game_id !== this.game) {
+      this.payloads.clear();
+      this.game = next.game_id;
+    }
+    const overlays =
+      next.timeline?.clips.filter((clip) => clip.track === "overlay") ?? [];
+    if (
+      !overlays.every((clip) => {
+        const prior = this.payloads.get(clip.event_seq);
+        return !prior || canonical(prior) === canonical(clip.payload);
+      })
+    )
+      throw new ArenaError("已知牌局事实发生矛盾，画面已保留，请核对服务");
+    overlays.forEach((clip) => this.payloads.set(clip.event_seq, clip.payload));
+    return next;
+  }
 }

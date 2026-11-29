@@ -1,7 +1,14 @@
 /** One cancellable, sequential polling loop; mutations are never retried. */
 import { ArenaError } from "./decode";
-import { acceptLive } from "./facts";
+import { ArenaFacts } from "./facts";
 import type { ArenaApi, ArenaLive, ArenaStatus, Control, Players } from "./types";
+import { writeDeadline } from "./write-deadline";
+
+interface UncertainWrite {
+  action: Control | "create";
+  game: string | null;
+  message: string;
+}
 
 export interface ArenaSnapshot {
   status: ArenaStatus | null;
@@ -9,6 +16,7 @@ export interface ArenaSnapshot {
   game: string | null;
   connection: "checking" | "ready" | "disabled" | "failed";
   busy: boolean;
+  uncertainCreate: boolean;
   error: string;
 }
 export interface PollClock {
@@ -24,12 +32,14 @@ const READ_TIMEOUT_MS = 10000;
 const MAX_BACKOFF_MS = 8000;
 
 export class ArenaController {
+  private facts = new ArenaFacts();
   private snapshot: ArenaSnapshot = {
     status: null,
     live: null,
     game: null,
     connection: "checking",
     busy: false,
+    uncertainCreate: false,
     error: "",
   };
   private listeners = new Set<() => void>();
@@ -38,6 +48,7 @@ export class ArenaController {
   private generation = 0;
   private active = false;
   private failures = 0;
+  private uncertain: UncertainWrite | null = null;
   constructor(
     private api: ArenaApi,
     private clock = browserPollClock,
@@ -94,18 +105,42 @@ export class ArenaController {
     if (error instanceof ArenaError && error.code === 404) connection = "disabled";
     this.patch({ connection, error: message });
   }
+  private writeMessage(status: ArenaStatus): string {
+    const pending = this.uncertain;
+    if (!pending) return "";
+    const expected = {
+      pause: "paused",
+      resume: "running",
+      stop: "stopped",
+      create: "running",
+    };
+    let confirmed =
+      pending.action === "create" &&
+      status.active_game_id !== null &&
+      status.active_game_id !== pending.game;
+    if (pending.action !== "create")
+      confirmed =
+        status.active_game_id === pending.game &&
+        status.status === expected[pending.action];
+    if (confirmed) {
+      this.uncertain = null;
+      this.patch({ uncertainCreate: false });
+    }
+    return this.uncertain?.message ?? "";
+  }
   private async read(generation: number, signal: AbortSignal): Promise<void> {
     const status = await this.api.status(signal);
     if (!this.current(generation)) return;
     const game = this.snapshot.game ?? status.active_game_id;
     let connection: ArenaSnapshot["connection"] = "disabled";
     if (status.enabled) connection = "ready";
-    this.patch({ status, game, connection, error: "" });
+    const error = this.writeMessage(status);
+    this.patch({ status, game, connection, error });
     if (!status.enabled || game === null) return;
     const incoming = await this.api.live(game, signal);
     if (!this.current(generation) || game !== this.snapshot.game) return;
-    const live = acceptLive(incoming, this.snapshot.live);
-    this.patch({ live, connection: "ready", error: "" });
+    const live = this.facts.accept(incoming, this.snapshot.live);
+    this.patch({ live, connection: "ready", error });
   }
   private async poll(generation: number): Promise<void> {
     if (!this.current(generation)) return;
@@ -133,33 +168,26 @@ export class ArenaController {
   }
   private async write(
     operation: (signal: AbortSignal) => Promise<ArenaStatus>,
-    creating: boolean,
+    action: Control | "create",
   ): Promise<void> {
     if (!this.active || this.snapshot.busy) return;
     this.cancel();
     const generation = this.generation;
     const pending = new AbortController();
+    const previousGame = this.snapshot.status?.active_game_id ?? null;
     this.pending = pending;
-    this.patch({ busy: true, error: "" });
+    this.uncertain = null;
+    this.patch({ busy: true, uncertainCreate: false, error: "" });
     try {
-      const status = await operation(pending.signal);
+      const status = await writeDeadline(operation, pending, this.clock);
       if (!this.current(generation)) return;
-      if (creating && status.active_game_id === null)
-        throw new ArenaError("新局结果尚未确认，请核对服务");
-      const update: Partial<ArenaSnapshot> = { status, connection: "ready" };
-      if (creating) {
-        update.game = status.active_game_id;
-        update.live = null;
-      } else if (this.snapshot.live)
-        update.live = {
-          ...this.snapshot.live,
-          status: status.status,
-          thinking_seat: null,
-          error: status.error,
-        };
-      this.patch(update);
+      this.written(status, action);
     } catch (error: unknown) {
-      if (this.current(generation)) this.failure(error, true);
+      if (this.current(generation)) {
+        this.failure(error, true);
+        this.uncertain = { action, game: previousGame, message: this.snapshot.error };
+        this.patch({ uncertainCreate: action === "create" });
+      }
     } finally {
       if (this.current(generation)) {
         this.pending = null;
@@ -168,11 +196,27 @@ export class ArenaController {
       }
     }
   }
+  private written(status: ArenaStatus, action: Control | "create"): void {
+    if (action === "create" && status.active_game_id === null)
+      throw new ArenaError("新局结果尚未确认，请核对服务");
+    const update: Partial<ArenaSnapshot> = { status, connection: "ready" };
+    if (action === "create") {
+      update.game = status.active_game_id;
+      update.live = null;
+    } else if (this.snapshot.live)
+      update.live = {
+        ...this.snapshot.live,
+        status: status.status,
+        thinking_seat: null,
+        error: status.error,
+      };
+    this.patch(update);
+  }
   create = (players: Players): Promise<void> =>
-    this.write((signal) => this.api.create([...players], signal), true);
+    this.write((signal) => this.api.create([...players], signal), "create");
   control = (action: Control): Promise<void> => {
     const game = this.snapshot.game;
     if (game === null) return Promise.resolve();
-    return this.write((signal) => this.api.control(game, action, signal), false);
+    return this.write((signal) => this.api.control(game, action, signal), action);
   };
 }

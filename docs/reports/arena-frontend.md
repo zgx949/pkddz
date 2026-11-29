@@ -1,5 +1,9 @@
 # 事项 61：极简 Arena 中文首页（前端独立交付）
 
+**当前为 df7d2b2 后正常追加修复，待原独立审定向复验。**
+下文首轮430绿记录原样保留；它未覆盖独立审发现的F1–F5，不能据此授代码Done。
+本轮修复、原反例结果和完全隔离的新证据见末尾「F1–F5 追加修复」。
+
 基线：`ffab94a4a8523c9462ea6286d18d8fe573cf9761`。
 分支：`guoxiang/arena-simple-frontend`，本机独立工作树。
 本报告与源码一同普通提交；提交 SHA、clean 回执和源码清单见
@@ -114,3 +118,134 @@ Chrome 使用本机现有二进制、独立临时 profile/context、headless + S
 未读真实 key/env、未发付费请求、未在产品里加入假局或 fixture 开关。
 后端就绪后由协调者另做受控真实集成、独立实测与架构终审；本线无 main 租约，
 未 merge/push/PR，未派 helper，未执行工作区 cleanup。
+
+## F1–F5 追加修复（父提交 df7d2b2，待原审定向复验）
+
+新证据独占目录为 `/tmp/arena-frontend-fix-df7d2b2-20261129-144259`，以下简称 `FIX`。
+原作者 `/tmp/arena-frontend-61` 与原独立审
+`/tmp/arena-frontend-independent-df7d2b2-20261129-142246` 的日志、输入、截图和断言未覆盖。
+已完整阅读原独立报告、公开前缀生成器、8项探针、浏览器与首屏断言脚本。
+本轮未改 App、原430项测试、stage/director/timeline/shared/后端/锁/中央文件。
+
+### 五项修复及必要边界
+
+**F1：记录已呈现的动作/字幕进度。** 新 `LiveProgress` 接续尚未呈现的已提交片段，
+不再每批跳最高event_seq。返回直播同样优先处理新到的未呈现出牌；用户主动seek离开
+当前已开始的动作时，不把该动作再加入直播，后续新到动作仍保留。
+积压时仅调整直播的播放推进速度，帧边界不能越过未呈现的动作/字幕起点；
+不改任何Timeline时间、片段、手牌、事实尾或裁判规则，画面仍由原evaluate生成。
+重复返回直播不会反复播已呈现动作，回放暂停/倍率仍独立于真实服务。
+
+原公开 seq2→seq5、每50ms采样的F1探针通过。额外使用同一公开Bot完整174事件前缀：
+从seq2一次追加到终局，41个有出牌动画的事件及57个字幕事件均被采到，
+106100ms事实尾在虚拟10800ms追上；12秒上限未修改，没有丢事实修绿。
+明细为 `FIX/full-catchup-50ms.json`；原df7d2b2播放器作为负面对照仍漏掉e4动画和字幕。
+
+**F2：区分事实payload与可变的展示投影。** rev增加允许同刻合并消除中间overlay，
+同rev仍拒绝已知正时长投影缺失；共同event_seq的手牌/牌权payload必须一致。
+同seq的公开state手牌、轮次、牌权、底牌、history、座次和结果仍逐字段核对。
+每个首页/大屏实例自有 `ArenaFacts` 还保留已知overlay事实payload，
+即使rev2中合并消失，rev3恢复时也不能改坏；没有对所有rev变化一律跳过校验。
+
+原公开 `apply_overrides` 的rev1→零思考rev2→恢复rev3原输入全部接受。
+坏共同牌权、同seq手牌/轮次/history改写，以及合并消失后损坏恢复的负面对照均拒绝。
+仓内 `fixtures/zero-think.json` 仅供测试，来自该公开生成器三代原输出，生产入口不导入。
+新Python运行重新生成的195份响应（192基础前缀+3代覆盖）与原JSON逐字节相同，SHA256：
+`85501d4c796f49bfbcae2aae6d8fb61893e41da6f5aabfc8b3eee5ff90756263`。
+
+**F3：POST等待最多10秒。** `writeDeadline` 独立结束本地等待并abort，
+即使运输层忽略Abort也释放busy并恢复GET核对；迟到resolve/reject不会再套用写入状态。
+未确认的写操作保留「结果不确定」提示；未知创建结果还阻止重复开局，并提供可用的「核对操作结果」只读入口，
+GET确认新活动局后解除该保护。对已存在的局，真实可用控制在GET核对后恢复。
+所有分支只发一次POST，无自动重发；卸载释放截止计时器与监听器。
+原120秒悬挂探针转绿，新回归验证9999/10000ms边界、晚到成功、卸载取消及暂停超时后
+停止/暂停控件恢复。没有把客户端abort声称为已取消服务端计费。
+
+**F4：error仍占用准入。** `canStart` 对running/paused/error均禁开新局；
+同一活动局error允许明确stop，等待后端响应确认释放，未乐观伪造stopped/finished。
+原错误态探针与仓内延迟确认用例通过；公开响应字段/路径未变化，后端R2仍属后端卡。
+
+**F5：错误和费用优先进入首屏。** 会话信息先显示连接、错误原因和费用，
+错误时省去重复的等待思考/最近出牌摘要；左侧完整牌面与出牌叠层不变。
+未截断英文错误、未滚动页面制造通过，也没有隐藏核心控制或费用。
+1440和1024分别实测费用阻断与执行error共四张截图，均已人工实看。
+1024：错误框y591→644.1875、正文最下沿632.59375、费用下沿735.5625，
+开始按钮下沿374、暂停/继续/停止下沿489；54牌在690×388.125牌桌内，无横向溢出。
+1440费用阻断：错误下沿699.1875、费用790.5625，均在900高首屏内。
+
+### 原浏览器断言的精确处理
+
+协调者对ask `msg_c6d5e9c7d464` 的答复明确批准纠正这一验收预期：
+原browser.mjs第120行在返回直播后立即要求slider≥1800，正是跳过e4的旧行为。
+原脚本字节与原断言均保留，并针对最终新源码真实执行：
+`browser-original-current.log` **exit1，唯一实际失败位置为120:9**，标记为
+「旧行为断言不再成立」，没有宣称原整份脚本通过，也未计入未执行的后续步骤。
+
+衍生 `browser-fixed-current.mjs` 只在该处改为50ms实际DOM画面采样，
+要求e4出牌和“三”字幕真实出现、手牌逐帧匹配公开时间轴、有限时间追到2600尾端；
+保留原合批事实、原2×选择、原时间戳与其余输入。该完整脚本exit0，e4约800开始，
+1000/1191采到“三”，1008ms墙钟追到尾端。后续手动字幕几何、五镜头、
+画面/服务暂停分域、只读大屏、非法ID/404、手停、卸载与WebGL回退均继续执行并通过。
+`browser-current-minimal.diff` 另含为保留旧输出而改的新证据/独占profile路径，属于机械隔离。
+
+额外 `capture-live.mjs` 使用CDP原始合成帧捕获，仍为seq2→seq5、原2×，
+没有seek到字幕或暂停画面制造字幕；`live-composited-current/frame-006.png`（1157ms）已人工实看，确实同时显示「跟随直播」、出牌动作和“三”字幕。
+Playwright普通screenshot等待导致的1269ms无字幕截图、CDP过渡帧005均保留，
+未冒称这些过渡图有字幕。
+带额外截图的衍生完整套件 `browser-fixed-live-proof.mjs` 也exit0，
+与前一个严格50ms采样运行分开记录，截图开销未混为采样时间精度。
+
+原首屏断言 `browser-error-first-screen.mjs` 逐字节未改，读取衍生运行实际几何数据，
+重新执行exit0；输入拷贝来源在 `first-screen-input-provenance.json`，未修改几何数值。
+追加四张错误图还用Range逐行验证正文边界、费用和所有核心按钮边界，见
+`error-screens-current/geometry.json`。
+
+### 本轮验证、隔离与源绑定
+
+全部命令完整argv/cwd/exit/elapsed/输出SHA256及UV隔离环境在 `FIX/commands.jsonl`。
+每个日志名称独立，不覆盖前次失败。最终关键命令如下（cwd均为FIX内mirror/web）：
+
+| 命令/入口 | 结果 | 秒 | 输出SHA256 |
+| --- | --- | ---: | --- |
+| 全前端，排除两份临时独立探针文件 | 原430+新增13=443通过 | 15.5403 | `16833c17482d953ea2e19f3d34f6d8f4f7675e3729d51c8be20e532843333898` |
+| 原8探针+额外2边界探针 | 10通过 | 1.8608 | `b628085186db262f4ada87cc06f1aa2ee5054933c8fc748cb7918a9091523773` |
+| npm run typecheck | exit0 | 2.6931 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| build + typecheck，outDir仅FIX/dist-result-check | exit0，保留大chunk提示 | 11.4787 | `4ec8a3402339e8a87127c8983a565f321b067144e31b932b81a3bb40bf99bb7b` |
+| gen:types -- --check | exit0 | 0.8506 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| gen:types临时重生 | exit0 | 0.7182 | `40943ad81838922151436348126b8fb63c85c9c0168869b44bd7e1adefe12917` |
+| 原生产规范/参数检查 | 35文件零发现，exit0 | 0.2358 | `8a6c9ae5c0b9d4b14401a8fdafc67f221eabc5e91392d332c4f001ab2b2ba094` |
+| 原浏览器在修复后执行 | 旧行为断言exit1（120:9） | 9.0287 | `82a279d86bfe9a986b826e5c8c7af4e7f62a2ded9ccfca6b49c391ff1bfbc00c` |
+| 修正版完整浏览器 | exit0 | 17.0742 | `15488a58186f0b68f5835ab05989a8bb83b1599ad33b8d6ce4b51793376a8872` |
+| 原首屏y边界断言 | exit0 | 0.0608 | `8ba03f4ffec4534fe9379c98e92f5697641428aac89e738daea91e6dbc948853` |
+| 1440/1024四张错误态 | exit0 | 9.9217 | `85a02fbfc5b8e0106d06ee3fbc9c0f7b15a5680d67829979e43a33f92bef1db1` |
+
+源清单为 `FIX/source-manifest.json`：产品web/src逐字节等于验证镜像，
+原38测试文件（430项）的Git blob与本轮文件相同，原374项亦保留。
+最后仅缩短一个新增测试名称以满足88列，相关3项及原8+额外2项合计13项再次通过，
+对应directed-current.log；所有断言和产品源码均未因此改变。
+精确追加提交SHA、clean与证据文件哈希见FIX/final-status.json及artifact-hashes.json。
+`generated-byteproof.json` 验证df7d2b2/当前/镜像/临时重生三产物完全一致，
+SHA256仍为首轮列出的三个值。没有跑无关Python全仓。
+
+Node与Python依赖均从本线自有工作树完整复制到FIX，未借用main/原审镜像依赖。
+只在副本重定向editable pth；实际pkddz导入位于FIX/mirror/src，sys.prefix位于FIX/venv。
+每次检查/构建设置 `UV_NO_SYNC=1 UV_OFFLINE=1`，隐式gen不会同步共享环境。
+所有依赖链接（除系统Python解释器）解析在FIX之内；Vite cacheDir和.vite-temp也在FIX内。
+原浏览器硬编码的Playwright工具导入通过Node钩子机械映射到完整自有副本，原脚本字节不改。
+本轮没有更动主仓环境或删除原审镜像，不能把此前独立审自身隔离违例当产品缺陷。
+
+本轮自身早期问题如实保留：源规范长描述已修正；一次npm在根目录执行找不到package.json，
+未进入产品测试；准备阶段/tmp与/private/tmp规范化比较误报外链，未执行共享依赖。
+额外全前缀12秒追赶初测尚差814ms到尾，日志 `public-and-catchup-probes.log`保留；
+调整实际追赶策略后原上限/断言未变，最终10800ms到尾。未篡改原反例修绿。
+
+截图入口（均为fakeAPI，未验真实DeepSeek）：
+
+- [1024费用阻断](/tmp/arena-frontend-fix-df7d2b2-20261129-144259/error-screens-current/paused-1024.png)
+- [1440执行错误](/tmp/arena-frontend-fix-df7d2b2-20261129-144259/error-screens-current/error-1440.png)
+- [真正直播字幕合成帧](/tmp/arena-frontend-fix-df7d2b2-20261129-144259/live-composited-current/frame-006.png)
+
+新HTTP测试端口动态独占，临时Chrome/profile只属本轮并均在finally关闭，
+各cleanup.json与最终端口/进程证据保留。用户PID22916启动仍为11:13:45，
+未停止、刷新或修改8427/T31；无main/merge/push/PR、key/付费、helper或工作区cleanup。
+这仍是作者追加修复自测，待原独立审复验和架构终审；真实集成和后端R2不在本卡中冒领。

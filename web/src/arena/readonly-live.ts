@@ -1,6 +1,6 @@
 /** Read-only large-screen polling has no status selection or write operations. */
 import { ArenaError } from "./decode";
-import { acceptLive } from "./facts";
+import { ArenaFacts } from "./facts";
 import type { ArenaApi, ArenaLive } from "./types";
 
 export interface ReadOnlySnapshot {
@@ -9,6 +9,7 @@ export interface ReadOnlySnapshot {
   checking: boolean;
 }
 export class ReadOnlyLive {
+  private facts = new ArenaFacts();
   private snapshot: ReadOnlySnapshot = { live: null, error: "", checking: true };
   private listeners = new Set<() => void>();
   private pending: AbortController | null = null;
@@ -54,7 +55,7 @@ export class ReadOnlyLive {
       const incoming = await this.api.live(this.game, pending.signal);
       if (!this.current(generation)) return;
       this.publish({
-        live: acceptLive(incoming, this.snapshot.live),
+        live: this.facts.accept(incoming, this.snapshot.live),
         error: "",
         checking: false,
       });

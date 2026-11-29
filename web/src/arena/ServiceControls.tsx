@@ -11,7 +11,7 @@ function ServiceButtons({ snapshot, controller }: ServiceProps) {
   const state = live?.status ?? status?.status ?? "idle";
   const owned = game !== null && game === status?.active_game_id;
   const available = connection === "ready" && !busy && owned;
-  const active = state === "running" || state === "paused";
+  const active = ["running", "paused", "error"].includes(state);
   const commands: { action: Control; label: string; enabled: boolean }[] = [
     { action: "pause", label: "暂停对局", enabled: state === "running" },
     { action: "resume", label: "继续对局", enabled: state === "paused" },
