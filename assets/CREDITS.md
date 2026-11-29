@@ -42,3 +42,14 @@ five local 512×512 RGBA transparent character images under
 Asset hashes, source paths, deterministic rasterization commands, tool and font
 conditions, and the remaining three placeholder images are documented in
 `docs/reports/visual-mascots.md`.
+
+## Owner-approved final chibi artwork replacement (2026-11-30)
+
+The owner-approved `claude.png`, `gemini.png`, and `bot.png` now replace the
+three vector-rendered placeholders with final original AI-generated 512×512 RGBA
+transparent character artwork. Together with the unchanged `deepseek.png` and
+`openai.png`, all five characters now have final artwork.
+The existing `src/*.svg` files remain unchanged as historical placeholder archives.
+These visual appearances do not represent integration with any model SDK.
+Exact PNG SHA256 values and validation records are appended to
+`docs/reports/visual-mascots.md`; the earlier sections retain their historical status.

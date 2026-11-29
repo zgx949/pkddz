@@ -68,3 +68,5 @@
 | 事项68 S1 已合入：叫抢地主规则（happy-call-rob/v1）与版本化旁路持久/审计底座及子模块根出口（离线；S2驱动与DeepSeek bid-v1、S3机器Schema与舞台UI尚未实现） | 2026-11-29 | 冻结16批准代码/测试，仅追加本行 | 分支与实际main双侧门禁、850原受影响回归及静态结果见仓外receipt | Gemini整卡终审与原审根闭包独立复验通过；五笔正常等价rebase、16 mode/blob冻结、真实ff-only与最终SHA/tree及双clean、旧前缀/旧红/保护和唯一main与PROGRESS写权归还，以/Users/lefthand/orca/task68-s1-evidence/main-merge-20261129/receipt.md实测为准；仅离线底座，原95的huge_clock未冻结上限非产品红保留，未升级现行演示或宣称真实模型叫抢上线，不自动接S2/S3/71 |
 | 事项65 v2 已合入：2.5D拟人立牌与3D牌桌/FX及F1/F2/F3修复，二原图三占位，尚待事项71联合音画与演示升级 | 2026-11-29 | 冻结38路径及其余scene，仅两文档收口 | 双侧698与静态/生产烟验的实际结果见回执 | 两审与Gemini精确5a源码终审通过；等价rebase、真实ff-only、actualmain精确SHA/tree/双clean及唯一写权归还见/tmp/visual-chibi-v2-merge-ctx_415b8c92afa4/receipt.md；未升级现行演示 |
 | 事项71已合入：HUD、真实倒计时、稳定本地音频、冷启就绪与明确新局1800ms发牌接线，正式演示切换另由协调者验收 | 2026-11-29 | 冻结22代码测试路径，仅追加本行 | 双侧787与真实新人物组合烟验见仓外receipt | 正式演示切换另由协调者验收 |
+
+- 事项77：完成 Claude/Gemini/Bot 三位正式 AI 精绘立绘零代码热替换（全员 5 位正式立绘齐备），外置生产包待刷新 8427 预览。

@@ -292,3 +292,36 @@ receipt.json 的真实argv/cwd/exit/elapsed/hash、merge stdout、最终actualma
 此次仅本卡模块串行合入，不升级8427或现行webdist，不覆盖完整reader/音频/新局1800/
 在线状态浮层联合验收；事项71合入后仍由协调者统一验证。唯一main/本报告/PROGRESS
 写权只在本任务回执完成后明确归还协调者，不自动转授或接71/76，不授最终演示升级。
+
+## 事项77：三位正式 AI 精绘立绘零代码热替换（2026-11-30）
+
+以 clean main `e44e4558c5a70946b6dff03be8df9023d1d0a37e` 为基线，按主人批准
+只替换 Claude、Gemini、Bot 三张 512×512 RGBA 正式 AI 原创透明 PNG。
+源目录为 `/Users/lefthand/.gemini/antigravity-cli/brain/` 下
+`d70e6167-78fc-4d51-b6c7-bce680ef86f8/scratch/chibi-final/`。
+三张源件尺寸、RGBA 模式及 alpha 0–255 均已核对；复制目标与批准源件逐字节相等。
+
+| PNG          | 字节数 | 精确 SHA256                                                        |
+| ------------ | -----: | ------------------------------------------------------------------ |
+| `claude.png` | 182577 | `2e70e62bcc9783969b31af8b40143bce05e770c32ced253b312f7f23ffccfff4` |
+| `gemini.png` | 249378 | `961fb9c98986cd5aa4b944fa6a52cae513eff8fae2dc78aab052cdbea25df401` |
+| `bot.png`    | 201021 | `b65b5c6420cd9d0f7b528c627e263ead59286906aef78f20dc876e262d49b776` |
+
+DeepSeek、OpenAI 两张原图及 `src/*.svg` 历史占位存档不动，全员五位正式立绘齐备。
+仅三 PNG、CREDITS 本段说明、报告本段及 PROGRESS 唯一事实行共六路径获准改动；
+全部代码、测试、依赖锁、三生成物、后端与仓内旧 `web/dist` 均保持。
+原报告的占位状态、既有验收归属及历史失败作为当时记录保留；立绘外观不代表 SDK 接入。
+
+本轮门禁记录由 `/tmp/pkddz-final-5chibi-receipt/receipt.md`、`commands.jsonl`
+及原始日志绑定最终提交与实际 main 的 SHA/tree，避免报告自引用或预写尚未执行的成功。
+分支提交后执行全前端 `npm test -- --run`（要求 787 通过）、`typecheck`、
+`gen:types -- --check`、source-rules、`git diff --check`、本报告整篇 Prettier，
+以及 PROGRESS 新行片段 Prettier 3.10.1（`ignored: false`）与六路径外零差异核验。
+分支生产包仅输出 `/tmp/pkddz-final-5chibi-dist`；确认 main 仍为上述 clean 基线后
+只用 `merge --ff-only` 合入，再在实际 main 复跑同套门禁，生产包仅输出
+`/tmp/pkddz-final-5chibi-dist-main`，两份包必须逐文件逐字节相等。
+
+合后轻量真实 Chrome 烟验只使用自有临时端口和实际 main 外置生产包，检查三张新 PNG
+均 HTTP 200、正常解码渲染、零 pageerror 并保存截图；结果与自有服务关闭证明记在上述回执。
+本轮不读取主仓 `.env`、不触原数据库或账本、不启动常驻 8427；生产包交协调者刷新预览。
+唯一串行 main 写租约在实际双侧验收与临时服务收尾完成后通过仓外回执明确归还协调者。
