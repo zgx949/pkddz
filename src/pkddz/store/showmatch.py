@@ -180,11 +180,10 @@ class Journal(ShowModel):
 
 
 def _cached_submit(record: Record) -> bool:
-    payload = record.payload
-    if record.type != "BidToolCalled" or not isinstance(payload, Mapping):
+    if record.type != "BidToolCalled" or not isinstance(record.payload, Mapping):
         return False
-    args = payload.get("args")
-    if payload.get("tool") != "submit_bid" or not isinstance(args, Mapping):
+    args = record.payload.get("args")
+    if record.payload.get("tool") != "submit_bid" or not isinstance(args, Mapping):
         return False
     key = args.get("request_id")
     return isinstance(key, str) and 1 <= len(key) <= _REQUEST_LIMIT
@@ -216,14 +215,16 @@ def _validate_cache(
         raise ValueError("请求缓存与首次事实冲突")
 
 
-def _directory(path: Path) -> int:
+def _directory(path: Path, expected: int | None = None) -> int:
     current = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY | _FLAGS)
     try:
         for part in path.parts[1:]:
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | _FLAGS, dir_fd=current)
             os.close(current)
             current = child
-    except OSError:
+        if expected is not None and os.fstat(current) != os.fstat(expected):
+            raise StoreError("目录身份已改变")
+    except (OSError, ValueError):
         os.close(current)
         raise
     return current
@@ -246,7 +247,6 @@ def _read_at(directory: int, name: str) -> Journal:
         _identity(stream.fileno(), directory, name)
         data = stream.read()
         _identity(stream.fileno(), directory, name)
-    # 规范字节复核同时拒绝重复 JSON 键、非有限常量和静默归一化。
     journal = Journal.model_validate_json(data)
     if canonical_json(journal.model_dump(mode="json")) != data:
         raise StoreError("日志不是严格规范 JSON")
@@ -259,8 +259,11 @@ def read_showmatch_journal(path: Path) -> Journal:
     directory = _directory(target.parent)
     try:
         return _read_at(directory, target.name)
+    except ValueError:
+        failure = StoreError("日志内容无效")
     finally:
         os.close(directory)
+    raise failure from None
 
 
 class JournalOwner:
@@ -283,12 +286,8 @@ class JournalOwner:
             raise
 
     def _create(self) -> None:
-        self._lock_fd = os.open(
-            self._lock_name,
-            os.O_RDWR | os.O_CREAT | os.O_EXCL | _FLAGS,
-            0o600,
-            dir_fd=self._directory,
-        )
+        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | _FLAGS
+        self._lock_fd = os.open(self._lock_name, flags, 0o600, dir_fd=self._directory)
         fcntl.flock(self._lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
             os.stat(self.path.name, dir_fd=self._directory, follow_symlinks=False)
@@ -307,12 +306,20 @@ class JournalOwner:
             )
             if (info.st_dev, info.st_ino) != self._inode or info.st_nlink != 1:
                 raise StoreError("日志 inode 已改变")
-        current = _directory(self.path.parent)
-        try:
-            if os.fstat(current) != os.fstat(self._directory):
-                raise StoreError("目录身份已改变")
-        finally:
-            os.close(current)
+        os.close(_directory(self.path.parent, self._directory))
+
+    def validate(self) -> Journal:
+        """串行只读核验活体、路径身份与规范磁盘前缀；失败封闭，不发布文件。"""
+        with self.mutex:
+            try:
+                self._guard()
+                if _read_at(self._directory, self.path.name) != self.journal:
+                    raise StoreError("持久前缀已改变")
+                return self.journal
+            except (OSError, ValueError):
+                self.close()
+                failure = StoreError("日志验证失败")
+        raise failure from None
 
     def _publish(self, journal: Journal) -> None:
         name = self.path.name + "." + uuid.uuid4().hex + ".tmp"
@@ -353,13 +360,9 @@ class JournalOwner:
         """串行 CAS 发布完整追加批；任一存储失败封闭，不报告成功。"""
         with self.mutex:
             try:
-                self._guard()
-                if _read_at(self._directory, self.path.name) != self.journal:
-                    raise StoreError("持久前缀已改变")
-                if (
-                    type(expected_seq) is not int
-                    or expected_seq != len(self.journal.records) - 1
-                ):
+                self.validate()
+                last_seq = self.journal.records[-1].seq
+                if type(expected_seq) is not int or expected_seq != last_seq:
                     raise StoreError("旧日志游标")
                 updated = Journal(
                     records=(*self.journal.records, *records),
@@ -374,11 +377,12 @@ class JournalOwner:
 
     def close(self) -> None:
         """释放本租约 FD；不删除锁文件，重启仅允许读取。"""
-        if not self._closed:
-            self._closed = True
-            if self._lock_fd >= 0:
-                os.close(self._lock_fd)
-            os.close(self._directory)
+        with self.mutex:
+            if not self._closed:
+                self._closed = True
+                if self._lock_fd >= 0:
+                    os.close(self._lock_fd)
+                os.close(self._directory)
 
 
 def create_showmatch_journal(path: Path, created: Record) -> JournalOwner:

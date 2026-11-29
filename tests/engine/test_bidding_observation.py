@@ -361,3 +361,23 @@ async def test_playing_pause_resume_stop_preserves_real_canonical_facts(tmp_path
     assert not any(event.type == "GameForfeited" for event in read_play(connection))
     connection.close()
     owner.close()
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_started_has_only_one_audited_completion_on_disk(tmp_path, conflict):
+    owner, game, actor = model_boundary(tmp_path)
+    start_request(owner, game, actor, "attempt-1")
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    sink.append_call(model_call(actor))
+    raw = owner.journal.records[-1].model_dump(mode="json")
+    raw["seq"] += 1
+    if conflict:
+        raw["payload"]["call"]["response"]["text"] = "different completion"
+    showmatch.append_showmatch_batch(
+        owner, raw["seq"] - 1, (showmatch.Record.model_validate(raw),)
+    )
+    before = owner.path.read_bytes()
+    owner.close()
+    with pytest.raises(ValueError, match="已完成"):
+        fold_bid(showmatch.read_showmatch_journal(owner.path).records)
+    assert owner.path.read_bytes() == before

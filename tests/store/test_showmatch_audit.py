@@ -1,11 +1,13 @@
 """S1 独立审计 sink 的完整脱敏、精确费用和 attempt 重试。"""
 
 from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from traceback import format_exception
 
 import pytest
-from test_showmatch import journal
+from test_showmatch import file_receipt, journal
 
-from pkddz.store import LlmCall, showmatch, showmatch_audit
+from pkddz.store import LlmCall, StoreError, showmatch, showmatch_audit
 
 
 def call(*, attempt="attempt-1", complete=True):
@@ -196,5 +198,177 @@ def test_bad_structure_error_never_echoes_private_input(tmp_path):
     with pytest.raises(ValueError) as caught:
         sink.append_call(bad, ("explicit-secret",))
     assert "explicit-secret" not in str(caught.value)
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
     assert len(owner.journal.records) == 1
     owner.close()
+
+
+@pytest.mark.parametrize(
+    "damage", ["close", "unlink", "replace", "corrupt", "lock", "parent"]
+)
+def test_audit_retry_requires_live_unchanged_disk(tmp_path, damage):
+    folder = tmp_path / "private"
+    folder.mkdir()
+    owner = journal(folder)
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    sink.append_call(call(), ("explicit-secret",))
+    original = owner.path.read_bytes()
+    if damage == "close":
+        owner.close()
+    elif damage == "unlink":
+        owner.path.unlink()
+    elif damage == "corrupt":
+        owner.path.write_text("corrupt")
+    elif damage == "parent":
+        folder.rename(tmp_path / "old")
+        folder.mkdir()
+    else:
+        path = owner.path
+        if damage == "lock":
+            path = path.with_suffix(".json.lock")
+        path.rename(path.with_suffix(".old"))
+        path.write_bytes(original)
+    with pytest.raises((ValueError, OSError)):
+        sink.append_call(call(), ("explicit-secret",))
+    with pytest.raises(ValueError):
+        owner.validate()
+
+
+def test_audit_retry_receipt_has_no_file_publication(tmp_path, monkeypatch):
+    owner = journal(tmp_path)
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    seq = sink.append_call(call(), ("explicit-secret",))
+    before = file_receipt(owner.path)
+    monkeypatch.setattr(showmatch.os, "replace", fail_io)
+    monkeypatch.setattr(showmatch.os, "fsync", fail_io)
+    assert sink.append_call(call(), ("explicit-secret",)) == seq
+    assert file_receipt(owner.path) == before
+    owner.close()
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_duplicate_audit_disk_history_and_retry_are_rejected(tmp_path, conflict):
+    owner = journal(tmp_path)
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    sink.append_call(call(), ("explicit-secret",))
+    raw = owner.journal.records[-1].model_dump(mode="json")
+    raw["seq"] += 1
+    if conflict:
+        raw["payload"]["call"]["response"]["text"] = "different completion"
+    showmatch.append_showmatch_batch(
+        owner, raw["seq"] - 1, (showmatch.Record.model_validate(raw),)
+    )
+    before = owner.path.read_bytes()
+    with pytest.raises(StoreError):
+        sink.append_call(call(), ("explicit-secret",))
+    with pytest.raises(StoreError):
+        sink.read_calls("store-s1")
+    owner.close()
+    reader = showmatch_audit.ShowmatchAuditSink(
+        showmatch.read_showmatch_journal(owner.path), lambda: 0
+    )
+    with pytest.raises(StoreError):
+        reader.read_calls("store-s1")
+    assert owner.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("cached", [-1, True, 124, None, 1.5, "1"])
+def test_cached_usage_is_strict_and_bounded_by_input(cached):
+    raw = call().model_dump(mode="json")
+    raw["response"]["usage"]["cached_input_tokens"] = cached
+    with pytest.raises(StoreError):
+        showmatch_audit.validate_audit_call(LlmCall.model_validate(raw))
+
+
+@pytest.mark.parametrize("cached", [None, 0, 11, 123])
+def test_cached_usage_missing_zero_and_full_input_remain_valid(cached):
+    raw = call().model_dump(mode="json")
+    if cached is None:
+        del raw["response"]["usage"]["cached_input_tokens"]
+    else:
+        raw["response"]["usage"]["cached_input_tokens"] = cached
+    valid = showmatch_audit.validate_audit_call(LlmCall.model_validate(raw))
+    assert valid.response["accounting"]["complete"] is True
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("messages", None),
+        ("tools", False),
+        ("params", "bad"),
+        ("messages", [None]),
+        ("tools", [1]),
+        ("params", []),
+        ("tools", {}),
+    ],
+)
+def test_complete_request_requires_object_arrays_and_params(field, value):
+    raw = call().model_dump(mode="json")
+    raw["request"][field] = value
+    with pytest.raises(StoreError):
+        showmatch_audit.validate_audit_call(LlmCall.model_validate(raw))
+
+
+def test_corrupt_audit_read_errors_hide_private_input_and_chain(tmp_path):
+    owner = journal(tmp_path)
+    private = f"Bearer {tmp_path.name}"
+    bad = showmatch.Record(
+        game_id="store-s1",
+        seq=1,
+        ts=call().ts,
+        game_clock_ms=0,
+        type="BidCallAudited",
+        payload={
+            "decision_id": 1,
+            "physical_seat": 0,
+            "seat_space": "physical",
+            "call": private,
+        },
+    )
+    showmatch.append_showmatch_batch(owner, 0, (bad,))
+    before = owner.path.read_bytes()
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    assert_safe_read(sink, private)
+    with pytest.raises(StoreError) as caught:
+        sink.append_call(call(), ("explicit-secret",))
+    assert private not in "".join(format_exception(caught.value))
+    owner.close()
+    reader = showmatch_audit.ShowmatchAuditSink(
+        showmatch.read_showmatch_journal(owner.path), lambda: 0
+    )
+    assert_safe_read(reader, private)
+    assert owner.path.read_bytes() == before
+
+
+def assert_safe_read(sink, private):
+    with pytest.raises(StoreError) as caught:
+        sink.read_calls("store-s1")
+    text = "".join(format_exception(caught.value))
+    assert private not in text and "ValidationError" not in text
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
+
+
+def close_then_signal(owner, closed):
+    owner.close()
+    closed.set()
+
+
+def replay_after_close(sink, closed):
+    assert closed.wait(timeout=5)
+    with pytest.raises(StoreError):
+        sink.append_call(call(), ("explicit-secret",))
+
+
+def test_concurrent_close_cannot_grant_a_cached_receipt(tmp_path):
+    owner = journal(tmp_path)
+    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    sink.append_call(call(), ("explicit-secret",))
+    before = owner.path.read_bytes()
+    closed = Event()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(close_then_signal, owner, closed)
+        second = executor.submit(replay_after_close, sink, closed)
+        first.result()
+        second.result()
+    assert owner.path.read_bytes() == before

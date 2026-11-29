@@ -8,7 +8,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 
 from pkddz.engine.events import Budget
-from pkddz.store import LlmCall, showmatch
+from pkddz.store import LlmCall, StoreError, showmatch
 
 __all__ = [
     "Action",
@@ -393,4 +393,8 @@ class BidRecord(showmatch.Record):
 
 def parse_record(record: showmatch.Record) -> BidRecord:
     """从 store 容器进入语义层时重新严格验证，拒绝旁路构造。"""
-    return BidRecord.model_validate_json(record.model_dump_json())
+    try:
+        return BidRecord.model_validate_json(record.model_dump_json())
+    except ValueError:
+        failure = StoreError("竞叫记录无效")
+    raise failure from None

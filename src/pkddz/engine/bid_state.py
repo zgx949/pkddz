@@ -326,6 +326,20 @@ def _audit_reservation(state: BidState, call: LlmCall) -> None:
         for item in attempts
     ):
         raise ValueError("审计没有对应的可信预留钩子")
+    _audit_completion(state, request["attempt_id"])
+
+
+def _audit_completion(state: BidState, attempt: object) -> None:
+    audits = (
+        record.typed_payload()
+        for record in state.records
+        if record.type == "BidCallAudited"
+    )
+    calls = (payload.call for payload in audits if isinstance(payload, ev.Audited))
+    for raw in calls:
+        previous = LlmCall.model_validate(showmatch.thaw_json(raw)).request
+        if isinstance(previous, dict) and previous.get("attempt_id") == attempt:
+            raise ValueError("审计 attempt 已完成")
 
 
 def validate_request_started(state: BidState, payload: ev.RequestStarted) -> None:

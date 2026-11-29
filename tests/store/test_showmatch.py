@@ -274,3 +274,34 @@ def test_concurrent_cas_single_writer_and_restart_readonly(tmp_path):
     assert sorted(outcomes) == ["committed", "rejected"]
     assert len(showmatch.read_showmatch_journal(owner.path).records) == 2
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+def file_receipt(path):
+    info = path.stat()
+    return path.read_bytes(), info.st_ino, info.st_mtime_ns
+
+
+def test_owner_validation_is_readonly_and_live(tmp_path, monkeypatch):
+    owner = journal(tmp_path)
+    before = file_receipt(owner.path)
+    monkeypatch.setattr(showmatch.os, "replace", fail_io)
+    monkeypatch.setattr(showmatch.os, "fsync", fail_io)
+    assert owner.validate() == owner.journal
+    assert owner.validate() == owner.journal
+    assert file_receipt(owner.path) == before
+    owner.close()
+    with pytest.raises(ValueError):
+        owner.validate()
+
+
+def test_readonly_corrupt_container_has_static_error_chain(tmp_path):
+    owner = journal(tmp_path)
+    owner.close()
+    private = f"Bearer {tmp_path.name}"
+    owner.path.write_text(private)
+    before = file_receipt(owner.path)
+    with pytest.raises(ValueError) as caught:
+        showmatch.read_showmatch_journal(owner.path)
+    assert private not in str(caught.value)
+    assert caught.value.__suppress_context__
+    assert file_receipt(owner.path) == before

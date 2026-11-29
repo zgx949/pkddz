@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from decimal import Decimal, InvalidOperation
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from pkddz.store.models import JsonObject, LlmCall, StoreError
 from pkddz.store.redact import redact, validate_scalar_secrets
@@ -65,6 +65,9 @@ def _usage(call: LlmCall, response: JsonObject) -> None:
         call.output_tokens,
     ):
         raise StoreError("审计 usage 冲突")
+    cached = usage.get("cached_input_tokens", 0)
+    if type(cached) is not int or not 0 <= cached <= call.input_tokens:
+        raise StoreError("审计缓存 token 必须是输入范围内的非负整数")
 
 
 def _prices(accounting: JsonObject) -> None:
@@ -101,6 +104,7 @@ def _prepare(call: LlmCall, secrets: Sequence[str]) -> LlmCall:
         raise StoreError("审计身份包含凭证")
     if not {"messages", "tools", "params"} <= request.keys() or call.id is not None:
         raise StoreError("审计缺少完整请求或携带外部分配 ID")
+    _request_shape(request)
     _accounting(call)
     return LlmCall.model_validate_json(
         canonical_json(redact(call.model_dump(mode="json"), secrets=secrets))
@@ -110,13 +114,24 @@ def _prepare(call: LlmCall, secrets: Sequence[str]) -> LlmCall:
 def validate_audit_call(call: LlmCall, secrets: Sequence[str] = ()) -> LlmCall:
     """验证完整有限调用并返回脱敏副本；错误消息不回显原始资料。"""
     try:
-        checked = LlmCall.model_validate_json(call.model_dump_json())
+        checked = LlmCall.model_validate_json(
+            canonical_json(call.model_dump(mode="json"))
+        )
         return _prepare(checked, secrets)
-    except ValidationError:
-        raise StoreError("审计结构无效") from None
+    except ValueError:
+        failure = StoreError("审计结构无效")
+    raise failure from None
 
 
 def _call(record: Record) -> LlmCall:
+    try:
+        return _parse_call(record)
+    except ValueError:
+        failure = StoreError("审计记录无效")
+    raise failure from None
+
+
+def _parse_call(record: Record) -> LlmCall:
     payload = _object(thaw_json(record.payload))
     call = LlmCall.model_validate(payload.get("call"))
     if (
@@ -126,8 +141,34 @@ def _call(record: Record) -> LlmCall:
         record.game_id,
     ) != (call.turn_id, call.seat, "physical", call.game_id):
         raise StoreError("审计物理身份不一致")
-    _accounting(call)
-    return call
+    safe = validate_audit_call(call)
+    if safe != call:
+        raise StoreError("审计记录含未脱敏资料")
+    return safe
+
+
+def _request_shape(request: JsonObject) -> None:
+    if not isinstance(request.get("params"), dict):
+        raise StoreError("审计 params 必须为对象")
+    for name in ("messages", "tools"):
+        _object_array(request.get(name))
+
+
+def _object_array(value: object) -> None:
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise StoreError("审计 messages/tools 必须为对象数组")
+
+
+def _history(journal: Journal) -> dict[str, tuple[Record, LlmCall]]:
+    calls: dict[str, tuple[Record, LlmCall]] = {}
+    for record in journal.records:
+        if record.type == "BidCallAudited":
+            call = _call(record)
+            attempt = _identifier(_object(call.request), "attempt_id")
+            if attempt in calls:
+                raise StoreError("审计 attempt 存在重复完成事实")
+            calls[attempt] = record, call
+    return calls
 
 
 class ShowmatchAuditSink:
@@ -156,11 +197,7 @@ class ShowmatchAuditSink:
         journal = self.journal
         if game_id != journal.records[0].game_id:
             raise StoreError("审计局身份不符")
-        return tuple(
-            _call(record)
-            for record in journal.records
-            if record.type == "BidCallAudited"
-        )
+        return tuple(call for _record, call in _history(journal).values())
 
     def append_call(self, call: LlmCall, secrets: Sequence[str] = ()) -> int:
         """按 attempt 原子落盘；相同内容返回首次 seq，任何冲突拒绝。"""
@@ -168,6 +205,7 @@ class ShowmatchAuditSink:
             raise StoreError("history_readonly")
         safe = validate_audit_call(call, secrets)
         with self._source.mutex:
+            self._source.validate()
             return self._append(safe, self._source)
 
     def _append(self, safe: LlmCall, owner: JournalOwner) -> int:
@@ -194,11 +232,10 @@ class ShowmatchAuditSink:
         return record.seq
 
     def _previous(self, attempt: str, safe: LlmCall) -> int | None:
-        for record in self.journal.records:
-            if record.type == "BidCallAudited":
-                previous = _call(record)
-                if _identifier(_object(previous.request), "attempt_id") == attempt:
-                    return _same_call(record, previous, safe)
+        previous = _history(self.journal).get(attempt)
+        if previous is not None:
+            record, call = previous
+            return _same_call(record, call, safe)
         return None
 
 
