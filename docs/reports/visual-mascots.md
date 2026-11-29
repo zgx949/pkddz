@@ -256,3 +256,39 @@ PYTHONPATH指向自身src，旧Python证据目录禁止写pyc；projection仍写
 三张矢量占位仍按主人批准保留待最终同规格PNG；不新增生成、付费API、helper、main合入、
 rebase、PR、push或自动后续。此提交只交原审精确SHA复验，通过后再送Gemini整卡终审，
 不授Done/main或正式演示升级。
+
+## 两审、架构终审与串行合入收口
+
+原完整39路径独立审归属为 /tmp/review-chibi-v2-ctx_1706d2e9a228/review.md 及其receipt，
+后续精确5a的3路径定向复验归属为 /tmp/review-chibi-f2-ctx_a09ce18c3ca9/review.md 及receipt；
+后者明确承接前者完整审查，不冒称重做39路径。两审已关闭F1/F2/F3，新增5项旧红→新绿、
+233帧严格PNG/矩阵和初始1024/实际ArenaTable对照的亲跑归属仍以原审记录的103d/5a为准。
+Gemini对 msg_ed9cc6c66e41 的整卡源码终审针对精确
+5a44419c618f32e92017a7776161ee5165719738 / tree96c6cc866bce743658c2988211bdc88f7ab63e52，
+累计39路径通过，并批准本卡先于事项71串行合main；该架构源码审不冒称架构亲跑门禁。
+授权与冻结门槛见 /Users/lefthand/.orca/bots/bot/visual-chibi-v2-final-review-request.md。
+
+本轮以真实main clean e3e7d82efc9e5ef2d38aa53cb33737296d57de20为基线，正常等价rebase
+原103d692和5a44419两笔，代码tip为 18dc72ec3063b6567ddbe8f1e0f79b00374bd09d。
+range-diff两等号、逐笔raw patch和patch-id完全相同，原对象/原失败另存bundle和仓外证据。
+37个scene批准路径与CREDITS共38个mode/blob、其余原scene文件、上游64/66/70/S1及报告
+均受保护；不改代码、测试、fixture、PNG/SVG、原CREDITS或三生成物。
+
+本追加在合前唯一文档收口提交中冻结，PROGRESS只有唯一新增事实行；本段不预写尚未执行的
+ff-only成功，也不自引用最终文档提交SHA。合前最终分支与合后真实main的698全前端、
+typecheck、仓外生产build、gen三字节、38源文件/23生产参数及CSS规则、格式、diff、
+blob/旧前缀/依赖/dist保护、双clean，以及实际main生产bundle的1920/1024人物/plane/
+真实2D fallback烟验，均以 /tmp/visual-chibi-v2-merge-ctx_415b8c92afa4/receipt.md 和
+receipt.json 的真实argv/cwd/exit/elapsed/hash、merge stdout、最终actualmain精确SHA/tree
+与实际合入事实为准；若任一门禁失败，保留原日志和当时main事实，不宣称成功。
+
+原F1 shape故障/9资源矩阵、角色5×7动作、五镜头/plane/strictPNG/DPR结果在生产消费blob
+不变证明下诚实复用精确103d/5a独立证据，本轮只亲跑上述双侧门禁和合后最小生产烟验。
+旧18/15像素全页精确红、另3个未重现背景点、原漏stage.css壳的6处交集红及纠偏归属，
+连同原CREDITS/PROGRESS whole格式红均保留；不能以clean掩盖历史或说旧错误壳原本已绿。
+新生产烟验使用实际既有消费容器及最终构建，不使用旧漏依赖壳或临时定位style。
+
+仍为二原图、三项主人批准的矢量占位，待最终同规格PNG正常重构建替换；不冒称SDK接入。
+此次仅本卡模块串行合入，不升级8427或现行webdist，不覆盖完整reader/音频/新局1800/
+在线状态浮层联合验收；事项71合入后仍由协调者统一验证。唯一main/本报告/PROGRESS
+写权只在本任务回执完成后明确归还协调者，不自动转授或接71/76，不授最终演示升级。
