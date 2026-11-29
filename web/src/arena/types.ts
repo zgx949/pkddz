@@ -19,6 +19,7 @@ export interface ArenaStatus {
   game_cap_usd: string;
   total_cap_usd: string;
   spent_usd: string | null;
+  readonly spending_blocked: boolean;
   error: string | null;
 }
 export interface ArenaLive {
@@ -37,7 +38,10 @@ export interface ArenaApi {
   live(game: string, signal: AbortSignal): Promise<ArenaLive>;
   create(players: Players, signal: AbortSignal): Promise<ArenaStatus>;
   control(game: string, action: Control, signal: AbortSignal): Promise<ArenaStatus>;
+  reconcile(signal: AbortSignal): Promise<ArenaStatus>;
 }
+export const SPENDING_BLOCKED =
+  "存在中断未结预留，付费模型已自动安全锁定（未超出总预算）";
 export const MIXED = ["deepseek", "greedy_bot", "greedy_bot"] as const;
 export const ALL_DEEPSEEK = ["deepseek", "deepseek", "deepseek"] as const;
 export const SEAT_NAMES = ["地主", "农民甲", "农民乙"] as const;

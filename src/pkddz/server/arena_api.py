@@ -75,6 +75,15 @@ class ArenaApi:
         """返回原 ShowTimelineSource 编译结果、固定裁判投影和最后事实 seq。"""
         return JSONResponse(await self.session.live(game_id))
 
+    async def reconcile(self, request: Request) -> JSONResponse:
+        """显式空 JSON 写操作；保守计入未知预留，不重置任何费用上限。"""
+        if await _document(request) != {}:
+            raise RefereeError(422, "Invalid Arena request")
+        try:
+            return JSONResponse(await self.session.reconcile_conservative())
+        except ArenaBudgetError:
+            raise RefereeError(503, "Arena spending unavailable") from None
+
 
 def create_arena_router(session: ArenaSession, port: int) -> APIRouter:
     """创建实例隔离的 Arena 路由；普通 serve 不调用此工厂。"""
@@ -82,6 +91,7 @@ def create_arena_router(session: ArenaSession, port: int) -> APIRouter:
     router = APIRouter(prefix="/api/arena", dependencies=[Depends(api.guard)])
     router.add_api_route("/status", api.status, methods=["GET"])
     router.add_api_route("/games", api.create, methods=["POST"])
+    router.add_api_route("/reconcile", api.reconcile, methods=["POST"])
     router.add_api_route("/games/{game_id}/{action}", api.control, methods=["POST"])
     router.add_api_route("/games/{game_id}/live", api.live, methods=["GET"])
     return router

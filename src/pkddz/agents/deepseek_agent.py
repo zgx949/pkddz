@@ -27,7 +27,12 @@ from pkddz.agents.sdk_messages import openai_messages, tool_call
 from pkddz.agents.sdk_profiles import deepseek_tools
 from pkddz.agents.sdk_request_guard import SDKTarget
 from pkddz.agents.sdk_session import SDKSession
-from pkddz.agents.sdk_usage_fields import count, detail_object, within_total
+from pkddz.agents.sdk_usage_fields import (
+    count,
+    detail_object,
+    within_total,
+    zero_fields,
+)
 from pkddz.store import JsonObject
 
 
@@ -212,8 +217,10 @@ def _usage(raw: JsonObject) -> Usage | None:
     hit = count(usage.get("prompt_cache_hit_tokens"))
     miss = count(usage.get("prompt_cache_miss_tokens"))
     details = detail_object(
-        usage.get("completion_tokens_details"), ("reasoning_tokens",)
+        usage.get("completion_tokens_details"), ("reasoning_tokens", "safety_tokens")
     )
+    if not zero_fields(details, ("safety_tokens",)):
+        raise ValueError("出现未支持的非零 safety_tokens 计费明细")
     prompt_details = detail_object(
         usage.get("prompt_tokens_details"), ("cached_tokens",)
     )

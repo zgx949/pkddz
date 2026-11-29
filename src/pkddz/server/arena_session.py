@@ -257,8 +257,19 @@ class ArenaSession:
             "game_cap_usd": str(cap),
             "total_cap_usd": str(self.config.total_cap_usd),
             "spent_usd": _money(self.ledger.spent),
+            "spending_blocked": self.ledger.data.blocked,
             "error": error,
         }
+
+    async def reconcile_conservative(self) -> JsonObject:
+        """共享准入锁内排除运行、暂停和在途驱动，再保守核销全部预留。"""
+        async with self.lock:
+            self._controller()
+            self.admission.require_idle()
+            if any(not game.task.done() for game in self.games.values()):
+                raise RefereeError(409, "Arena game active")
+            self.ledger.reconcile_conservative()
+            return self.status()
 
     async def control(
         self, game_id: str, action: Literal["pause", "resume", "stop"]

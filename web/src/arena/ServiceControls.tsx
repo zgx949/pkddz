@@ -14,7 +14,8 @@ function ServiceButtons({ snapshot, controller }: ServiceProps) {
   const active = ["running", "paused", "error"].includes(state);
   const commands: { action: Control; label: string; enabled: boolean }[] = [
     { action: "pause", label: "暂停对局", enabled: state === "running" },
-    { action: "resume", label: "继续对局", enabled: state === "paused" },
+    { action: "resume", label: "继续对局", enabled: state === "paused"
+      && !(status?.spending_blocked && status.players.includes("deepseek")) },
     { action: "stop", label: "停止本局", enabled: active },
   ];
   return (

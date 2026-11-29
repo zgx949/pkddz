@@ -1,6 +1,7 @@
 /** Same-origin Arena transport: no addresses, keys, SDKs or automatic writes. */
 import { ArenaError, decodeLive, decodeStatus, isPlayers } from "./decode";
 import type { ArenaApi, Players } from "./types";
+import { SPENDING_BLOCKED } from "./types";
 import { isGameId } from "./game-id";
 
 const ROOT = "/api/arena";
@@ -32,7 +33,8 @@ async function creationRejected(response: Response): Promise<boolean> {
 }
 async function httpError(response: Response, creating: boolean): Promise<never> {
   if (creating && response.status === 503 && (await creationRejected(response)))
-    throw new ArenaError("本次创建已被费用限制拒绝，可调整选手后重试", 503, "rejected");
+    throw new ArenaError(`${SPENDING_BLOCKED}；可选择本地 Bot，或停止本局后保守核销解封`,
+      503, "rejected");
   if (response.status === 404) throw new ArenaError("对局服务尚未启用", 404);
   if (response.status === 409)
     throw new ArenaError("对局状态已变化，正在重新核对", 409);
@@ -84,6 +86,8 @@ export function createArenaApi(
     live: async (game, signal) =>
       decodeLive(await request(fetcher, `${gamePath(game)}/live`, signal), game),
     create,
+    reconcile: async (signal) =>
+      decodeStatus(await request(fetcher, "/reconcile", signal, {})),
     control: async (game, action, signal) =>
       decodeStatus(await request(fetcher, `${gamePath(game)}/${action}`, signal, {})),
   };

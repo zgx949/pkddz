@@ -59,7 +59,8 @@ export function canStart(snapshot: ArenaSnapshot, players: Players): boolean {
     status !== null &&
     status.enabled &&
     !["running", "paused", "error"].includes(status.status) &&
-    (!players.includes("deepseek") || status.deepseek_configured)
+    (!players.includes("deepseek") ||
+      (status.deepseek_configured && !status.spending_blocked))
   );
 }
 interface SetupProps {
@@ -74,6 +75,8 @@ export function SetupControls({ players, change, snapshot, controller }: SetupPr
   let help = "选手设置仅用于下一局。";
   let startLabel = "开始新一局";
   if (needsModel) help = "DeepSeek 尚未由服务配置，可选择本地策略选手。";
+  if (snapshot.status?.spending_blocked)
+    help = "付费模型因未结预留安全锁定；可直接选择三席本地 Bot，或停止本局后保守核销解封。";
   if (snapshot.busy) startLabel = "正在处理…";
   return (
     <section className="arena-setup" aria-labelledby="arena-setup-heading">

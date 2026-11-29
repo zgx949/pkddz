@@ -285,3 +285,19 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.arena-spending-lock {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid #cd926a;
+  border-radius: 6px;
+  background: #5e352333;
+  color: #efc7a5;
+  font-size: 11px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.arena-spending-lock button {
+  width: 100%;
+  white-space: normal;
+  line-height: 1.6;
+}

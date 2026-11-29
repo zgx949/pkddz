@@ -40,7 +40,7 @@ describe("confirmed versus uncertain creation", () => {
       controller.reconnect();
       await vi.advanceTimersByTimeAsync(1500);
       expect(controller.getSnapshot().uncertainCreate).toBe(false);
-      expect(controller.getSnapshot().error).toContain("已被费用限制拒绝");
+      expect(controller.getSnapshot().error).toContain("未结预留");
       expect(canStart(controller.getSnapshot(), local)).toBe(true);
       expect(posts(fake.fetcher)).toBe(1);
       const accepted = status({ active_game_id: live().game_id, status: "running" });

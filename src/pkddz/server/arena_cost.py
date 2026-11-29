@@ -122,7 +122,7 @@ class ArenaLedger:
         self._authority = _Authority(self.path)
         try:
             self.data = self._load()
-            self._validate()
+            self._validate(self.data)
         except BaseException:
             self._authority.close()
             raise
@@ -141,13 +141,15 @@ class ArenaLedger:
             data.blocked = True
         return data
 
-    def _validate(self) -> None:
-        for game in self.data.games.values():
+    def _validate(self, data: _Ledger) -> None:
+        for game in data.games.values():
             if game.cap <= 0 or game.cap > self.config.game_cap_usd:
                 raise ArenaBudgetError("Arena ledger cap conflict")
             if _committed(game) > game.cap:
                 raise ArenaBudgetError("Arena ledger overspent")
-        if self.committed > self.config.total_cap_usd:
+        if _sum(_committed(game) for game in data.games.values()) > (
+            self.config.total_cap_usd
+        ):
             raise ArenaBudgetError("Arena ledger total cap conflict")
 
     @property
@@ -221,6 +223,28 @@ class ArenaLedger:
         """未知、取消、超时、HTTP失败保留原预留并持久化全局阻断。"""
         self.data.blocked = True
         self._save()
+
+    def reconcile_conservative(self) -> None:
+        """调用方锁内确认无活跃/在途局后，将未知预留全额计入已花并解封。"""
+        self._require_open()
+        if not self.data.blocked and not any(
+            game.reservations for game in self.data.games.values()
+        ):
+            return
+        candidate = self.data.model_copy(deep=True)
+        for game in candidate.games.values():
+            game.spent = _committed(game)
+            game.reservations.clear()
+        candidate.blocked = False
+        self._validate(candidate)
+        previous = self.data
+        self.data = candidate
+        try:
+            self._save()
+        except ArenaBudgetError:
+            self.data = previous
+            self.data.blocked = True
+            raise
 
     def game(self, game_id: str) -> tuple[int, Decimal | None, Decimal, Decimal]:
         """只读单局调用数、诚实已花费、未释放预留、单局上限。"""

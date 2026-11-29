@@ -4,8 +4,9 @@ import { ArenaFacts } from "./facts";
 import type { ArenaApi, ArenaLive, ArenaStatus, Control, Players } from "./types";
 import { writeDeadline } from "./write-deadline";
 
+type WriteAction = Control | "create" | "reconcile";
 interface UncertainWrite {
-  action: Control | "create";
+  action: WriteAction;
   game: string | null;
   message: string;
 }
@@ -105,7 +106,7 @@ export class ArenaController {
   private failure(error: unknown, writing = false): void {
     let message = "无法连接对局服务，正在重试连接";
     if (error instanceof ArenaError) message = error.message;
-    if (writing) message += "；操作结果待核对，请勿重复开始";
+    if (writing) message += "；操作结果待核对，请勿重复操作";
     let connection: ArenaSnapshot["connection"] = "failed";
     if (error instanceof ArenaError && error.code === 404) connection = "disabled";
     this.patch({ connection, error: message });
@@ -123,7 +124,8 @@ export class ArenaController {
       pending.action === "create" &&
       status.active_game_id !== null &&
       status.active_game_id !== pending.game;
-    if (pending.action !== "create")
+    if (pending.action === "reconcile") confirmed = !status.spending_blocked;
+    else if (pending.action !== "create")
       confirmed =
         status.active_game_id === pending.game &&
         status.status === expected[pending.action];
@@ -173,7 +175,7 @@ export class ArenaController {
   }
   private async write(
     operation: (signal: AbortSignal) => Promise<ArenaStatus>,
-    action: Control | "create",
+    action: WriteAction,
   ): Promise<void> {
     if (!this.active || this.snapshot.busy) return;
     if (action === "create" || action === "stop") this.createdGame = null;
@@ -203,7 +205,7 @@ export class ArenaController {
   }
   private writeFailed(
     error: unknown,
-    action: Control | "create",
+    action: WriteAction,
     game: string | null,
   ): void {
     const rejected =
@@ -218,7 +220,7 @@ export class ArenaController {
     this.uncertain = { action, game, message: this.snapshot.error };
     this.patch({ uncertainCreate: action === "create" });
   }
-  private written(status: ArenaStatus, action: Control | "create"): void {
+  private written(status: ArenaStatus, action: WriteAction): void {
     if (action === "create" && status.active_game_id === null)
       throw new ArenaError("新局结果尚未确认，请核对服务");
     const update: Partial<ArenaSnapshot> = { status, connection: "ready" };
@@ -226,7 +228,7 @@ export class ArenaController {
       this.createdGame = status.active_game_id;
       update.game = status.active_game_id;
       update.live = null;
-    } else if (this.snapshot.live)
+    } else if (action !== "reconcile" && this.snapshot.live)
       update.live = {
         ...this.snapshot.live,
         status: status.status,
@@ -237,6 +239,8 @@ export class ArenaController {
   }
   create = (players: Players): Promise<void> =>
     this.write((signal) => this.api.create([...players], signal), "create");
+  reconcile = (): Promise<void> =>
+    this.write((signal) => this.api.reconcile(signal), "reconcile");
   control = (action: Control): Promise<void> => {
     const game = this.snapshot.game;
     if (game === null) return Promise.resolve();

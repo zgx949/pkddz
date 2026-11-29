@@ -26,6 +26,7 @@ export function status(update: Partial<ArenaStatus> = {}): ArenaStatus {
     game_cap_usd: "0.50",
     total_cap_usd: "2.00",
     spent_usd: null,
+    spending_blocked: false,
     error: null,
     ...update,
   };
@@ -62,6 +63,10 @@ export function fakeApi(initial = status()): ArenaApi {
     }),
     control: vi.fn(async () => {
       current = status({ active_game_id: "t30_bot_public", status: "paused" });
+      return current;
+    }),
+    reconcile: vi.fn(async () => {
+      current = { ...current, spending_blocked: false, reserved_usd: "0" };
       return current;
     }),
   };

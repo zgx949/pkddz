@@ -69,6 +69,7 @@ export function decodeStatus(value: unknown): ArenaStatus {
     !money(data.game_cap_usd) ||
     !money(data.total_cap_usd) ||
     !nullableMoney(data.spent_usd) ||
+    typeof data.spending_blocked !== "boolean" ||
     !nullableText(data.error)
   )
     throw new ArenaError("对局服务状态格式不正确");

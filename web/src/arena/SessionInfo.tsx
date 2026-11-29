@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { StageState } from "../timeline/state";
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { SEAT_NAMES, type ArenaLive } from "./types";
+import { SpendingLock } from "./SpendingLock";
 
 export function usd(value: string | null | undefined): string {
   if (value == null) return "未知";
@@ -119,6 +120,7 @@ export function SessionInfo({ snapshot, controller, state }: SessionProps) {
       data-error={Boolean(error)}
     >
       <ConnectionStatus snapshot={snapshot} controller={controller} />
+      <SpendingLock snapshot={snapshot} controller={controller} />
       {error && (
         <p className="arena-error" role="alert">
           {error}
