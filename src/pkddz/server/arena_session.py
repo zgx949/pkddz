@@ -17,16 +17,14 @@ from pkddz.engine import (
     GameStatus,
     Seat,
     build_referee_view,
-    fold,
 )
+from pkddz.server.arena_admission import SessionAdmission
 from pkddz.server.arena_config import (
     DEFAULT_PLAYERS,
     ArenaConfig,
     CachedSpeech,
     Players,
     _CachedTimeline,
-    _created,
-    _dealt,
     _Game,
     _ObservedAgent,
     provider_factory,
@@ -34,6 +32,7 @@ from pkddz.server.arena_config import (
 )
 from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
+from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -44,15 +43,8 @@ from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.show import SeatPresentation
 from pkddz.store import (
-    GameCache,
-    GameRecord,
     JsonObject,
-    append_events,
-    create_game,
-    transaction,
-    update_game_cache,
 )
-from pkddz.tournament import create_dealset, dealset_id
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
@@ -77,6 +69,8 @@ class ArenaSession:
         registry: RuntimeRegistry,
         utc: Callable[[], str],
         overrides: Path,
+        *,
+        admission: SessionAdmission | None = None,
     ) -> None:
         """显式启动才打开账本及指定凭据；失败立即释放已取得的锁。"""
         self.config = config
@@ -88,7 +82,10 @@ class ArenaSession:
         self.timeline: RefereeTimeline | None = None
         self.games: dict[str, _Game] = {}
         self.current: str | None = None
-        self.lock = asyncio.Lock()
+        if admission is None:
+            admission = SessionAdmission()
+        self.admission = admission
+        self.lock = admission.lock
         self.closing = False
         self.ledger = ArenaLedger(config)
         try:
@@ -147,20 +144,20 @@ class ArenaSession:
         """串行准入，一次只活跃一局；完整首事实与费用身份落盘后才 launch。"""
         async with self.lock:
             controller = self._controller()
-            if self.current is not None and self._status(self.current) in (
-                "running",
-                "paused",
-                "error",
-            ):
-                raise RefereeError(409, "Arena game active")
+            self.admission.require_idle()
             if "deepseek" in players and not self.configured:
                 raise RefereeError(503, "DeepSeek unavailable")
+            if "deepseek" in players:
+                self.admission.check_spending()
             if "deepseek" in players and self.ledger.data.blocked:
                 raise _SpendingUnavailableError(503, "Arena spending unavailable")
             game_id = "arena-" + uuid4().hex
+            self.admission.claim(game_id, partial(self._status, game_id))
             self.ledger.create(game_id, cap)
             self.providers.configure(game_id, players)
-            self._create_facts(game_id, players, seed)
+            create_arena_facts(
+                ArenaFacts(self.registry, game_id, players, seed, self.utc)
+            )
             task = await launch_dealt_game(self, game_id, players, controller)
             self.games[game_id] = _Game(players, task)
             self.current = game_id
@@ -170,36 +167,6 @@ class ArenaSession:
             if self.registry.game(game_id).engine.state.status == GameStatus.DEALT:
                 raise RefereeError(503, "Arena startup unavailable")
             return self.status()
-
-    def _create_facts(self, game_id: str, players: Players, seed: int) -> None:
-        dealset = create_dealset(str(seed), 1)
-        identity = dealset_id(dealset)
-        seats = {
-            str(index): f"arena-{index}-{kind}" for index, kind in enumerate(players)
-        }
-        created = _created(game_id, seats, identity, self.utc())
-        dealt = _dealt(created, dealset.deals[0])
-        fold((created, dealt))
-        connection = self.registry.database.connection
-        with transaction(connection):
-            create_game(
-                connection,
-                GameRecord(
-                    id=game_id,
-                    track_id="arena",
-                    deal_id=identity + ":0",
-                    perm_idx=0,
-                    seat_map=seats,
-                ),
-            )
-            append_events(
-                connection,
-                game_id,
-                [created.model_dump(mode="json"), dealt.model_dump(mode="json")],
-            )
-            update_game_cache(
-                connection, game_id, GameCache(status="DEALT", started_at=created.ts)
-            )
 
     def _settled(self, game_id: str, task: asyncio.Task[GameState]) -> None:
         game = self.games[game_id]
@@ -211,8 +178,13 @@ class ArenaSession:
         if failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
             game.error = "Arena execution paused; explicit control required"
         # 初次 start 失败没有开放回合，不能伪造暂停；保留真实历史并撤销未获 201 的准入。
-        if state.status == GameStatus.DEALT and self.current == game_id:
+        if (
+            state.status == GameStatus.DEALT
+            and self.current == game_id
+            and not self.admission.strict_errors
+        ):
             self.current = None
+            self.admission.release(game_id)
 
     def _observe(self, game_id: str) -> None:
         game = self.games[game_id]
@@ -295,6 +267,14 @@ class ArenaSession:
             if self._status(game_id) in ("finished", "stopped"):
                 raise RefereeError(409, "Arena game ended")
             controller = self._controller()
+            if (
+                self.admission.strict_errors
+                and action == "stop"
+                and game.task.done()
+                and self.registry.game(game_id).engine.state.status == GameStatus.DEALT
+            ):
+                game.stopped = True
+                return self.status(game_id)
             if action == "resume":
                 if self._status(game_id) != "paused" or (
                     "deepseek" in game.players and self.ledger.data.blocked

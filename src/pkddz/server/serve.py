@@ -25,7 +25,6 @@ from pkddz.agents import (
     BaseAgent,
     DriverPolicy,
     PlayerBoundary,
-    RetryPolicy,
     ToolDefinition,
     export_mcp_tools,
     mcp_server,
@@ -38,7 +37,6 @@ from pkddz.engine import (
     Seat,
 )
 from pkddz.server.app import AppExtensions, ServerConfig, create_app
-from pkddz.server.arena_api import create_arena_router
 from pkddz.server.arena_session import ArenaSession
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.player_api import create_player_router
@@ -62,9 +60,15 @@ from pkddz.server.serve_lifespan import (
 )
 from pkddz.server.serve_static import create_static_router
 from pkddz.server.show_source import ShowTimelineSource
+from pkddz.server.showmatch_assembly import (
+    RuntimeDependencies,
+    ShowmatchAssembly,
+    close_hooks,
+    open_runtime,
+)
 from pkddz.show import SeatPresentation
 from pkddz.store import JsonObject
-from pkddz.tournament import BoundDatabase, open_existing_track_database
+from pkddz.tournament import BoundDatabase
 from pkddz.tts import TTSProvider
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,6 +125,7 @@ class ServeBundle:
         self.registry: RuntimeRegistry | None = None
         self.controller: RuntimeController | None = None
         self.arena: ArenaSession | None = None
+        self.showmatch: ShowmatchAssembly | None = None
         self.mcp: mcp_server.McpServer | None = None
         self.lifecycle: ServeLifespan | None = None
         self.inner: FastAPI | None = None
@@ -152,31 +157,16 @@ class ServeBundle:
                     await self.close()
 
     def _open_runtime(self) -> None:
-        self.database = open_existing_track_database(self.manifest.database)
-        self.registry = RuntimeRegistry(
-            self.database, self.dependencies.clock, self._runtime_utc
+        open_runtime(
+            self,
+            RuntimeDependencies(
+                self.dependencies.agent_factory,
+                self.dependencies.policy,
+                self.dependencies.clock,
+                self.dependencies.wait_stop,
+            ),
+            _wait,
         )
-        policy = self.dependencies.policy
-        factory = self.dependencies.agent_factory
-        arena = self.manifest.arena
-        if arena is not None and arena.enabled:
-            self.arena = ArenaSession(
-                arena, self.registry, self._runtime_utc, self.manifest.overrides_dir
-            )
-            self.arena.fallback = factory
-            factory = self.arena.agent
-            policy = DriverPolicy(RetryPolicy(max_attempts=1), _wait)
-        if policy is None:
-            policy = DriverPolicy(RetryPolicy(), _wait)
-        self.controller = RuntimeController(
-            self.registry,
-            factory,
-            policy,
-            stop_timeout_s=self.manifest.stop_timeout_s,
-            wait_stop=self.dependencies.wait_stop,
-        )
-        if self.arena is not None:
-            self.arena.bind(self.controller)
 
     def _runtime_utc(self) -> str:
         return self.dependencies.utc().isoformat()
@@ -209,7 +199,7 @@ class ServeBundle:
             self.mcp,
             controller,
             self.manifest.shutdown_drain_timeout_s,
-            self._arena_close,
+            close_hooks(self.showmatch, self._arena_close),
         )
         app = create_app(
             self._config(source, media),
@@ -221,9 +211,10 @@ class ServeBundle:
             ),
         )
         app.include_router(create_static_router(self.manifest.web_dist))
-        if self.arena is not None:
-            self.arena.attach(media, self.dependencies.tts, self.auth.token)
-            app.include_router(create_arena_router(self.arena, self.manifest.port))
+        if self.showmatch is not None:
+            self.showmatch.attach(
+                app, self.auth, provider, media, self.dependencies.tts
+            )
         return app
 
     def _config(self, source: ShowTimelineSource, media: MediaRegistry) -> ServerConfig:
@@ -246,6 +237,10 @@ class ServeBundle:
 
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """只从可信清单选择完整展示字段，不读取玩家/模型秘密。"""
+        if self.showmatch is not None:
+            seats = self.showmatch.presentations(state)
+            if seats is not None:
+                return seats
         return self.manifest.seats.for_game(state.created.game_id)
 
     def snapshot(self, state: GameState) -> RefereeSnapshot:
@@ -274,6 +269,8 @@ class ServeBundle:
         if self.lifecycle is not None:
             await self.lifecycle.close()
             return
+        if self.showmatch is not None:
+            await self.showmatch.quiesce()
         if self.controller is not None:
             await self.controller.close()
         elif self.registry is not None:
@@ -283,6 +280,8 @@ class ServeBundle:
         await self._arena_close()
 
     async def _arena_close(self) -> None:
+        if self.showmatch is not None:
+            await self.showmatch.aclose()
         if self.arena is not None:
             await self.arena.aclose()
 

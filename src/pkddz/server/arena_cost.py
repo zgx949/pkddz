@@ -177,6 +177,10 @@ class ArenaLedger:
         ) / _MILLION
         return _decimal(amount)
 
+    def game_ids(self) -> tuple[str, ...]:
+        """只读确定序 ID；关闭后仍可读，不检查租约或改变账本。"""
+        return tuple(sorted(self.data.games))
+
     def create(self, game_id: str, cap: Decimal) -> None:
         """新局先保存费用身份；不能重用 ID 或抬高可信封顶。"""
         self._require_open()

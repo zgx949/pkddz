@@ -109,17 +109,22 @@ class BudgetedProvider:
         ledger: ArenaLedger,
         game_id: str,
         price: TokenPrice,
+        *,
+        on_reserved: Callable[[ProviderRequest], None] | None = None,
     ) -> None:
         """只有可信组装可以注入单局身份与最高费率。"""
         self.provider = provider
         self.ledger = ledger
         self.game_id = game_id
         self.price = price
+        self.on_reserved = on_reserved
 
     async def complete(self, request: ProviderRequest) -> ProviderResponse:
         """预留先落盘才允许网络；错误/取消/坏 usage 全部保留预留并封闭。"""
         self.ledger.reserve(self.game_id, request.attempt_id)
         try:
+            if self.on_reserved is not None:
+                self.on_reserved(request)
             response = await self.provider.complete(request)
             if response.usage is None:
                 self.ledger.uncertain()

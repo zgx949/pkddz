@@ -24,6 +24,10 @@ from yaml.nodes import MappingNode
 from pkddz.server.arena_config import ArenaConfig
 from pkddz.server.referee_models import ResourceId
 from pkddz.server.serve_static import validate_dist
+from pkddz.server.showmatch_config import ShowmatchConfig
+from pkddz.server.showmatch_history import (
+    validate_presentations as showmatch_presentations,
+)
 from pkddz.show import SeatPresentation
 from pkddz.store import SCHEMA_VERSION, list_games
 from pkddz.tts import MacOSSayProvider, TTSProvider, WavImportProvider
@@ -143,6 +147,7 @@ class ServeManifest(_Input):
     shutdown_drain_timeout_s: Timeout = 5.0
     stop_timeout_s: Timeout = 5.0
     arena: ArenaConfig | None = None
+    showmatch: ShowmatchConfig | None = None
 
     @field_validator("database", "web_dist", "overrides_dir", "audio_dir")
     @classmethod
@@ -155,6 +160,12 @@ class ServeManifest(_Input):
         """资源目录标识与显式启动局列表不能重复。"""
         _unique(tuple(track.id for track in self.tracks))
         _unique(self.start_dealt_games)
+        if (
+            self.showmatch is not None
+            and self.showmatch.enabled
+            and (self.arena is None or not self.arena.enabled)
+        ):
+            raise ValueError("Showmatch requires enabled Arena")
         return self
 
     def provider(self) -> TTSProvider:
@@ -289,7 +300,10 @@ def _validate_database(manifest: ServeManifest) -> None:
             raise ValueError("Current complete database required")
         games = list_games(connection)
         for game in games:
-            manifest.seats.for_game(game.id)
+            if game.track_id == "arena-showmatch-v1" and manifest.showmatch is not None:
+                showmatch_presentations(manifest.showmatch, game)
+            else:
+                manifest.seats.for_game(game.id)
         declared = {game.game_id for game in manifest.seats.games}
         declared.update(manifest.start_dealt_games)
         if not declared <= {game.id for game in games}:
@@ -299,6 +313,11 @@ def _validate_database(manifest: ServeManifest) -> None:
 def validate_resources(manifest: ServeManifest) -> None:
     """网络监听前校验全部声明的目录、当前库和 WAV；不建库、不 mkdir。"""
     validate_dist(manifest.web_dist)
+    if manifest.showmatch is not None and manifest.showmatch.enabled:
+        descriptor = os.open(
+            manifest.showmatch.journal_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        )
+        os.close(descriptor)
     for path in (manifest.overrides_dir, manifest.audio_dir):
         descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         os.close(descriptor)

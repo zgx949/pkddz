@@ -1,0 +1,268 @@
+"""server 层固定 roster 的两阶段 Provider，复用原 BaseAgent/SDK/费用门。"""
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal, Protocol
+
+from pkddz.agents import (
+    AgentIdentity,
+    AuditConfig,
+    BaseAgent,
+    ModelSettings,
+    PlayerBoundary,
+    Provider,
+    ProviderRequest,
+    ProviderResponse,
+    SubmissionBinding,
+    TokenPrice,
+    bid_prompts,
+    bid_schema,
+    bid_tools,
+    export_openai_tools,
+    prompts,
+    sdk,
+)
+from pkddz.core import RulesConfig
+from pkddz.engine import Seat, build_observation
+from pkddz.server.arena_config import read_credential
+from pkddz.server.arena_provider import BotProvider, BudgetedProvider
+from pkddz.server.arena_session import ArenaSession
+from pkddz.server.runtime_registry import GameRuntime
+from pkddz.server.showmatch_audit import BidAuditSink, PlayAuditSink
+from pkddz.server.showmatch_runtime import ShowmatchGame
+from pkddz.store import JsonObject
+
+
+class OwnedProvider(Protocol):
+    """本装配拥有的 SDK 公开资源，不把任意外部 Provider 当自有。"""
+
+    http: sdk.SDKHTTP
+
+    async def complete(self, request: ProviderRequest) -> ProviderResponse:
+        """执行唯一 SDK 尝试。"""
+        ...
+
+    async def aclose(self) -> None:
+        """在途请求已结束后关闭自建 SDK。"""
+        ...
+
+
+@dataclass
+class ProviderCleanup:
+    """可重试关闭见证；SDK client 提前 closed 不能丢失 inner 归属。"""
+
+    close: Callable[[], Awaitable[None]]
+    inner: Callable[[], Awaitable[None]] | None
+    retry_inner: bool = False
+    complete: bool = False
+
+    async def aclose(self) -> None:
+        """只有实际 await 成功才确认释放，取消等待者保留原 Task。"""
+        if self.complete:
+            return
+        if self.retry_inner and self.inner is not None:
+            await self.inner()
+            self.retry_inner = False
+        try:
+            await self.close()
+        except BaseException:
+            self.retry_inner = self.inner is not None
+            raise
+        self.complete = True
+
+
+class ShowmatchProviders:
+    """每物理席 bid 和每 engine 席 play 各有独立固定历史/SDKSession。"""
+
+    def __init__(self, arena: ArenaSession, utc: Callable[[], str]) -> None:
+        """只借同一个 ledger；凭据仅取显式 Arena 已选来源。"""
+        self.arena, self.utc = arena, utc
+        self.games: dict[str, ShowmatchGame] = {}
+        self.bid_sinks: dict[tuple[str, int], BidAuditSink] = {}
+        self.play_sinks: list[PlayAuditSink] = []
+        self.cleanups: list[ProviderCleanup] = []
+        self.closed = False
+        self.close_task: asyncio.Task[None] | None = None
+        self.secrets: tuple[str, ...] = ()
+        key = read_credential(arena.config)
+        if key is not None:
+            self.secrets = (key,)
+
+    def register(self, game: ShowmatchGame) -> None:
+        """新局只登记一次；重发和桥接不重置资源或费用。"""
+        if self.closed or game.game_id in self.games:
+            raise ValueError("Showmatch provider ownership conflict")
+        self.games[game.game_id] = game
+
+    def blocked(self) -> bool:
+        """公开 ledger 投影为 None 即全局封锁，不读内部可变字典。"""
+        return self.arena.ledger.spent is None
+
+    def pending(self) -> bool:
+        """保留所有未完成审计，不因换决策或换阶段清空。"""
+        return any(sink.pending for sink in self.bid_sinks.values()) or any(
+            sink.pending for sink in self.play_sinks
+        )
+
+    def bid_agent(
+        self, game: ShowmatchGame, boundary: bid_tools.BidPlayerBoundary
+    ) -> BaseAgent:
+        """模型席才建 BaseAgent；Bot 的真实工具由独立本地策略驱动。"""
+        seat = boundary.binding.seat
+        if seat in game.agents:
+            return game.agents[seat]
+        roster = game.bid.state.header.roster[seat]
+        if roster.actor_kind != "model" or roster.model_id is None:
+            raise ValueError("非模型竞叫席")
+        identity = AgentIdentity(
+            game.game_id, Seat(seat), roster.participant_id, roster.model_id
+        )
+        sink = BidAuditSink(game, self.arena.ledger, seat)
+        self.bid_sinks[game.game_id, seat] = sink
+        price = self.price()
+        provider = self._model(identity, "bid-v1", sink.on_reserved)
+        audit = AuditConfig(
+            self.arena.registry.database.connection,
+            identity,
+            price,
+            self.utc,
+            self.secrets,
+            sink,
+        )
+        settings = ModelSettings(
+            self.params(),
+            tuple(bid_schema.export_bid_openai_tools()),
+            bid_prompts.bid_initial_messages(boundary.observation()),
+            SubmissionBinding("submit_bid", "decision_id"),
+        )
+        agent = BaseAgent(provider, boundary, audit, settings)
+        game.agents[seat] = agent
+        return agent
+
+    def play_agent(
+        self, runtime: GameRuntime, seat: Seat, boundary: PlayerBoundary
+    ) -> BaseAgent | None:
+        """供唯一原 RuntimeController 工厂；真实身份与原牌同时轮转。"""
+        game = self.games.get(runtime.engine.game_id)
+        if game is None:
+            return None
+        state = game.bid.state
+        if state.engine_to_physical is None:
+            raise ValueError("尚未锁定映射")
+        roster = state.header.roster[state.engine_to_physical[int(seat)]]
+        model_id = roster.provider
+        if roster.model_id is not None:
+            model_id = roster.model_id
+        identity = AgentIdentity(game.game_id, seat, roster.participant_id, model_id)
+        rules = RulesConfig(
+            **runtime.engine.state.created.payload.rules_config.model_dump()
+        )
+        price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
+        provider: Provider = BotProvider(roster.provider, rules)
+        if roster.actor_kind == "model":
+            price = self.price()
+            provider = self._model(identity, "play-v1", None)
+        sink = PlayAuditSink(
+            runtime.database.connection, self.arena.ledger, game.game_id
+        )
+        self.play_sinks.append(sink)
+        audit = AuditConfig(
+            runtime.database.connection, identity, price, self.utc, self.secrets, sink
+        )
+        return BaseAgent(
+            provider, boundary, audit, self._play_settings(runtime, seat, rules)
+        )
+
+    def _model(
+        self,
+        identity: AgentIdentity,
+        profile: Literal["play-v1", "bid-v1"],
+        hook: Callable[[ProviderRequest], None] | None,
+    ) -> Provider:
+        config = self.arena.config
+        checked = sdk.SDKConfig(
+            identity,
+            self.params(),
+            config.api_key_env,
+            Decimal(self.games[identity.game_id].bid.state.header.game_cap_usd),
+            self.price(),
+            1000,
+            tool_profile=profile,
+        )
+        provider = sdk.create_deepseek_provider(checked)
+        inner = None
+        if provider.http.owned:
+            inner = provider.http.transport.inner.aclose
+        self.cleanups.append(ProviderCleanup(provider.aclose, inner))
+        return BudgetedProvider(
+            provider,
+            self.arena.ledger,
+            identity.game_id,
+            self.price(),
+            on_reserved=hook,
+        )
+
+    def _play_settings(
+        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig
+    ) -> ModelSettings:
+        turn = runtime.turn_runtime()
+        budget = turn.budget.snapshot()
+        observation = build_observation(runtime.engine.state, seat, budget=budget)
+        rendered = prompts.load_prompts().render(
+            observation,
+            context=prompts.PromptContext(
+                runtime.engine.game_id, turn.turn_id, seat, rules, budget
+            ),
+        )
+        history = self.games[runtime.engine.game_id].bid.state.records
+        public = [
+            record.typed_payload().model_dump(
+                mode="json",
+                include={"decision_id", "deal_attempt", "physical_seat", "action"},
+            )
+            for record in history
+            if record.type == "BidActionAccepted"
+        ]
+        content = (
+            rendered.system
+            + "\\n公开竞叫历史："
+            + json.dumps(public, ensure_ascii=False)
+        )
+        return ModelSettings(
+            self.params(),
+            tuple(export_openai_tools()),
+            ({"role": "system", "content": content},),
+        )
+
+    def params(self) -> JsonObject:
+        """原可信输出上限，不接受模型传入资源参数。"""
+        return {"max_output_tokens": self.arena.config.max_tokens}
+
+    def price(self) -> TokenPrice:
+        """沿用 Arena 最高费率，不改变费率或费用算法。"""
+        config = self.arena.config
+        return TokenPrice(
+            config.input_price_per_m_usd,
+            config.output_price_per_m_usd,
+            config.input_price_per_m_usd,
+        )
+
+    async def aclose(self) -> None:
+        """写者和 controller 已排干后关闭自有 SDK；等待者取消可重试。"""
+        self.closed = True
+        task = self.close_task
+        if task is None or (
+            task.done() and (task.cancelled() or task.exception() is not None)
+        ):
+            self.close_task = asyncio.create_task(self._close_owned())
+        task = self.close_task
+        if task is None:
+            raise RuntimeError("缺少SDK关闭任务")
+        await asyncio.shield(task)
+
+    async def _close_owned(self) -> None:
+        for cleanup in self.cleanups:
+            await cleanup.aclose()

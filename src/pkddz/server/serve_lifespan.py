@@ -14,6 +14,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pkddz.agents import mcp_server
 from pkddz.server.runtime_control import RuntimeController
+from pkddz.server.serve_hooks import CloseHooks
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,14 +97,18 @@ class ServeLifespan:
         mcp: mcp_server.McpServer,
         controller: RuntimeController,
         timeout: float,
-        after_close: Callable[[], Awaitable[None]] | None = None,
+        after_close: Callable[[], Awaitable[None]] | CloseHooks | None = None,
     ) -> None:
         """显式绑定门、公开 MCP scope 和唯一 controller。"""
         self._gate = gate
         self._mcp = mcp
         self._controller = controller
         self._timeout = timeout
-        self._after_close = after_close
+        hooks = after_close
+        if not isinstance(hooks, CloseHooks):
+            hooks = CloseHooks(after_close=hooks)
+        self._hooks = hooks
+        self._after_close = hooks.after_close
         self._ready = asyncio.Event()
         self._stop = asyncio.Event()
         self._mcp_task: asyncio.Task[None] | None = None
@@ -152,13 +157,19 @@ class ServeLifespan:
     async def _finish_mcp(self) -> None:
         task = self._mcp_task
         if task is None:
-            await self._controller.close()
+            await self._close_runtime()
             return
         try:
             await asyncio.shield(task)
         finally:
             if task.done():
-                await self._controller.close()
+                await self._close_runtime()
+
+    async def _close_runtime(self) -> None:
+        """持续竞叫写者排干失败时绝不提前关闭 DB 或释放租约。"""
+        if self._hooks.before_runtime_close is not None:
+            await self._hooks.before_runtime_close()
+        await self._controller.close()
 
 
 class ServeUvicornServer(uvicorn.Server):
