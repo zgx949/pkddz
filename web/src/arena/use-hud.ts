@@ -58,15 +58,16 @@ export function useHud(view: ArenaPlaybackState, live: ArenaLive | null,
   const anchor = useRef<Anchor | null>(null);
   const [timer, setTimer] = useState<HudFacts["turnTimer"]>(null);
   const liveMode = view.mode === "live";
-  const visible = liveMode && !!live && live.thinking_seat !== null
+  const available = !!live && live.thinking_seat !== null
     && live.state.turn_id !== null && !!live.state.budget
     && Number.isFinite(live.state.budget.time_left_ms)
     && view.timeline?.game_id === live.game_id
     && live.state.game_id === live.game_id;
+  const visible = liveMode && available;
   const running = visible && live?.status === "running" && view.playing
     && options.connected !== false && !live.error;
   useEffect(() => {
-    if (!visible || !live) {
+    if (!available || !live) {
       anchor.current = null;
       setTimer(null);
       return;
@@ -74,7 +75,7 @@ export function useHud(view: ArenaPlaybackState, live: ArenaLive | null,
     anchor.current = nextAnchor(anchor.current, live, running, clock.now());
     setTimer(anchor.current.timer);
     return scheduleClock(anchor, clock, setTimer);
-  }, [clock, visible, running, live?.game_id, live?.state.turn_id,
+  }, [clock, available, running, live?.game_id, live?.state.turn_id,
     live?.thinking_seat, live?.seq, live?.state.budget?.time_left_ms]);
   let turnTimer = timer;
   // Live cues may trail facts; keep the budget anchor, but never label an old turn.

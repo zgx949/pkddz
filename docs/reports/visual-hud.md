@@ -267,3 +267,84 @@ pycache；不推断其它作者WIP没有自然变化。最终比较记录于 `pr
 本次复跑生产原输入的 t=0/1/500/1000/1637/1638 仍全为 data-deal-progress=1。
 协调者已另行安排 Arena 新局 opt-in 沿既有 insert_pause after-Dealt 的补卡；
 其后端、时间轴、总时长及接线均不属于本次提交，也未声称已接通。
+
+## HUD-R4 回放预算退款修复追加
+
+本次起点为 clean `c682212daca8459640bba6e65d58ddf92c244c90`，仍是原作者分支的普通追加，
+不 rebase。R1/R2 已由独立复验明确关闭；本节只修既有 R4，作者完成后待原审复验。
+新证据根目录 `/tmp/visual-hud-r4-20261129-8d38723c`，初审及两次作者历史证据均只读保留。
+
+先完整读取原复验 review/receipt、7项邻界探针及Chrome输入和记录，保存原件与原hash。
+在 clean c682212 上仅重绑运行路径机械复跑：`baseline-seven.log` 为5过2红，
+直接模式往返和真实 `ArenaPlayback.toggle()/follow()` 均10000→12000。
+原Chrome脚本 `baseline-browser.log` exit0只是采样完成，31项中30绿/1红；
+同seq10/budget7000的4000→7000及max12000→7000均复现，没有把采样exit0称为全绿。
+
+### 修复形状与边界
+
+将权威输入可用性 `available` 与画面可见性 `visible` 分开：回放仍隐藏timer，并令running=false、
+取消自有读秒调度，但不因进入replay而清空仍有效的当前权威预算锚点。
+沿用原nextAnchor，在模式切换时冻结已经扣除的余量、保留max；相同game/turn/seq/budget返回live
+恢复这份余量，不重新发放time_left_ms。回放期间不扣后台时间，不猜新的墙钟deadline。
+真正新game/turn/seq或权威budget变化仍走原刷新逻辑；预算/当前局/timeline身份无效时仍清空。
+始终只有一个当前Anchor引用，没有按历史game保存Map或增加长期缓存。
+
+本次产品源码仅改 `arena/use-hud.ts` 的4处判定/依赖行；R1/R2已审展示和判断逻辑不改。
+新增 `arena/use-hud-replay.test.tsx` 与本报告，原515项所有文件和断言逐字节不动，
+没有再次更正输入。playback.ts、正式页面、overlay、后端、StageState/shared/wire、生成物、锁均不改。
+
+新增14项使用真实ArenaPlayback：初始同预算两次toggle/follow不退款且max不重置；
+在当前11598ms原位seek，以及10798/0/1800的不同时间seek后follow；
+7000预算消耗到4000后的往返保留max12000；
+回放期间新seq/budget/turn/game合法刷新；空budget/空或错误timeline/错误Referee不复现旧timer。
+每次回放均检查无待执行帧，返回及卸载检查单一调度和取消。原34与原7邻界保持原输入/断言。
+
+### R4 本轮验证
+
+每条实际argv/cwd/UTC/exit/elapsed/hash均保留于新目录commands.jsonl；
+最后一轮另记录源文件运行前后hash，最终提交绑定写入receipt.json。
+失败不覆盖，原projection的60000/65000ms时限和断言逐字节保留。
+
+| 检查               | 本轮结果与日志                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| 全前端             | 515既有+14新增，50文件529项通过；`full-529-final.log`                               |
+| 原独立探针         | 原34项通过 `original-34.log`；原7项修前5过2红、修后7过 `repaired-seven.log`         |
+| 类型与构建         | typecheck、build通过，产物仅在本轮私有dist                                          |
+| 生成物             | gen check与私有输出均通过，三份文件基线/当前/新生成字节一致，`generated-proof.json` |
+| 源码规则           | arena 44文件、HUD自有24文件均零问题，无规则豁免；400/40/5/88、无三元及显式any       |
+| 报告与差异         | 锁定Prettier 3.10.1格式/检查及git diff检查通过                                      |
+| 原Chrome正向验收   | 原输入/断言仅重绑路径，31/31通过，`fixed-browser/browser-positive-records.json`     |
+| 真实播放控制Chrome | 8条记录、零页面异常/写请求，`actual-playback-final/records.json`                    |
+
+首次新增测试有两行89字符及非空Clip元组类型错误，分别保留 `source-initial.log`、
+`typecheck.log` 红日志；仅修新增fixture的排版和非空类型构造，未改任何旧测试。
+原复验receipt机械严格hash核验的失败也保留：其commands.jsonl在receipt快照后仅追加一条
+receipt-create记录，前30行仍精确匹配原hash；其余363份文件及当前31条命令输出hash全部吻合，
+详情为 `original-receipt-audit.json`，没有编辑原receipt或把该严格检查声称转绿。
+
+原Chrome脚本修后31/31绿，原R4数据现在4000→4000、max仍12000；
+R1旧回合隐藏、同回合新seq、暂停/断联/恢复、R2两种长名的1920/1024局部精确几何与无手牌碰撞、
+正反seek和重挂载全部随原脚本重跑。原“等错误12秒出现”的历史反证仍保留红，不冒称已转绿。
+
+另在真实Chrome用useSyncExternalStore订阅真实ArenaPlayback、真实useHud→ArenaTable接线：
+两次真实toggle/follow分别保持10000和9000；刷新7000并消耗到4000后，真实follow与四种seek/follow
+均保持4000/max12000。回放停调度，冻结态往返seek及ArenaTable重挂载DOM/PNG完全相同，卸载无请求。
+已实看原退款7秒、新保留4秒和真实播放控制恢复4秒截图，均为自有8587离线fixture，不是生产页面挂载。
+
+本轮截图包括 `baseline-browser/screenshots/replay-return-refund-1920.png` 原红、
+`fixed-browser/screenshots/replay-return-refund-1920.png` 修后及
+`actual-playback-final/actual-follow-preserved-4000.png` 真实follow。
+原脚本seek/重挂载PNG同hash为22bfc3e3…e4，真实播放控制同hash为1591192c…b8；
+各自JSON记录完整SHA256。实看新1920连续英文与1024中文长名截图，来源省略、牌型可读，
+验收依据局部name/row/flight/card盒、固定飞牌位置及零手牌碰撞，不借全页无横滚替代。
+
+依赖沿用作者完整私有node_modules副本；探针镜像和Python解释器/stdlib/环境另做完整物理副本，
+不借main、审查者或其它视觉线的依赖。HOME/TMP/cache/Chrome profile独占本轮目录，
+所有编译/测试/浏览器串行，测试最多2 worker；未uv sync、未写受管环境。
+自有8587 Vite均SIGTERM并wait（exit143）且浏览器context关闭；未碰8427演示、真实API/费用/凭证。
+`protection-comparison.json` 显示main/review/audio/mascots的依赖、dist、venv和原审证据
+前后hash/size/inode/nlink全部一致：24013/13819/13819/13822/1171项均零增删改。
+保护比较沿用约定排除自然变化的cache/.vite/pycache；原9份输入副本hash及49份旧测试字节复核全通过。
+
+R3默认生产可见Dealt仍由独立事项70处理，本轮没有修复或验收其生产接线；
+11ms fixture继续只代表已有显式区间能力。R4作者修复不等于整个计时/HUD已获架构终审或已上线。
