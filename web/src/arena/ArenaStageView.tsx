@@ -8,6 +8,7 @@ import { Thinking, usd } from "./SessionInfo";
 import { STATUS_NAMES, type ArenaApi } from "./types";
 import { usePlayback } from "./use-playback";
 import { useHud } from "./use-hud";
+import "./hud-integration.css";
 
 export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi }) {
   const game = stageGame(search);
