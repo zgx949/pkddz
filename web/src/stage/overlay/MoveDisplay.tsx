@@ -65,7 +65,11 @@ export function MoveDisplay({ state, hud, name }: {
       <p className="hud-last-caption">本手待压制牌</p>
       {!last && <p className="hud-free-lead">无待压制牌</p>}
       {last && <div style={moveStyle(state)}>
-        <p>{name(last.seat)} · {PATTERNS[last.move.kind]}</p>
+        <p className="hud-move-source">
+          <span className="hud-move-name" title={name(last.seat)}>
+            {name(last.seat)}</span>
+          <span className="hud-move-pattern">· {PATTERNS[last.move.kind]}</span>
+        </p>
         <Cards text={last.move.text} ids={hud?.lastMoveCardIds} />
       </div>}
     </section>

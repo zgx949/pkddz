@@ -18,6 +18,19 @@ interface Anchor {
   key: string; turn: string; at: number; remaining: number; max: number;
   running: boolean; timer: NonNullable<HudFacts["turnTimer"]>;
 }
+function budgetKey(live: ArenaLive): string {
+  return JSON.stringify([live.game_id, live.state.turn_id, live.seq,
+    Math.max(0, live.state.budget?.time_left_ms ?? 0)]);
+}
+function matchesVisibleTurn(view: ArenaPlaybackState, live: ArenaLive | null) {
+  const overlay = view.state?.overlay;
+  if (!overlay || !live || overlay.turn_id === null || overlay.seat === null) {
+    return false;
+  }
+  if (overlay.status !== "PLAYING" && overlay.status !== "SUSPENDED") return false;
+  if (overlay.status === "SUSPENDED" && live.status === "running") return false;
+  return overlay.turn_id === live.state.turn_id && overlay.seat === live.thinking_seat;
+}
 function remaining(anchor: Anchor, now: number): number {
   let elapsed = 0;
   if (anchor.running) elapsed = Math.max(0, now - anchor.at);
@@ -27,7 +40,7 @@ function nextAnchor(previous: Anchor | null, live: ArenaLive, running: boolean,
   now: number): Anchor {
   const budget = Math.max(0, live.state.budget?.time_left_ms ?? 0);
   const turn = JSON.stringify([live.game_id, live.state.turn_id, live.thinking_seat]);
-  const key = JSON.stringify([live.game_id, live.state.turn_id, live.seq, budget]);
+  const key = budgetKey(live);
   let amount = budget;
   let maximum = budget;
   if (previous?.turn === turn) {
@@ -48,7 +61,8 @@ export function useHud(view: ArenaPlaybackState, live: ArenaLive | null,
   const visible = liveMode && !!live && live.thinking_seat !== null
     && live.state.turn_id !== null && !!live.state.budget
     && Number.isFinite(live.state.budget.time_left_ms)
-    && view.timeline?.game_id === live.game_id;
+    && view.timeline?.game_id === live.game_id
+    && live.state.game_id === live.game_id;
   const running = visible && live?.status === "running" && view.playing
     && options.connected !== false && !live.error;
   useEffect(() => {
@@ -63,7 +77,9 @@ export function useHud(view: ArenaPlaybackState, live: ArenaLive | null,
   }, [clock, visible, running, live?.game_id, live?.state.turn_id,
     live?.thinking_seat, live?.seq, live?.state.budget?.time_left_ms]);
   let turnTimer = timer;
-  if (!visible) turnTimer = null;
+  // Live cues may trail facts; keep the budget anchor, but never label an old turn.
+  if (!visible || !matchesVisibleTurn(view, live)
+    || !live || anchor.current?.key !== budgetKey(live)) turnTimer = null;
   return { ...buildHudFacts(view, live), turnTimer };
 }
 function scheduleClock(anchor: { current: Anchor | null }, clock: HudClock,

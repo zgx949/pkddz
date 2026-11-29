@@ -149,3 +149,121 @@ fixture 另外提供 `window.hudSeek(time)`、`window.hudRemount()` 供确定性
 本轮没有重新验收协调者尚未合入的吉祥物、音频或叫抢线，也没有复用旧 screenshot 的绿结果。
 复用的仅是仓内真实 backend-samples/public-prefixes 数据，以及已存在的 source checker 规则、
 锁内工具和兼容断言。最终全量套件会亲跑全部既有 466 项。
+
+## R1/R2 复审修复追加
+
+本节是对交付 `28d6b5e86ebe5e704ed6a6a84923b8e07455a0e3` 的普通追加修复，原交付与上文
+证据均保留；初审原件 `/tmp/review-visual-hud-20261129-edbe86fe` 全程只读。
+本次起点仍为该精确 SHA、原作者分支 clean，不 rebase、不合 main、不改其它视觉线。
+新证据根目录 `/tmp/visual-hud-r12-20261129-ccd4b2b3`。
+
+### 机械复现与唯一测试输入更正
+
+先在 clean 原 SHA 复制初审输入原字节，记录 `original-index.json`；仅对运行副本重新绑定工作区、
+私有依赖和输出路径，初审 34 探针的输入/断言没有改动。`baseline-34.log` 复现 30 通过、4 红：
+同席旧回合是 HUD-R1 可见问题；另一席、null view 和跨局 RefereeView 是三项辅助防御边界，
+没有将它们称为额外三项产品缺陷。
+
+初审原 Chrome 脚本也机械重跑：`baseline-browser-1.log` 中真实 useHud/ArenaTable 显示
+画面第 1 回合、live 第 4 回合、seq9、12000ms 和闹钟 12；`baseline-browser-0.log`
+保留英文 `model-` + 300 个 Z 在 time850 的来源段落 client880/scroll3744 与 visible 溢出。
+全部初审原日志和作者既有历史失败未覆盖。
+
+协调者在问题 `msg_539444d8e50b` 的回复 `msg_42ff4e8fd0f6` 明确批准唯一旧测试输入更正：
+`use-hud.test.tsx` 的新回合子步骤从 live.turn_id=2 / view仍第1回合，改为 live.turn_id=4，
+view 使用真实 `hudView(timeline,10798)` 的第4回合/席0。原 120000 和全部其它断言逐行一致，
+`approved-input.diff` 与 `audit-inputs.py` 机械验证只改这一处输入，禁止其它原测试改写。
+
+原输入文件保留于 `original/use-hud.test.tsx`。修复前原用例通过，修复后未更正的旧输入在
+`original-clock-after-fix.log` 中仍按原 120000 断言失败，8 通过/1 红；没有宣称旧前提转绿。
+新增仓内回归明确验证旧第1回合 timer=null/--，切到 evaluate 得到的真实第4回合/席0后
+才显示120000，并断言画面 turn_id、seat、status 与 live 一致。
+另将相同新增回归放到初始已完整复制、源码字节等于原28d6b5e的私有镜像执行，
+`baseline-source-new-counterexamples.log` 保留7红/1绿：其中同席旧画面确实错误获得120000，
+随后该相同回归在修复源码和完整515套件中通过。`baseline-source-proof.json` 绑定原源码hash；
+这不是切换或改写当前分支，也没有重写初审探针。
+
+### 修复行为与范围
+
+HUD-R1：保留原预算单调锚定和暂停/停止/error/断联/回放及卸载行为，在返回 timer 前逐次验证
+当前 overlay 的 PLAYING/SUSPENDED 状态、非空 turn_id/活动seat，与 live 当前回合/席匹配，
+并核对 timeline.game_id 和 RefereeView.game_id。SUSPENDED 旧画面遇到已恢复 running 时隐藏。
+返回值还检查当前预算 key，避免同一次 render 暴露上个 key 的旧 timer。
+可见 cue 落后时只隐藏展示，当前 live 预算锚点继续保留；画面追上不会凭空恢复未扣除的秒数。
+没有要求 event_seq==live.seq；同回合只读工具等增加 seq 后的新预算仍正常锚定。
+
+HUD-R2：来源行拆为可收缩/单行省略的完整名称盒及不可收缩的独立牌型盒，行高固定30逻辑像素。
+完整名称仍保留在可访问文本和 title 中，牌型始终可见，飞牌落点不再由名称长度决定。
+新测试使用连续英文和连续中文；真实 Chrome 另直接测来源局部 bounds、scroll、牌型盒，
+并逐张检测飞牌与三席手牌有无相交，不再用 page.scrollWidth 代替局部溢出验证。
+
+本次产品源码仅 `arena/use-hud.ts`、`overlay/MoveDisplay.tsx` 和 `overlay/cards.css`；
+另新增两份本线回归、上述一处获批旧测试输入和本报告。ArenaTable、正式页面、冻结协议、
+StageState、timeline、shared、后端、牌面映射、正式比分与其它视觉线均没有追加修改。
+
+### 本次验证
+
+全部编译/测试/构建串行执行，maxWorkers=2，没有放宽 projection compiler 原60000ms/65000ms时限，
+也没有修改其它原测试。新增10项分为R1的8项和R2的2项；原505仅上述获批一处输入更正。
+
+| 日志                           | 结果                         | exit |      秒 | 输出SHA256                                                         |
+| ------------------------------ | ---------------------------- | ---: | ------: | ------------------------------------------------------------------ |
+| `full-515.log`                 | 49 文件，原505+新增10        |    0 | 22.2523 | `30708e08fbb5bbffe6c0c86228e0820e1ed177b2c7c6590174467511f7feaa58` |
+| `repaired-34.log`              | 初审34探针原断言全通过       |    0 |  1.1360 | `60de956bcf9ed46da205f919318e40d695c0aee03911cf067d36221b2699838e` |
+| `typecheck.log`                | 真实tsc                      |    0 |  2.2989 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| `build.log`                    | 真实tsc+Vite，独占dist       |    0 |  4.3830 | `68a04584083861dab04d55b16f8a5f30a780a1faf98df8167c39600e278ada76` |
+| `gen-check.log`                | 原三生成物--check            |    0 |  0.9233 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| `gen-private.log`              | 私有生成副本逐字节一致       |    0 |  0.4838 | `492ef6bf1a7b8f72ea073a4d0c7d10ba2cd2b5447b123b1cac09a1576e1a82a1` |
+| `source-arena.log`             | 原arena范围43文件零发现      |    0 |  0.2489 | `89ad8b487e0d3f413e549799a2b062b7435fb52a778e9e79c0989c3292da1b9e` |
+| `source-owned.log`             | 本线23文件零发现             |    0 |  0.2120 | `307a105e72b9f5245e1ce973eab42303e4d24f8b80eecbc4839324b5522b3e9c` |
+| `fixed-original-browser-0.log` | 原浏览器20状态/原输入与检查  |    0 | 25.8532 | `c4b7e0d17c4f8cfd24c54e2c31097e745ce6af2f3eaaa3995f5464fb87e9eea4` |
+| `fixed-targeted-0.log`         | 真实hook与4组局部几何/无碰撞 |    0 | 11.5628 | `b531615a4c1dfd41dc91dc819c298d199b56109a43159cbfa66fa9b30181d89f` |
+| `diff-check.log`               | 无空白错误                   |    0 |  0.2385 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+新失败仅包括原34反例、原不对齐输入修复后仍失败、原错误12秒见证等待超时，以及新回归文件初稿
+的3条超88字符长行；全部原输出保留，修复长行后原规则零发现，零豁免。
+原scene的synthetic rejected asset预期输出及Vite既有大bundle提示保留，没有改警告阈值。
+
+真实Chrome输出在 `fixed-targeted/records.json`：原同席旧回合timer=null/--，真实第4回合12秒，
+e8 overlay在live seq10时正确显示7000ms；暂停后7000ms冻结，恢复及画面追赶保持单调锚定。
+断联冻结状态下，往返seek与重挂载DOM/PNG完全相同，卸载后注入clock无待执行帧。
+
+| 局部测量（time850）      | 1920            | 1024            |
+| ------------------------ | --------------- | --------------- |
+| 来源逻辑client/scroll    | 880 / 880       | 880 / 880       |
+| 变换后来源bounds x       | 624.5–1295.5    | 333.067–690.933 |
+| 变换后来源高度           | 22.875          | 12.200          |
+| 变换后飞牌y范围          | 829.333–890.333 | 442.311–474.844 |
+| 名称overflow/white-space | hidden / nowrap | hidden / nowrap |
+| 与三席实际手牌纸牌相交   | false           | false           |
+
+英文306字符和中文720字符两组均满足上述局部数据；牌型自身client/scroll为57/57，
+始终完整可见。名称完整text/title保留，名称盒右缘不越过牌型盒左缘；来源行高度、飞牌top/bottom
+与短名A逐项比较相同。该结论直接来自局部测量与相交检测，并非页面没有横滚的推断。
+
+已实际打开实看 `lagged-old-turn.png`、`matched-turn.png`、`bounded-english-1920.png`
+和 `bounded-chinese-1024.png`；其余跨宽度对应几何记录与PNG也保留。原20状态浏览器再次通过
+正反seek/重挂载，生产Dealt缺口原样重现。没有把当前旧scene截图当其它视觉线验收。
+
+私有依赖沿用本作者工作区的完整独占副本，额外probe镜像亦完整复制；无外部依赖symlink，
+没有借主仓/审查者/其它作者node_modules。Python另完整复制venv与base解释器/标准库，
+Mach-O动态库及签名只在新私有副本重绑定，所有生成检查使用独占PYTHONHOME和UV环境，
+UV_NO_SYNC/UV_OFFLINE/PYTHONDONTWRITEBYTECODE均开启，editable和PYTHONPATH指向本src。
+HOME/TMP/cache/Chrome profile/构建目录均独占；旧初审目录只读，新截图/日志不覆盖旧证据。
+保护指纹覆盖主仓及review/audio/mascots的依赖、editable和dist，比较时只排除其自然易变cache/
+pycache；不推断其它作者WIP没有自然变化。最终比较记录于 `protection-comparison.json`。
+本次只有自有8576 Vite，所有实例都SIGTERM并wait回收，Chrome context全部关闭。
+8427/PID7471、T31、旧演示终端、真实服务、数据库、ledger、manifest、.env均未操作。
+
+原 hook-browser 是等待错误12秒出现的缺陷见证脚本，其输入/等待断言也保持原样。
+修复后它在原30000ms等待处超时，保留为 `fixed-original-witness-0.log`；这不被改写为绿。
+另存同一原输入的正向 Chrome 接线检查，明确验证旧画面为 --、匹配回合才出现预算，
+以及同回合新seq、暂停、seek与重挂载。
+
+### HUD-R3 仍未解决
+
+默认正式局没有可见 Dealt overlay/after-pause 是独立产品缺口，本次不修复。
+原11ms fixture 只能证明既有显式区间的展开能力，不代表默认生产可见发牌已验收。
+本次复跑生产原输入的 t=0/1/500/1000/1637/1638 仍全为 data-deal-progress=1。
+协调者已另行安排 Arena 新局 opt-in 沿既有 insert_pause after-Dealt 的补卡；
+其后端、时间轴、总时长及接线均不属于本次提交，也未声称已接通。

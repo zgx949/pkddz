@@ -99,9 +99,10 @@ describe("optional live HUD clock", () => {
     rerender({ ...input, live: fresh });
     expect(result.current.turnTimer?.remainingMs).toBe(8000);
     expect(result.current.turnTimer?.maxMs).toBe(12000);
-    fresh.state.turn_id = 2;
+    fresh.state.turn_id = 4;
     fresh.state.budget!.time_left_ms = 120000;
-    rerender({ ...input, live: { ...fresh } });
+    rerender({ ...input, live: { ...fresh },
+      view: hudView(input.view.timeline!, 10798) });
     expect(result.current.turnTimer?.remainingMs).toBe(120000);
     unmount();
     expect(input.clock.frames.size).toBe(0);

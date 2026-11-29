@@ -141,7 +141,25 @@
   text-align: center;
 }
 .hud-last-caption { color: #b2c6b5; font-size: 16px; letter-spacing: .1em; }
-.hud-last-move > div > p { color: #dfd4b3; font-size: 20px; margin: 6px 0 10px; }
+.hud-move-source {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  line-height: 30px;
+  color: #dfd4b3;
+  font-size: 20px;
+  margin: 6px 0 10px !important;
+}
+.hud-move-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-move-pattern { flex: 0 0 auto; white-space: nowrap; }
 .stage-overlay.stage-hud.stage-hud
 .hud-last-move .hud-cards { gap: 0; }
 .stage-overlay.stage-hud.stage-hud
