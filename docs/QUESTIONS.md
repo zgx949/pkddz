@@ -1443,3 +1443,39 @@ SQLite 与 WS 不构成跨资源原子事务，无 store outbox，不承诺进�
 - **B2 仅冻结设计，尚未另授实现：** 在途 `BaseAgent` 驱动由上层 `control_lock` 设 `manual_hold`，cancel 并 await 驱动 Task 收尾，不持工具锁等待；复用既有 `BaseAgent._run_guarded` → `RetryRunner.pause` 与 `PlayerToolBoundary._suspension_seq` 暂停所有权。人工恢复经公开 `BaseAgent.resume()`，允许显式恢复 `ProviderSuspended`，未解 `PricingError`/`UnsafeToolInputError` 仍 fail-closed 拒绝。`agents/*` 继续冻结，此方向尚未接线或验收。
 
 **串行次序与范围：** B1 已合入并明确释放租约 → 中央单一写者单文件登记 Q-026、另经核对合入并释放 → 再请求 B2 精确启动裁定；B2/C 仍须另请精确裁定，不由本登记授权。本轮仅独立分支准备，不授 main 租约；不升 05 版本，不改 05/06、Schema/wire、业务、配置、锁或 PROGRESS，不外推 M4/M5、live、真实模型或付费。
+
+## Q-027 [Serve/Runtime] 原生 exec 例外、未知预算与暂停时钟分域
+
+**状态：阶段 2C 已完成独立复核、架构终审及实际 ff-only 合入，当前 main 为 `cc15a68b280845a2673009e04afcb92a77c9a63a`，唯一 main/报告/PROGRESS 租约已明确释放；本轮仅独立分支登记准备，不授 main 租约。**
+
+**架构来源与日期：** 以下三份完整裁定的 Asia/Shanghai 日期均为 **2026-11-29**：
+
+- 精确补充 Gemini `msg_65a4687e0121`（答 `msg_8581566db323`，2026-11-29T01:48:02Z），归档 `/Users/lefthand/.orca/bots/bot/gemini-phase2-c-second-supplement-ruling.md`。
+- 时钟补充 Gemini `msg_d0f86d28db39`（答 `msg_ebad3fbbbc30`，2026-11-29T02:03:33Z），归档 `/Users/lefthand/.orca/bots/bot/gemini-phase2-c-clock-supplement-ruling.md`。
+- 整卡终审 Gemini `msg_21dec6eb4e5b`（答 `msg_760cd66d5304`，2026-11-29T02:56:36Z），批准精确代码 `4f6b7334fbdef8177a05e72ea7eb5b4c11ba8678`，归档 `/Users/lefthand/.orca/bots/bot/gemini-phase2-c-final-ruling.md`。
+
+**1. 唯一原生 exec 单行 S606 例外。** 仅批准 `src/pkddz/_serve_cli.py` 中唯一的
+`os.execv(sys.executable, arguments)` 调用行，并保留具名理由
+`# noqa: S606 固定解释器，无shell/凭证（Q-027）`。解释器固定为 `sys.executable`，
+不经过 shell；凭证来源仅通过显式 manifest/token 文件路径或环境变量名引用，
+凭证明文绝不进入 argv、URL 或日志。此例外不扩至任何其他调用、函数或文件，
+不新增其他位置的 `noqa`，不放宽 Ruff `S` 规则或 06 标准，不用反射规避检查。
+
+**2. 未知预算仅显式 opt-in。** `build_referee_view` 的 keyword-only 参数及
+`RefereeSnapshot` 末尾字段均为 `allow_unknown_budget: bool = False`，保持既有调用兼容；
+默认仍在已有回合且 `budget is None` 时抛 `ObservationError`，保留 T-12/T-24 拒绝边界。
+仅显式传入 `allow_unknown_budget=True` 且无真实预算时诚实输出 `budget: null`，
+不以 `state.turn.payload.budget` 或其他历史初始值伪造当前余额，其余裁判字段保持完整。
+`referee_store.referee_view` 仅转发该字段；`ServeRuntime.snapshot` 仅查询公开
+`registry.active_budget(game_id)`：已附着活动回合提供真实剩余预算并保持该字段为 False，
+未附着历史终局、预重启 `SUSPENDED` 或其他未附着局显式置 True 并返回 null。
+只读 `GET /referee/games/{id}` 绝不因此调用 `registry.game(gid)` 或新建、附着账户。
+
+**3. 暂停时钟工程注记。** `GameRuntime` 按每局已提交暂停/恢复事实累计暂停偏移，
+暂停期间（含 `TurnResumed`）的 `game_clock_ms` 保持暂停点，恢复后扣除累计暂停时长
+并单调推进；`TurnBudget` 与 `deadline_ms = raw_now + budget.time_left_ms` 继续使用
+真实原始单调时钟，与演出投影分域，不冻结全局时钟、不用演出时钟计算预算。
+
+本登记仅记录以上已批准内部边界，不修改 05/06、Schema/wire、源码、根导出、规则、锁、
+既有报告或 PROGRESS，不外推其他豁免、后卡权限或 M4/M5 完成；正式文档合入仍待协调者
+审阅本轮精确补丁后另授唯一 main 文档租约。
