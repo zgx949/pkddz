@@ -51,17 +51,17 @@ game ID 严格匹配 `/^[\w-]+$/` 后编码，缺失、重复或非法大屏 ID 
 最终源码范围为新增 `web/src/arena/**`、唯一报告和 `routes/App.tsx`；
 无 director/stage/timeline/shared/后端/锁/中央文件修改，无豁免、显式 any 或依赖升级。
 
-| 检查 | 结果 | 秒 | 日志 SHA256 |
-| --- | --- | ---: | --- |
-| 原测试：`npm test -- --run --exclude 'src/arena/**'` | 374/374，exit0 | 16.0838 | `eea615172c27db22b61afc915f62ee66e4f8eaaeaf3bc6e156f535d821991de4` |
-| 最终全量：`npm test -- --run` | 原374 + 新56 = 430/430，exit0 | 18.8324 | `a7a84fab3a6f14aa6475fa20d531e5ade0ab356a171729f7df028aef7a3137a6` |
-| 最终 `npm run typecheck` | exit0 | 见总账 typecheck-final | 见对应日志总账 |
-| `npm run build -- --outDir /tmp/arena-frontend-61/dist --emptyOutDir` | exit0，含 typecheck | 4.5885 | `7abd2f043a091355f8a40b343419b2b902422533ab03f7834aceaad37ce6ccb6` |
-| `npm run gen:types -- --check` | 三产物无改动，exit0 | 0.6861 | `595558b72caba6bd2fca1705b5ac53dfcbe63f4632528e9ed98a8e80d9768958` |
-| `npm run gen:types -- --out-dir /tmp/arena-frontend-61/generated` | 临时重生，exit0 | 0.6029 | `43a27e58d272fc2bebd29d8d14fb9f204211ef21ec4ae60e7a17b0f3b72bb6d3` |
-| 新源码 TS AST/行宽检查 | 29 TS/TSX/CSS 文件，零发现，exit0 | 0.2354 | `56e51fa095d4fbd59bded074d4e6484e257cc988d05425109f21a6ef7663cc7b` |
-| `uv run pytest tests/test_code_rules.py tests/test_layering.py -q` | 原42项通过，exit0 | 3.0032 | `45e00f2cc162072e381af0198bc09a54daa73544fa9cd47b4ed25760a061c4aa` |
-| 隔离 Chrome headless 浏览器 | 几何、控件、只读与回退通过，exit0 | 19.2285 | `e31c786bba2cfd9cc119b93fd75193765d75db1d45481079e0242af118f38ffb` |
+| 检查                                                                  | 结果                              |                     秒 | 日志 SHA256                                                        |
+| --------------------------------------------------------------------- | --------------------------------- | ---------------------: | ------------------------------------------------------------------ |
+| 原测试：`npm test -- --run --exclude 'src/arena/**'`                  | 374/374，exit0                    |                16.0838 | `eea615172c27db22b61afc915f62ee66e4f8eaaeaf3bc6e156f535d821991de4` |
+| 最终全量：`npm test -- --run`                                         | 原374 + 新56 = 430/430，exit0     |                18.8324 | `a7a84fab3a6f14aa6475fa20d531e5ade0ab356a171729f7df028aef7a3137a6` |
+| 最终 `npm run typecheck`                                              | exit0                             | 见总账 typecheck-final | 见对应日志总账                                                     |
+| `npm run build -- --outDir /tmp/arena-frontend-61/dist --emptyOutDir` | exit0，含 typecheck               |                 4.5885 | `7abd2f043a091355f8a40b343419b2b902422533ab03f7834aceaad37ce6ccb6` |
+| `npm run gen:types -- --check`                                        | 三产物无改动，exit0               |                 0.6861 | `595558b72caba6bd2fca1705b5ac53dfcbe63f4632528e9ed98a8e80d9768958` |
+| `npm run gen:types -- --out-dir /tmp/arena-frontend-61/generated`     | 临时重生，exit0                   |                 0.6029 | `43a27e58d272fc2bebd29d8d14fb9f204211ef21ec4ae60e7a17b0f3b72bb6d3` |
+| 新源码 TS AST/行宽检查                                                | 29 TS/TSX/CSS 文件，零发现，exit0 |                 0.2354 | `56e51fa095d4fbd59bded074d4e6484e257cc988d05425109f21a6ef7663cc7b` |
+| `uv run pytest tests/test_code_rules.py tests/test_layering.py -q`    | 原42项通过，exit0                 |                 3.0032 | `45e00f2cc162072e381af0198bc09a54daa73544fa9cd47b4ed25760a061c4aa` |
+| 隔离 Chrome headless 浏览器                                           | 几何、控件、只读与回退通过，exit0 |                19.2285 | `e31c786bba2cfd9cc119b93fd75193765d75db1d45481079e0242af118f38ffb` |
 
 代码检查采用原 T32 的生产函数 ≤40 行、文件 <400 行、88 列、零三目/显式 any
 检查方式，并加参数 ≤5；测试文件也检查行宽、文件长度、三目与显式 any。
@@ -205,19 +205,19 @@ Playwright普通screenshot等待导致的1269ms无字幕截图、CDP过渡帧005
 全部命令完整argv/cwd/exit/elapsed/输出SHA256及UV隔离环境在 `FIX/commands.jsonl`。
 每个日志名称独立，不覆盖前次失败。最终关键命令如下（cwd均为FIX内mirror/web）：
 
-| 命令/入口 | 结果 | 秒 | 输出SHA256 |
-| --- | --- | ---: | --- |
-| 全前端，排除两份临时独立探针文件 | 原430+新增13=443通过 | 15.5403 | `16833c17482d953ea2e19f3d34f6d8f4f7675e3729d51c8be20e532843333898` |
-| 原8探针+额外2边界探针 | 10通过 | 1.8608 | `b628085186db262f4ada87cc06f1aa2ee5054933c8fc748cb7918a9091523773` |
-| npm run typecheck | exit0 | 2.6931 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
-| build + typecheck，outDir仅FIX/dist-result-check | exit0，保留大chunk提示 | 11.4787 | `4ec8a3402339e8a87127c8983a565f321b067144e31b932b81a3bb40bf99bb7b` |
-| gen:types -- --check | exit0 | 0.8506 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
-| gen:types临时重生 | exit0 | 0.7182 | `40943ad81838922151436348126b8fb63c85c9c0168869b44bd7e1adefe12917` |
-| 原生产规范/参数检查 | 35文件零发现，exit0 | 0.2358 | `8a6c9ae5c0b9d4b14401a8fdafc67f221eabc5e91392d332c4f001ab2b2ba094` |
-| 原浏览器在修复后执行 | 旧行为断言exit1（120:9） | 9.0287 | `82a279d86bfe9a986b826e5c8c7af4e7f62a2ded9ccfca6b49c391ff1bfbc00c` |
-| 修正版完整浏览器 | exit0 | 17.0742 | `15488a58186f0b68f5835ab05989a8bb83b1599ad33b8d6ce4b51793376a8872` |
-| 原首屏y边界断言 | exit0 | 0.0608 | `8ba03f4ffec4534fe9379c98e92f5697641428aac89e738daea91e6dbc948853` |
-| 1440/1024四张错误态 | exit0 | 9.9217 | `85a02fbfc5b8e0106d06ee3fbc9c0f7b15a5680d67829979e43a33f92bef1db1` |
+| 命令/入口                                        | 结果                     |      秒 | 输出SHA256                                                         |
+| ------------------------------------------------ | ------------------------ | ------: | ------------------------------------------------------------------ |
+| 全前端，排除两份临时独立探针文件                 | 原430+新增13=443通过     | 15.5403 | `16833c17482d953ea2e19f3d34f6d8f4f7675e3729d51c8be20e532843333898` |
+| 原8探针+额外2边界探针                            | 10通过                   |  1.8608 | `b628085186db262f4ada87cc06f1aa2ee5054933c8fc748cb7918a9091523773` |
+| npm run typecheck                                | exit0                    |  2.6931 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| build + typecheck，outDir仅FIX/dist-result-check | exit0，保留大chunk提示   | 11.4787 | `4ec8a3402339e8a87127c8983a565f321b067144e31b932b81a3bb40bf99bb7b` |
+| gen:types -- --check                             | exit0                    |  0.8506 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| gen:types临时重生                                | exit0                    |  0.7182 | `40943ad81838922151436348126b8fb63c85c9c0168869b44bd7e1adefe12917` |
+| 原生产规范/参数检查                              | 35文件零发现，exit0      |  0.2358 | `8a6c9ae5c0b9d4b14401a8fdafc67f221eabc5e91392d332c4f001ab2b2ba094` |
+| 原浏览器在修复后执行                             | 旧行为断言exit1（120:9） |  9.0287 | `82a279d86bfe9a986b826e5c8c7af4e7f62a2ded9ccfca6b49c391ff1bfbc00c` |
+| 修正版完整浏览器                                 | exit0                    | 17.0742 | `15488a58186f0b68f5835ab05989a8bb83b1599ad33b8d6ce4b51793376a8872` |
+| 原首屏y边界断言                                  | exit0                    |  0.0608 | `8ba03f4ffec4534fe9379c98e92f5697641428aac89e738daea91e6dbc948853` |
+| 1440/1024四张错误态                              | exit0                    |  9.9217 | `85a02fbfc5b8e0106d06ee3fbc9c0f7b15a5680d67829979e43a33f92bef1db1` |
 
 源清单为 `FIX/source-manifest.json`：产品web/src逐字节等于验证镜像，
 原38测试文件（430项）的Git blob与本轮文件相同，原374项亦保留。
@@ -305,20 +305,20 @@ stopped/SUSPENDED旧局、未知费用、预留0.3024576原输入确认：
 
 完整argv/cwd/exit/elapsed/输出SHA256在R1FIX/commands.jsonl，主要结果：
 
-| 日志 | 结果 | 秒 | 输出SHA256 |
-| --- | --- | ---: | --- |
-| targeted.log | 相关29项通过 | 3.3341 | `2674111e472169308654eabff3a9c9f00bd7d61ab18b3e93d9f10fc0fc6007ee` |
-| full-466.log | 466/466，通过一次全前端 | 15.0259 | `830b4fb9a03dd62675bbdf1d0daddfe780a50e90b7f8c9fd2db23d96b4784a17` |
-| typecheck.log | exit0 | 2.5705 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
-| build.log | exit0，独占R1FIX/dist | 4.2607 | `181e0316fbbbce6b1a385559a983b1a994e65edc358484893660c32c76d72ecc` |
-| gen-check.log | exit0 | 0.4783 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
-| gen-temp.log | exit0 | 0.6736 | `b80b70597a48210308bb12f00f110c420a851349ceccf2bd617f062a93e04b7a` |
-| source-rules.log | 37文件零发现，400/40/5/88等原口径 | 0.2428 | `eca66846e8a4ec810486e1b3d05f6a42c1364954b9a05a2be0dc6f69dacaff71` |
-| original-r1.log | 原mock前提反证exit1 | 1.2026 | `16fa12428298074870664813941d757fe60344f80df2b2d05328355cc76eeffa` |
-| classified-r1.log | 仅显式分类的派生项exit0 | 0.9687 | `6a3dedc839903e563b0c7d979a0c396f8f24f5d09c73ea4493d9836c9bc02212` |
-| browser-original-stopped.log | 原客户端停止旧局输入exit0 | 6.1553 | `78b1e0e1e159079df402fd5ac47a380eae9895409c9a4d5ec87adc2acd8581d7` |
-| browser-original-idle.log | 原客户端idle输入exit0 | 3.8995 | `26b5fa0301205b4c8b4e54d2b9cb78ccb59b968799e5de9177742b09d717d8e3` |
-| browser-recovery.log | 显式本地开局及unknown重复保护exit0 | 10.3913 | `ca9ebaa3ceb692ccda31b93d216f5d596c8e411b5c2e662b5604416a079eb995` |
+| 日志                         | 结果                               |      秒 | 输出SHA256                                                         |
+| ---------------------------- | ---------------------------------- | ------: | ------------------------------------------------------------------ |
+| targeted.log                 | 相关29项通过                       |  3.3341 | `2674111e472169308654eabff3a9c9f00bd7d61ab18b3e93d9f10fc0fc6007ee` |
+| full-466.log                 | 466/466，通过一次全前端            | 15.0259 | `830b4fb9a03dd62675bbdf1d0daddfe780a50e90b7f8c9fd2db23d96b4784a17` |
+| typecheck.log                | exit0                              |  2.5705 | `2551f2fc7ae9cd2c1bd4957ea21dd4a245e86e6cd099ae07f6426d4e40793c04` |
+| build.log                    | exit0，独占R1FIX/dist              |  4.2607 | `181e0316fbbbce6b1a385559a983b1a994e65edc358484893660c32c76d72ecc` |
+| gen-check.log                | exit0                              |  0.4783 | `7f49f155eccd67dc7c0cc2426e595f858dfc3384f6f37e4bb5e8e8c7c6acaae5` |
+| gen-temp.log                 | exit0                              |  0.6736 | `b80b70597a48210308bb12f00f110c420a851349ceccf2bd617f062a93e04b7a` |
+| source-rules.log             | 37文件零发现，400/40/5/88等原口径  |  0.2428 | `eca66846e8a4ec810486e1b3d05f6a42c1364954b9a05a2be0dc6f69dacaff71` |
+| original-r1.log              | 原mock前提反证exit1                |  1.2026 | `16fa12428298074870664813941d757fe60344f80df2b2d05328355cc76eeffa` |
+| classified-r1.log            | 仅显式分类的派生项exit0            |  0.9687 | `6a3dedc839903e563b0c7d979a0c396f8f24f5d09c73ea4493d9836c9bc02212` |
+| browser-original-stopped.log | 原客户端停止旧局输入exit0          |  6.1553 | `78b1e0e1e159079df402fd5ac47a380eae9895409c9a4d5ec87adc2acd8581d7` |
+| browser-original-idle.log    | 原客户端idle输入exit0              |  3.8995 | `26b5fa0301205b4c8b4e54d2b9cb78ccb59b968799e5de9177742b09d717d8e3` |
+| browser-recovery.log         | 显式本地开局及unknown重复保护exit0 | 10.3913 | `ca9ebaa3ceb692ccda31b93d216f5d596c8e411b5c2e662b5604416a079eb995` |
 
 最小新headless在1024×768真实渲染：明确拒绝后只读核对、切三席本地、再次显式开始，
 两次POST恰好对应两次点击；通用503连续GET核对后仍禁开始，等待后POST仍一次。
@@ -342,3 +342,91 @@ build输出、后续npm/UV缓存与TMPDIR在R1FIX，未写main dist或共享依�
 三个动态测试端口与临时Chrome均finally收尾，process-cleanup-proof.json实际核验端口关闭。
 未操作22916/8427/T31或用户浏览器，无helper/main/merge/push/PR/真实API/付费/工作区cleanup。
 这是作者最小追加修复，待原独立审定向复验、架构终审及协调者双方真实分支集成。
+
+## 独立复验与架构只读终审（精确 b319bb02；报告准备轮）
+
+本节记录后续终审事实；前文“待复验”“待对齐”等文字保留其原提交时点含义，
+不删除旧结论、失败日志、验收前提更正或隔离事故记录。
+本轮仅整理唯一报告，没有重新运行前端测试、类型检查、build/gen、Python 或浏览器。
+以下测试、截图和规则结论均明确复用既有独立/作者证据，不计作本轮亲跑。
+
+### 最新独立复验归属
+
+最新原审报告为
+`/tmp/arena-frontend-rereview-b319bb0-20261129-154519/review.md`，
+目标精确为 `b319bb02f20e2d791be33ba06de6ce973f774408`，
+父为 `4a05e2bc5b7fd4d909838016960c7e4b0b2199ab`。
+该独立审结论为 F3/R1 关闭，未发现新的可操作阻塞；F1/F2/F4/F5 此前已关闭，
+本次独立审也未重复这些复杂 GUI。该报告本身不授代码 Done/main。
+
+独立审本人亲跑全前端 466/466（44 文件，20.057 秒）、相关 29/29、
+类型/构建/gen 三生成物字节校验与 37 文件源码规范检查；
+本报告准备轮只复用这些结果。原 443 项所在 42 测试文件的 blob 均不变。
+Python 42 项规则/分层也是按输入等价复用最初独立审结果，没有在最新复验或本轮重复全仓运行。
+
+独立审将三类 R1 证据分别保留：原通用 ArenaError(503) mock 仍为 unknown，
+R1 一项原断言在第 38 行 exit1，其余三项过滤跳过；仅补 `'rejected'` 的获批派生 mock
+R1 一项 exit0，其余三项跳过；两份字节一致原客户端 stopped/idle 脚本原输入和断言均 exit0。
+这些结果不相互替代，不把缺少明确拒绝证据的旧 mock 宣称为通过。
+此前 F1 即时 slider≥1800 旧行为断言的红色结果及批准更正也继续保留，不补写未执行步骤通过。
+
+独立审的 stopped/idle × 固定费用拒绝/通用 unknown 共四组原生客户端检查均通过：
+固定拒绝在再次显式点击前 POST 仍为一次，点击后三席本地新局 POST 总数才为二；
+通用 Resource unavailable 经连续 GET 核对与等待后仍禁开始，POST 保持一次。
+独立审实际查看六张 1024 截图，错误、核对按钮、费用/预留与核心控制在首屏。
+本轮只复用其 `native-four-cases.log`、`recovery-four-cases/` 与对应记录，没有重跑 GUI。
+
+该独立审只读核对后端精确 `d1c7c3f50c87557baeda9cc734e04d776405cbb9`：
+会话锁内费用 blocked 窄拒绝发生于生成 game_id、ledger/facts/launch 之前，
+API 仅捕获窄信号返回固定 503 JSON，前后端消费者源码契约等价。
+独立审未运行后端测试，也未据此冒领双方实际 ASGI/浏览器集成；
+前文提交时“待后台对齐”仍属历史记录，实际运行集成另由协调者完成。
+
+### 初审隔离事故及修复归属继续保留
+
+最初独立审曾借用 main `.venv` 和作者 Node 依赖运行：
+未设置 UV_NO_SYNC 的间接 gen 将 main 中 pkddz editable 映射指向独立审 `/tmp` 镜像，
+Vite 临时编译另触及作者 `web/node_modules/.vite-temp` 空目录 mtime。
+这是独立审执行隔离失误，不是产品缺陷；tracked clean 不能撤销这些环境写入，
+首次 uv 未锁 offline 也不能补称全过程绝对无依赖解析外网流量。
+原事故、原镜像与原日志继续按
+`/tmp/arena-frontend-independent-df7d2b2-20261129-142246/review.md`
+及其 `environment-incident.json`、`borrowed-node-cache-metadata.json` 记账。
+
+恢复 main editable 映射由协调者离线处理，不是作者或本轮执行：
+回执 `/tmp/arena-frontend-rereview-4a05e2b-20261129-151642/main-repair-receipt.json`
+记录仅以 `--no-deps` 离线重装本地 editable 包，来源恢复为
+`/Users/lefthand/pkddz`，当时 main 为 ffab94a4、tracked clean、无服务重启。
+后续独立审使用完整自有副本并核对保护指纹，未以新 clean 掩盖初审事故。
+本轮不更改、删除或“清理”任何旧审镜像、依赖环境、回执或用户服务。
+
+### 架构终审结论与当前有限交付边界
+
+Gemini 整卡只读终审 `msg_db6bb4900ab6`，完整归档于
+`/Users/lefthand/.orca/bots/bot/gemini-arena-frontend-final-ruling.md`：
+已只读通读精确 b319bb02 的 App 与全部 19 份 Arena TS/TSX 生产文件及最新独立复验报告，
+批准该精确前端作为“Arena 极简中文首页与只读大屏（fakeAPI 独立闭环）”进入串行合入队列。
+架构侧未亲跑测试或浏览器，其结论归属是只读源码与证据终审，不能冒称独立实测。
+
+架构要求全部 38 个批准代码/测试/fixture 的 mode/blob 与 b319bb02 逐项相等。
+本轮只准备唯一报告，不持 main 租约，不跟随 main/rebase，不写 PROGRESS，
+不记录尚未发生的前端合入，不转授另一 worker 的后端 main 租约。
+后端 main 若在外部前进，只在仓外回执作只读记账，不更新本分支代码。
+
+`gemini-arena-report-format-ruling.md` 另批准仅对本卡新报告作锁内
+Prettier 3.10.1 纯机械排版，并追加真实终审归属；不得删改任何旧语义、数字、命令路径、
+hash、红色失败或事故归属。本轮原 b319 报告 Git blob、原件副本、原 `--check` exit1
+及纯格式 diff 均独立留档，追加事实另存，不覆盖原输入或旧日志。
+
+本轮回执与完整 argv/cwd/exit/elapsed/hash、原件/格式/追加分列 diff、语法树内容核验、
+38 文件 mode/blob 及其它全部 tracked 字节保护，位于
+`/tmp/arena-frontend-report-prep-b319-20261129-160113/receipt.md`
+和同目录 `receipt.json`、`commands.jsonl`。
+格式化后的旧报告前缀必须精确等于单独对原件运行 Prettier 的确定输出；
+整篇报告 `--check` 与 `git diff --check` 是本轮亲跑文档检查，测试结果均为复用。
+
+当前有限闭环仍是本机 fakeAPI 前端验收，不代表真实后端已联通或真实 DeepSeek 已成功。
+等待后端先序整合并明确释放租约后，由协调者另授前端唯一 main 整合任务；
+两线合入并释放租约后，实际同源 ASGI/浏览器联合烟验、型号可用性与
+单局 $0.50 / 总计 $2.00 封顶的真实 DeepSeek 一局仍由集成项负责。
+本轮没有模型/API/key/env/费用、用户 22916/8427/T31 操作、helper、push/PR 或工作区 cleanup。
