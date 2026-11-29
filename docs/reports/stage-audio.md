@@ -351,3 +351,29 @@ argv/cwd/exit/elapsed/日志哈希、私有依赖与解释器加载证明、原�
 
 **未主观试听，尚未接入生产页面，尚未完成生产音画端到端验收。** 统一挂载、真实角色
 媒体与联合运行验收仍属事项 71；本轮没有切换演示服务或调用真实付费模型。
+
+### 已发生的合入与双侧门禁事实
+
+2026-11-29 已在实际 `/Users/lefthand/pkddz` 从 clean `7dbae262` 执行真实
+`git merge --ff-only 137f7752c4e7105710dbb823f7fb6e1ab9898b25`，正常保留两笔作者
+提交及追加文档提交，没有 rebase、amend、reset 或 squash。第一次快进后作者分支与
+实际 main 均 clean、同 SHA/tree；完整 argv/stdout/exit/elapsed/父链见仓外回执。
+
+该候选在作者实际源码和合后实际 main 源码各亲跑 52 文件 / **557 项**（466+91），
+原 49 测试文件的 537 项断言逐字节保留；双侧真实 typecheck、含 tsc 的外置 build、
+gen:types --check 及私有临时再生、24 文件源码规则、报告整篇格式与 diff 均通过。
+三生成物与 7d/0e/工作树/临时再生一致。PROGRESS 旧整篇 Prettier exit1 原日志保留，
+新增唯一事实行另配标准表头做独占片段 check0 且 ignored=false，不借此声称旧整篇变绿。
+
+本轮完整物理复制 node_modules、Python 框架/stdlib/site-packages 与私有 venv，两个
+Mach-O 启动器在副本内重绑定并签名；直接及 uv 实际运行的 DYLD images、prefix、
+stdlib、site-packages、PYTHONPATH 已核对，pkddz 绑定每侧真实源码，无 install/sync。
+真实 npm 脚本通过私有 script-shell 优先执行私有工具；冻结源码导入与投影子进程仍可能
+只读实际仓库的依赖，保护清单核对这些路径没有写入。冻结投影测试的精确 mkdir/mkdtemp
+缓存前缀通过已批准仓外 preload 重定向到本轮私有完整依赖的 .cache，未改测试、tsc
+命令或 30000/60000/65000 ms 时限。HOME/TMP/npm/Vite/cache 与构建产物全部独占。
+
+本段与 PROGRESS 新行采用普通文档提交；最终候选和再次 ff-only 后实际 main 的同一
+精确 SHA/tree、再次双侧 557 与全部门禁、源码/产物全文件哈希、保护/clean 结果记在
+仓外 receipt，避免为自引用最终 SHA 改写已提交报告。本轮没有覆盖任何旧 web/dist、
+切换当前演示服务或接入生产页面，统一挂载与生产音画联合验收仍待事项 71。
