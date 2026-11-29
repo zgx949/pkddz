@@ -9,6 +9,22 @@ import { timeline } from "./test-support";
 
 afterEach(cleanup);
 describe("fixed audible Arena transport", () => {
+  it.each(["clone", "extension"])("keeps frame elapsed across %s polls", (kind) => {
+    let now = 0;
+    const player = new ArenaPlayback(() => now);
+    player.audioSync(true); player.accept(audioTimeline());
+    now = 90; player.tick();
+    expect(player.getSnapshot().time).toBe(90);
+    const incoming = audioTimeline();
+    if (kind === "extension") {
+      incoming.duration_ms += 1000;
+      incoming.clips.find((clip) => clip.track === "overlay")!.duration_ms += 1000;
+    }
+    now = 100; player.accept(incoming);
+    now = 110; player.tick();
+    expect(player.getSnapshot().time).toBe(110);
+    expect(player.getSnapshot().seekCommandId).toBe(0);
+  });
   it.each([0.5, 1, 2, 4])("keeps source offsets and picture at %sx", async (rate) => {
     const h = audioHarness();
     act(() => h.player.speed(rate));

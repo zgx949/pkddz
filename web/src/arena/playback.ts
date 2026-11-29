@@ -39,12 +39,13 @@ export class ArenaPlayback {
       this.listeners.delete(listener);
     };
   };
-  private draw(patch: Partial<ArenaPlaybackState>): void {
+  private draw(patch: Partial<ArenaPlaybackState>,
+    options: { preserveClock?: boolean } = {}): void {
     const next = { ...this.snapshot, ...patch };
     if (next.timeline) next.state = evaluate(next.timeline, next.time);
     if (next.mode === "live" && next.state) this.progress.observe(next.state);
     next.presentationRate = this.effectiveRate(next);
-    this.updatedAt = this.now();
+    if (!options.preserveClock) this.updatedAt = this.now();
     this.snapshot = next;
     this.listeners.forEach((listener) => listener());
   }
@@ -60,7 +61,11 @@ export class ArenaPlayback {
     let time = Math.min(current.time, timeline.duration_ms);
     if (current.mode === "live" && !this.synchronizedAudio)
       time = this.progress.position(timeline);
-    this.draw({ timeline, time });
+    // A read must not discard the fraction since the last audible frame.
+    const preserveClock = this.synchronizedAudio && current.playing
+      && time === current.time && time < (current.timeline?.duration_ms ?? 0)
+      && timeline.rev === current.timeline?.rev;
+    this.draw({ timeline, time }, { preserveClock });
   };
   follow = (): void => {
     this.followPosition(this.snapshot.seekCommandId + 1);
