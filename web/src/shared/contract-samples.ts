@@ -678,3 +678,3641 @@ export const overlayExamples = [
     ]
   }
 ] satisfies Timeline[];
+
+import type { ShowmatchTimeline, ShowmatchLive, ShowmatchStatus, ShowmatchServiceStatus } from "./types";
+
+export const showmatch_initial = {
+  "duration_ms": 1100,
+  "format": "pkddz-showmatch-timeline/v1",
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "rev": 1,
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "segments": [
+    {
+      "clips": [
+        {
+          "duration_ms": 200,
+          "id": "b0:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              0,
+              0,
+              0
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "",
+              "",
+              ""
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": null,
+            "rob_count": 0,
+            "status": "CREATED"
+          },
+          "source": {
+            "seq": 0,
+            "stream": "bid"
+          },
+          "start_ms": 0,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b1:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 1,
+            "stream": "bid"
+          },
+          "start_ms": 200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b2:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 2,
+            "stream": "bid"
+          },
+          "start_ms": 800,
+          "track": "bid.overlay"
+        }
+      ],
+      "duration_ms": 1100,
+      "kind": "bid",
+      "start_ms": 0
+    }
+  ]
+} satisfies ShowmatchTimeline;
+
+export const showmatch_locked = {
+  "duration_ms": 5200,
+  "format": "pkddz-showmatch-timeline/v1",
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "rev": 1,
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "segments": [
+    {
+      "clips": [
+        {
+          "duration_ms": 200,
+          "id": "b0:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              0,
+              0,
+              0
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "",
+              "",
+              ""
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": null,
+            "rob_count": 0,
+            "status": "CREATED"
+          },
+          "source": {
+            "seq": 0,
+            "stream": "bid"
+          },
+          "start_ms": 0,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b1:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 1,
+            "stream": "bid"
+          },
+          "start_ms": 200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b2:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 2,
+            "stream": "bid"
+          },
+          "start_ms": 800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:action",
+          "payload": {
+            "action": "call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b5:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 5,
+            "stream": "bid"
+          },
+          "start_ms": 1700,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b8:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 8,
+            "stream": "bid"
+          },
+          "start_ms": 2600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:action",
+          "payload": {
+            "action": "no_rob",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b11:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 11,
+            "stream": "bid"
+          },
+          "start_ms": 3500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": "reclaim",
+            "rob_count": 2,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 800,
+          "id": "b14:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": "382",
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": 1,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": null,
+            "rob_count": 2,
+            "status": "LOCKED"
+          },
+          "source": {
+            "seq": 14,
+            "stream": "bid"
+          },
+          "start_ms": 4400,
+          "track": "bid.overlay"
+        }
+      ],
+      "duration_ms": 5200,
+      "kind": "bid",
+      "start_ms": 0
+    }
+  ]
+} satisfies ShowmatchTimeline;
+
+export const showmatch_prepared = {
+  "duration_ms": 5200,
+  "format": "pkddz-showmatch-timeline/v1",
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "rev": 1,
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "segments": [
+    {
+      "clips": [
+        {
+          "duration_ms": 200,
+          "id": "b0:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              0,
+              0,
+              0
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "",
+              "",
+              ""
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": null,
+            "rob_count": 0,
+            "status": "CREATED"
+          },
+          "source": {
+            "seq": 0,
+            "stream": "bid"
+          },
+          "start_ms": 0,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b1:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 1,
+            "stream": "bid"
+          },
+          "start_ms": 200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b2:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 2,
+            "stream": "bid"
+          },
+          "start_ms": 800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:action",
+          "payload": {
+            "action": "call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b5:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 5,
+            "stream": "bid"
+          },
+          "start_ms": 1700,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b8:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 8,
+            "stream": "bid"
+          },
+          "start_ms": 2600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:action",
+          "payload": {
+            "action": "no_rob",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b11:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 11,
+            "stream": "bid"
+          },
+          "start_ms": 3500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": "reclaim",
+            "rob_count": 2,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 800,
+          "id": "b14:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": "382",
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": 1,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": null,
+            "rob_count": 2,
+            "status": "LOCKED"
+          },
+          "source": {
+            "seq": 14,
+            "stream": "bid"
+          },
+          "start_ms": 4400,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 0,
+          "id": "b15:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": "382",
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": 1,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": null,
+            "rob_count": 2,
+            "status": "LOCKED"
+          },
+          "source": {
+            "seq": 15,
+            "stream": "bid"
+          },
+          "start_ms": 5200,
+          "track": "bid.overlay"
+        }
+      ],
+      "duration_ms": 5200,
+      "kind": "bid",
+      "start_ms": 0
+    }
+  ]
+} satisfies ShowmatchTimeline;
+
+export const showmatch_stopped = {
+  "duration_ms": 11300,
+  "format": "pkddz-showmatch-timeline/v1",
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "rev": 1,
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "segments": [
+    {
+      "clips": [
+        {
+          "duration_ms": 200,
+          "id": "b0:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              0,
+              0,
+              0
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "",
+              "",
+              ""
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": null,
+            "rob_count": 0,
+            "status": "CREATED"
+          },
+          "source": {
+            "seq": 0,
+            "stream": "bid"
+          },
+          "start_ms": 0,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b1:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 1,
+            "stream": "bid"
+          },
+          "start_ms": 200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b2:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 2,
+            "stream": "bid"
+          },
+          "start_ms": 800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b5:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 5,
+            "stream": "bid"
+          },
+          "start_ms": 1700,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b8:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 8,
+            "stream": "bid"
+          },
+          "start_ms": 2600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 400,
+          "id": "b11:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 11,
+            "stream": "bid"
+          },
+          "start_ms": 3500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b12:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 3,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 12,
+            "stream": "bid"
+          },
+          "start_ms": 3900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b13:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 4,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 4500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b15:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 15,
+            "stream": "bid"
+          },
+          "start_ms": 4800,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b15:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 4,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 15,
+            "stream": "bid"
+          },
+          "start_ms": 4800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b16:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 5,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 16,
+            "stream": "bid"
+          },
+          "start_ms": 5400,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b18:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 18,
+            "stream": "bid"
+          },
+          "start_ms": 5700,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b18:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 5,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 18,
+            "stream": "bid"
+          },
+          "start_ms": 5700,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b19:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 6,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 19,
+            "stream": "bid"
+          },
+          "start_ms": 6300,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b21:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 21,
+            "stream": "bid"
+          },
+          "start_ms": 6600,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b21:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 6,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 21,
+            "stream": "bid"
+          },
+          "start_ms": 6600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 400,
+          "id": "b22:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 1,
+            "decision_id": 6,
+            "hands": [
+              "344566789TJKAA22D",
+              "34567889TTQQKKAA2",
+              "355677899TJJJQQKX"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 22,
+            "stream": "bid"
+          },
+          "start_ms": 7200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b23:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 6,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 23,
+            "stream": "bid"
+          },
+          "start_ms": 7600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b24:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 7,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 24,
+            "stream": "bid"
+          },
+          "start_ms": 8200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b26:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 26,
+            "stream": "bid"
+          },
+          "start_ms": 8500,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b26:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 7,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 26,
+            "stream": "bid"
+          },
+          "start_ms": 8500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b27:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 8,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 0
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 27,
+            "stream": "bid"
+          },
+          "start_ms": 9100,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b29:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 29,
+            "stream": "bid"
+          },
+          "start_ms": 9400,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b29:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 8,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 29,
+            "stream": "bid"
+          },
+          "start_ms": 9400,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b30:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 9,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 1
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 30,
+            "stream": "bid"
+          },
+          "start_ms": 10000,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b32:action",
+          "payload": {
+            "action": "no_call",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 32,
+            "stream": "bid"
+          },
+          "start_ms": 10300,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b32:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 9,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 32,
+            "stream": "bid"
+          },
+          "start_ms": 10300,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 400,
+          "id": "b33:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 9,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 33,
+            "stream": "bid"
+          },
+          "start_ms": 10900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 0,
+          "id": "b34:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 2,
+            "decision_id": 9,
+            "hands": [
+              "3345689TJJJQKKA22",
+              "34556677889TQ22XD",
+              "34577899TTJQKKAAA"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_call",
+              "physical_seat": 2
+            },
+            "phase": null,
+            "rob_count": 0,
+            "status": "STOPPED"
+          },
+          "source": {
+            "seq": 34,
+            "stream": "bid"
+          },
+          "start_ms": 11300,
+          "track": "bid.overlay"
+        }
+      ],
+      "duration_ms": 11300,
+      "kind": "bid",
+      "start_ms": 0
+    }
+  ]
+} satisfies ShowmatchTimeline;
+
+export const showmatch_timeline = {
+  "duration_ms": 5200,
+  "format": "pkddz-showmatch-timeline/v1",
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "rev": 1,
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "segments": [
+    {
+      "clips": [
+        {
+          "duration_ms": 200,
+          "id": "b0:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              0,
+              0,
+              0
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "",
+              "",
+              ""
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": null,
+            "rob_count": 0,
+            "status": "CREATED"
+          },
+          "source": {
+            "seq": 0,
+            "stream": "bid"
+          },
+          "start_ms": 0,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b1:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 0,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 1,
+            "stream": "bid"
+          },
+          "start_ms": 200,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b2:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": null,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": null,
+            "phase": "call",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 2,
+            "stream": "bid"
+          },
+          "start_ms": 800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:action",
+          "payload": {
+            "action": "call",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b4:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 1,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 4,
+            "stream": "bid"
+          },
+          "start_ms": 1100,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b5:overlay",
+          "payload": {
+            "actor_seat": 2,
+            "bid_multiplier": 1,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "phase": "rob",
+            "rob_count": 0,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 5,
+            "stream": "bid"
+          },
+          "start_ms": 1700,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 2
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b7:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 2,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 7,
+            "stream": "bid"
+          },
+          "start_ms": 2000,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b8:overlay",
+          "payload": {
+            "actor_seat": 0,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "phase": "rob",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 8,
+            "stream": "bid"
+          },
+          "start_ms": 2600,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:action",
+          "payload": {
+            "action": "no_rob",
+            "physical_seat": 0
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b10:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 3,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 10,
+            "stream": "bid"
+          },
+          "start_ms": 2900,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 300,
+          "id": "b11:overlay",
+          "payload": {
+            "actor_seat": 1,
+            "bid_multiplier": 2,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 2,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "phase": "reclaim",
+            "rob_count": 1,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 11,
+            "stream": "bid"
+          },
+          "start_ms": 3500,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:action",
+          "payload": {
+            "action": "rob",
+            "physical_seat": 1
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.action"
+        },
+        {
+          "duration_ms": 600,
+          "id": "b13:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": null,
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": null,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": "reclaim",
+            "rob_count": 2,
+            "status": "ACTIVE"
+          },
+          "source": {
+            "seq": 13,
+            "stream": "bid"
+          },
+          "start_ms": 3800,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 800,
+          "id": "b14:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": "382",
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": 1,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": null,
+            "rob_count": 2,
+            "status": "LOCKED"
+          },
+          "source": {
+            "seq": 14,
+            "stream": "bid"
+          },
+          "start_ms": 4400,
+          "track": "bid.overlay"
+        },
+        {
+          "duration_ms": 0,
+          "id": "b16:overlay",
+          "payload": {
+            "actor_seat": null,
+            "bid_multiplier": 4,
+            "bottom_cards": "382",
+            "bottom_count": 3,
+            "candidate_seat": 1,
+            "cards_left": [
+              17,
+              17,
+              17
+            ],
+            "deal_attempt": 0,
+            "decision_id": 4,
+            "hands": [
+              "3444566789JJQQAA2",
+              "3455667799TTJKKA2",
+              "357889TTJQQKKA2XD"
+            ],
+            "landlord_physical_seat": 1,
+            "last_bid": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "phase": null,
+            "rob_count": 2,
+            "status": "PLAYING"
+          },
+          "source": {
+            "seq": 16,
+            "stream": "bid"
+          },
+          "start_ms": 5200,
+          "track": "bid.overlay"
+        }
+      ],
+      "duration_ms": 5200,
+      "kind": "bid",
+      "start_ms": 0
+    },
+    {
+      "duration_ms": 0,
+      "engine_to_physical": [
+        1,
+        2,
+        0
+      ],
+      "kind": "play",
+      "start_ms": 5200,
+      "timeline": {
+        "clips": [
+          {
+            "duration_ms": 0,
+            "event_seq": 1,
+            "id": "e1:camera",
+            "payload": {
+              "preset": "top",
+              "transition_ms": 300
+            },
+            "start_ms": 0,
+            "track": "camera"
+          },
+          {
+            "duration_ms": 0,
+            "event_seq": 1,
+            "id": "e1:overlay",
+            "payload": {
+              "cards_left": {
+                "0": 20,
+                "1": 17,
+                "2": 17
+              },
+              "hands": {
+                "0": "334556677899TTJKKA22",
+                "1": "357889TTJQQKKA2XD",
+                "2": "3444566789JJQQAA2"
+              },
+              "landlord_seat": 0,
+              "last_move": null,
+              "scores": [
+                0,
+                0,
+                0
+              ],
+              "seat": null,
+              "status": "DEALT",
+              "turn_id": null
+            },
+            "start_ms": 0,
+            "track": "overlay"
+          }
+        ],
+        "duration_ms": 0,
+        "game_id": "showmatch-s3-sample",
+        "markers": [],
+        "rev": 1,
+        "seats": [
+          {
+            "agent_id": "sample-p1",
+            "character": "local",
+            "display_name": "greedy_bot",
+            "seat": 0,
+            "voice": ""
+          },
+          {
+            "agent_id": "sample-p2",
+            "character": "local",
+            "display_name": "random_bot",
+            "seat": 1,
+            "voice": ""
+          },
+          {
+            "agent_id": "sample-p0",
+            "character": "local",
+            "display_name": "deepseek",
+            "seat": 2,
+            "voice": ""
+          }
+        ]
+      }
+    }
+  ]
+} satisfies ShowmatchTimeline;
+
+export const showmatch_live = {
+  "bid_view": {
+    "actor_seat": null,
+    "bid_multiplier": 4,
+    "bottom_cards": "382",
+    "bottom_count": 3,
+    "candidate_seat": 1,
+    "cards_left": [
+      17,
+      17,
+      17
+    ],
+    "deal_attempt": 0,
+    "decision_id": 4,
+    "hands": [
+      "3444566789JJQQAA2",
+      "3455667799TTJKKA2",
+      "357889TTJQQKKA2XD"
+    ],
+    "landlord_physical_seat": 1,
+    "last_bid": {
+      "action": "rob",
+      "physical_seat": 1
+    },
+    "phase": null,
+    "rob_count": 2,
+    "status": "PLAYING"
+  },
+  "calls": 0,
+  "cost_usd": "0",
+  "cursor": {
+    "engine_seq": 1,
+    "journal_seq": 16
+  },
+  "engine_to_physical": [
+    1,
+    2,
+    0
+  ],
+  "error": null,
+  "format": "pkddz-showmatch-live/v1",
+  "game_cap_usd": "1",
+  "game_id": "showmatch-s3-sample",
+  "landlord_physical_seat": 1,
+  "mode_id": "happy-call-rob/v1",
+  "phase": "play",
+  "play_view": null,
+  "reserved_usd": "0",
+  "roster": [
+    {
+      "actor_kind": "bot",
+      "display_name": "deepseek",
+      "model_id": null,
+      "participant_id": "sample-p0",
+      "physical_seat": 0,
+      "provider": "deepseek"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "greedy_bot",
+      "model_id": null,
+      "participant_id": "sample-p1",
+      "physical_seat": 1,
+      "provider": "greedy_bot"
+    },
+    {
+      "actor_kind": "bot",
+      "display_name": "random_bot",
+      "model_id": null,
+      "participant_id": "sample-p2",
+      "physical_seat": 2,
+      "provider": "random_bot"
+    }
+  ],
+  "spending_blocked": false,
+  "spent_usd": "0",
+  "status": "running",
+  "thinking_physical_seat": null,
+  "timeline": {
+    "duration_ms": 5200,
+    "format": "pkddz-showmatch-timeline/v1",
+    "game_id": "showmatch-s3-sample",
+    "mode_id": "happy-call-rob/v1",
+    "rev": 1,
+    "roster": [
+      {
+        "actor_kind": "bot",
+        "display_name": "deepseek",
+        "model_id": null,
+        "participant_id": "sample-p0",
+        "physical_seat": 0,
+        "provider": "deepseek"
+      },
+      {
+        "actor_kind": "bot",
+        "display_name": "greedy_bot",
+        "model_id": null,
+        "participant_id": "sample-p1",
+        "physical_seat": 1,
+        "provider": "greedy_bot"
+      },
+      {
+        "actor_kind": "bot",
+        "display_name": "random_bot",
+        "model_id": null,
+        "participant_id": "sample-p2",
+        "physical_seat": 2,
+        "provider": "random_bot"
+      }
+    ],
+    "segments": [
+      {
+        "clips": [
+          {
+            "duration_ms": 200,
+            "id": "b0:overlay",
+            "payload": {
+              "actor_seat": null,
+              "bid_multiplier": 1,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": null,
+              "cards_left": [
+                0,
+                0,
+                0
+              ],
+              "deal_attempt": 0,
+              "decision_id": 0,
+              "hands": [
+                "",
+                "",
+                ""
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": null,
+              "phase": null,
+              "rob_count": 0,
+              "status": "CREATED"
+            },
+            "source": {
+              "seq": 0,
+              "stream": "bid"
+            },
+            "start_ms": 0,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b1:overlay",
+            "payload": {
+              "actor_seat": 1,
+              "bid_multiplier": 1,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": null,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 0,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": null,
+              "phase": "call",
+              "rob_count": 0,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 1,
+              "stream": "bid"
+            },
+            "start_ms": 200,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 300,
+            "id": "b2:overlay",
+            "payload": {
+              "actor_seat": 1,
+              "bid_multiplier": 1,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": null,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 1,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": null,
+              "phase": "call",
+              "rob_count": 0,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 2,
+              "stream": "bid"
+            },
+            "start_ms": 800,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b4:action",
+            "payload": {
+              "action": "call",
+              "physical_seat": 1
+            },
+            "source": {
+              "seq": 4,
+              "stream": "bid"
+            },
+            "start_ms": 1100,
+            "track": "bid.action"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b4:overlay",
+            "payload": {
+              "actor_seat": 2,
+              "bid_multiplier": 1,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 1,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 1,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "call",
+                "physical_seat": 1
+              },
+              "phase": "rob",
+              "rob_count": 0,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 4,
+              "stream": "bid"
+            },
+            "start_ms": 1100,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 300,
+            "id": "b5:overlay",
+            "payload": {
+              "actor_seat": 2,
+              "bid_multiplier": 1,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 1,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 2,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "call",
+                "physical_seat": 1
+              },
+              "phase": "rob",
+              "rob_count": 0,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 5,
+              "stream": "bid"
+            },
+            "start_ms": 1700,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b7:action",
+            "payload": {
+              "action": "rob",
+              "physical_seat": 2
+            },
+            "source": {
+              "seq": 7,
+              "stream": "bid"
+            },
+            "start_ms": 2000,
+            "track": "bid.action"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b7:overlay",
+            "payload": {
+              "actor_seat": 0,
+              "bid_multiplier": 2,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 2,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 2,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "rob",
+                "physical_seat": 2
+              },
+              "phase": "rob",
+              "rob_count": 1,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 7,
+              "stream": "bid"
+            },
+            "start_ms": 2000,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 300,
+            "id": "b8:overlay",
+            "payload": {
+              "actor_seat": 0,
+              "bid_multiplier": 2,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 2,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 3,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "rob",
+                "physical_seat": 2
+              },
+              "phase": "rob",
+              "rob_count": 1,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 8,
+              "stream": "bid"
+            },
+            "start_ms": 2600,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b10:action",
+            "payload": {
+              "action": "no_rob",
+              "physical_seat": 0
+            },
+            "source": {
+              "seq": 10,
+              "stream": "bid"
+            },
+            "start_ms": 2900,
+            "track": "bid.action"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b10:overlay",
+            "payload": {
+              "actor_seat": 1,
+              "bid_multiplier": 2,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 2,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 3,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "no_rob",
+                "physical_seat": 0
+              },
+              "phase": "reclaim",
+              "rob_count": 1,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 10,
+              "stream": "bid"
+            },
+            "start_ms": 2900,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 300,
+            "id": "b11:overlay",
+            "payload": {
+              "actor_seat": 1,
+              "bid_multiplier": 2,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 2,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 4,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "no_rob",
+                "physical_seat": 0
+              },
+              "phase": "reclaim",
+              "rob_count": 1,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 11,
+              "stream": "bid"
+            },
+            "start_ms": 3500,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b13:action",
+            "payload": {
+              "action": "rob",
+              "physical_seat": 1
+            },
+            "source": {
+              "seq": 13,
+              "stream": "bid"
+            },
+            "start_ms": 3800,
+            "track": "bid.action"
+          },
+          {
+            "duration_ms": 600,
+            "id": "b13:overlay",
+            "payload": {
+              "actor_seat": null,
+              "bid_multiplier": 4,
+              "bottom_cards": null,
+              "bottom_count": 3,
+              "candidate_seat": 1,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 4,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": null,
+              "last_bid": {
+                "action": "rob",
+                "physical_seat": 1
+              },
+              "phase": "reclaim",
+              "rob_count": 2,
+              "status": "ACTIVE"
+            },
+            "source": {
+              "seq": 13,
+              "stream": "bid"
+            },
+            "start_ms": 3800,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 800,
+            "id": "b14:overlay",
+            "payload": {
+              "actor_seat": null,
+              "bid_multiplier": 4,
+              "bottom_cards": "382",
+              "bottom_count": 3,
+              "candidate_seat": 1,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 4,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": 1,
+              "last_bid": {
+                "action": "rob",
+                "physical_seat": 1
+              },
+              "phase": null,
+              "rob_count": 2,
+              "status": "LOCKED"
+            },
+            "source": {
+              "seq": 14,
+              "stream": "bid"
+            },
+            "start_ms": 4400,
+            "track": "bid.overlay"
+          },
+          {
+            "duration_ms": 0,
+            "id": "b16:overlay",
+            "payload": {
+              "actor_seat": null,
+              "bid_multiplier": 4,
+              "bottom_cards": "382",
+              "bottom_count": 3,
+              "candidate_seat": 1,
+              "cards_left": [
+                17,
+                17,
+                17
+              ],
+              "deal_attempt": 0,
+              "decision_id": 4,
+              "hands": [
+                "3444566789JJQQAA2",
+                "3455667799TTJKKA2",
+                "357889TTJQQKKA2XD"
+              ],
+              "landlord_physical_seat": 1,
+              "last_bid": {
+                "action": "rob",
+                "physical_seat": 1
+              },
+              "phase": null,
+              "rob_count": 2,
+              "status": "PLAYING"
+            },
+            "source": {
+              "seq": 16,
+              "stream": "bid"
+            },
+            "start_ms": 5200,
+            "track": "bid.overlay"
+          }
+        ],
+        "duration_ms": 5200,
+        "kind": "bid",
+        "start_ms": 0
+      },
+      {
+        "duration_ms": 0,
+        "engine_to_physical": [
+          1,
+          2,
+          0
+        ],
+        "kind": "play",
+        "start_ms": 5200,
+        "timeline": {
+          "clips": [
+            {
+              "duration_ms": 0,
+              "event_seq": 1,
+              "id": "e1:camera",
+              "payload": {
+                "preset": "top",
+                "transition_ms": 300
+              },
+              "start_ms": 0,
+              "track": "camera"
+            },
+            {
+              "duration_ms": 0,
+              "event_seq": 1,
+              "id": "e1:overlay",
+              "payload": {
+                "cards_left": {
+                  "0": 20,
+                  "1": 17,
+                  "2": 17
+                },
+                "hands": {
+                  "0": "334556677899TTJKKA22",
+                  "1": "357889TTJQQKKA2XD",
+                  "2": "3444566789JJQQAA2"
+                },
+                "landlord_seat": 0,
+                "last_move": null,
+                "scores": [
+                  0,
+                  0,
+                  0
+                ],
+                "seat": null,
+                "status": "DEALT",
+                "turn_id": null
+              },
+              "start_ms": 0,
+              "track": "overlay"
+            }
+          ],
+          "duration_ms": 0,
+          "game_id": "showmatch-s3-sample",
+          "markers": [],
+          "rev": 1,
+          "seats": [
+            {
+              "agent_id": "sample-p1",
+              "character": "local",
+              "display_name": "greedy_bot",
+              "seat": 0,
+              "voice": ""
+            },
+            {
+              "agent_id": "sample-p2",
+              "character": "local",
+              "display_name": "random_bot",
+              "seat": 1,
+              "voice": ""
+            },
+            {
+              "agent_id": "sample-p0",
+              "character": "local",
+              "display_name": "deepseek",
+              "seat": 2,
+              "voice": ""
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "total_cap_usd": "10"
+} satisfies ShowmatchLive;
+
+export const showmatch_status = {
+  "cursor": {
+    "engine_seq": 1,
+    "journal_seq": 16
+  },
+  "game_id": "showmatch-s3-sample",
+  "mode_id": "happy-call-rob/v1",
+  "status": "running"
+} satisfies ShowmatchStatus;
+
+export const showmatch_service = {
+  "active": {
+    "cursor": {
+      "engine_seq": 1,
+      "journal_seq": 16
+    },
+    "game_id": "showmatch-s3-sample",
+    "mode_id": "happy-call-rob/v1",
+    "status": "running"
+  },
+  "enabled": true
+} satisfies ShowmatchServiceStatus;
+
+export const showmatch_empty_service = {
+  "active": null,
+  "enabled": true
+} satisfies ShowmatchServiceStatus;

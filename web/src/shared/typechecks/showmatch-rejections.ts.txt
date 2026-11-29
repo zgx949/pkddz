@@ -1,0 +1,27 @@
+import type { ShowmatchBidActionClip, ShowmatchBidOverlayClip, ShowmatchStatus,
+  ShowmatchTimeline, ShowmatchBidSource, ShowmatchPhysicalSeat } from "./types";
+declare const overlay: ShowmatchBidOverlayClip;
+declare const action: ShowmatchBidActionClip;
+declare const status: ShowmatchStatus;
+declare const timeline: ShowmatchTimeline;
+// @ts-expect-error The track determines the payload.
+const wrongAction: ShowmatchBidActionClip = { ...action, payload: overlay.payload };
+// @ts-expect-error The track determines the payload in both directions.
+const wrongOverlay: ShowmatchBidOverlayClip = { ...overlay, payload: action.payload };
+const { cursor, ...missingCursor } = status;
+// @ts-expect-error Cursor is required even when no journal exists.
+const omittedCursor: ShowmatchStatus = missingCursor;
+const { format, ...missingFormat } = timeline;
+// @ts-expect-error The new dialect requires a format discriminator.
+const omittedFormat: ShowmatchTimeline = missingFormat;
+// @ts-expect-error A source cannot omit its stream.
+const omittedStream: ShowmatchBidSource = { seq: 1 };
+// @ts-expect-error A physical seat is a bounded literal.
+const outOfBounds: ShowmatchPhysicalSeat = 3;
+// @ts-expect-error A public status cannot contain private Header data.
+const privateStatus: ShowmatchStatus = { ...status, Header: {} };
+const shortHands: ShowmatchBidOverlayClip = { ...overlay,
+  // @ts-expect-error Hands retain their exact triple.
+  payload: { ...overlay.payload, hands: ["3", "4"] } };
+void [cursor, format, wrongAction, wrongOverlay, omittedCursor, omittedFormat,
+  omittedStream, outOfBounds, privateStatus, shortHands];

@@ -1,6 +1,7 @@
 /** Studio-owned hats and anonymous flying card backs sampled from real anim clips. */
 import { Group } from "three";
 import type { StageState } from "../../timeline/state";
+import { sceneFrame, type SceneFrame } from "./frame";
 import { SEAT_POSITIONS, type CharacterRig } from "./placeholder";
 import { ToonModel } from "./toon";
 
@@ -34,7 +35,7 @@ function flyingCard(model: ToonModel, rig: CharacterRig): Group {
   return root;
 }
 
-function sampleCard(card: Group, state: StageState, index: number): void {
+function sampleCard(card: Group, state: SceneFrame, index: number): void {
   const action = state.characters[index]!;
   card.visible = action.active && action.anim === "play_card" && action.clip !== null;
   const progress = action.progress;
@@ -59,9 +60,10 @@ export function createDecorations(rigs: readonly CharacterRig[]) {
   } catch (error: unknown) { dispose(); throw error; }
   return {
     hats, cards,
-    apply(state: StageState, seats: readonly number[]) {
+    apply(input: StageState | SceneFrame, seats: readonly number[]) {
+      const state = sceneFrame(input);
       hats.forEach((item, index) => {
-        item.visible = seats[index] === state.overlay.landlord_seat;
+        item.visible = seats[index] === state.landlordSeat;
       });
       cards.forEach((card, index) => sampleCard(card, state, seats[index]!));
     },

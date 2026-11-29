@@ -8,6 +8,8 @@ from typing import get_args, get_type_hints
 
 from backend_samples import backend_samples
 from pydantic import JsonValue, TypeAdapter
+from showmatch_contracts import showmatch_contracts
+from showmatch_samples import showmatch_samples
 
 from pkddz.engine import Event, build_referee_view
 
@@ -33,6 +35,8 @@ def export_contracts() -> dict[str, object]:
         "referee_json_value_fields": _json_value_fields(referee_type),
         "samples": backend_samples(),
         "overlay_examples": _overlay_examples(),
+        "showmatch": showmatch_contracts(),
+        "showmatch_samples": showmatch_samples(),
     }
 
 

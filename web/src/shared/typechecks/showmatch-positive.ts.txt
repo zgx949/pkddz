@@ -1,0 +1,22 @@
+import type { ShowmatchBidClip, ShowmatchStatus, ShowmatchTimeline,
+  Timeline } from "./types";
+declare const clip: ShowmatchBidClip;
+if (clip.track === "bid.action") {
+  const action: "call" | "no_call" | "rob" | "no_rob" = clip.payload.action;
+  const seat: 0 | 1 | 2 = clip.payload.physical_seat;
+  void [action, seat];
+}
+if (clip.track === "bid.overlay") {
+  const hands: [string, string, string] = clip.payload.hands;
+  void hands;
+}
+const status: ShowmatchStatus = { game_id: "showmatch-test",
+  mode_id: "happy-call-rob/v1", status: "error", cursor: null };
+declare const timeline: ShowmatchTimeline;
+for (const segment of timeline.segments) {
+  if (segment.kind === "play") {
+    const canonical: Timeline = segment.timeline;
+    void canonical;
+  }
+}
+void status;

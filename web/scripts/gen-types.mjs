@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
 import { compile } from "json-schema-to-typescript";
 import { forTypeCompiler } from "./schema-projection.mjs";
+import { addShowmatchRoots, showmatchFixtures } from "./showmatch-schema.mjs";
 
 const webRoot = fileURLToPath(new URL("../", import.meta.url));
 const repoRoot = resolve(webRoot, "..");
@@ -81,6 +82,8 @@ function addBackendRoot(name, schema) {
 }
 addBackendRoot("Event", exported.event);
 addBackendRoot("RefereeView", exported.referee);
+const showmatchNames = addShowmatchRoots(exported.showmatch, definitions,
+  addDefinition);
 
 const names = [
   "Event",
@@ -91,6 +94,7 @@ const names = [
   "OverlayPayload",
   "OverrideFile",
   "WsMessage",
+  ...showmatchNames,
 ];
 for (const name of names) {
   if (!definitions[name])
@@ -129,7 +133,7 @@ const fixtures =
   `export const overlayExamples = ${JSON.stringify(exported.overlay_examples, null, 2)} satisfies Timeline[];\n`;
 const files = new Map([
   ["types.ts", types],
-  ["contract-samples.ts", fixtures],
+  ["contract-samples.ts", fixtures + showmatchFixtures(exported.showmatch_samples)],
   ["contracts.schema.json", JSON.stringify(combined, null, 2) + "\n"],
 ]);
 if (!isCheck) await mkdir(outputDir, { recursive: true });

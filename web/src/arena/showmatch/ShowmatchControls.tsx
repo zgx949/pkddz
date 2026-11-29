@@ -1,0 +1,63 @@
+/** Manual creation and service controls; no bid-action submission capability. */
+import { useState } from "react";
+import type { ShowmatchPlayers, ShowmatchSeatKind } from "../../shared/types";
+import type { ShowmatchController, ShowmatchSnapshot } from "./controller";
+const SEATS = ["下方席", "左方席", "右方席"];
+const OPTIONS: Record<ShowmatchSeatKind, string> = {
+  deepseek: "DeepSeek", greedy_bot: "贪心 Bot", random_bot: "随机 Bot",
+};
+function canCreate(snapshot: ShowmatchSnapshot, players: ShowmatchPlayers): boolean {
+  const active = snapshot.service?.active;
+  if (snapshot.connection !== "ready" || snapshot.busy || snapshot.uncertain)
+    return false;
+  if (active && ["running", "paused", "error"].includes(active.status)) return false;
+  if (players.includes("deepseek") && !snapshot.config?.deepseek_configured)
+    return false;
+  return true;
+}
+export function ShowmatchControls({ snapshot, controller }: {
+  snapshot: ShowmatchSnapshot; controller: ShowmatchController;
+}) {
+  const [players, setPlayers] = useState<ShowmatchPlayers>([
+    "greedy_bot", "greedy_bot", "random_bot",
+  ]);
+  return <section className="showmatch-controls" aria-label="叫抢服务控制">
+    <h2>三位选手</h2>
+    {SEATS.map((name, index) => <label key={name}>{name}
+      <select value={players[index]} disabled={snapshot.busy}
+        onChange={(event) => setPlayers((previous) => {
+          const next: ShowmatchPlayers = [...previous];
+          next[index] = event.target.value as ShowmatchSeatKind;
+          return next;
+        })}>
+        {Object.entries(OPTIONS).map(([kind, label]) => <option key={kind} value={kind}
+          disabled={kind === "deepseek" && !snapshot.config?.deepseek_configured}>
+          {label}</option>)}
+      </select>
+    </label>)}
+    <button disabled={!canCreate(snapshot, players)}
+      onClick={() => void controller.create({ mode_id: "happy-call-rob/v1", players })}>
+      开始新一局</button>
+    <ServiceButtons snapshot={snapshot} controller={controller} />
+    <button disabled={snapshot.busy} onClick={controller.reconnect}>重新核对连接</button>
+    <p>选手自行叫抢，三家不叫将重发；最多三副。</p>
+  </section>;
+}
+function ServiceButtons({ snapshot, controller }: {
+  snapshot: ShowmatchSnapshot; controller: ShowmatchController;
+}) {
+  const status = snapshot.service?.active?.status;
+  const disabled = snapshot.busy || snapshot.uncertain
+    || snapshot.connection !== "ready" || status === "history_readonly"
+    || snapshot.live?.status === "history_readonly"
+    || snapshot.game !== snapshot.service?.active?.game_id;
+  return <div className="showmatch-service-buttons">
+      <button disabled={disabled || status !== "running"}
+        onClick={() => void controller.control("pause")}>暂停对局</button>
+      <button disabled={disabled || status !== "paused"}
+        onClick={() => void controller.control("resume")}>继续对局</button>
+      <button disabled={disabled
+        || !["running", "paused", "error"].includes(status ?? "")}
+        onClick={() => void controller.control("stop")}>停止本场</button>
+    </div>;
+}

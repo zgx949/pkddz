@@ -1,0 +1,38 @@
+/* New-mode controls only; the original arena HUD integration remains last. */
+@import "../hud-integration.css";
+.showmatch-empty { position: absolute; inset: 300px 0 auto; text-align: center; }
+.showmatch-empty h2 { font-size: 60px; }
+.showmatch-empty p { font-size: 28px; }
+.showmatch-empty span { font-size: 24px; color: #b6cba9; }
+.showmatch-controls label {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 14px 0; font-size: 14px;
+}
+.showmatch-controls select { width: 170px; padding: 7px; }
+.showmatch-controls > button { width: 100%; margin: 6px 0; }
+.showmatch-service-buttons { display: flex; gap: 6px; margin: 8px 0; }
+.showmatch-info p, .showmatch-controls p {
+  overflow-wrap: anywhere; font-size: 12px; color: #b0c6b4; line-height: 1.8;
+}
+.showmatch-info [role="status"] { color: #f3c78b; }
+.showmatch-transport {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px;
+  background: #172a20; font-size: 12px;
+}
+.showmatch-transport input { flex: 1; min-width: 120px; accent-color: #e3c17b; }
+.showmatch-transport select { padding: 5px; }
+.showmatch-shell .arena-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+.showmatch-screen .arena-screen-status {
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  max-height: min(16vh, 9vw);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1100px) {
+  .showmatch-shell .arena-layout { grid-template-columns: minmax(0, 1fr); }
+  .showmatch-shell .arena-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .showmatch-shell .arena-controls { grid-template-columns: minmax(0, 1fr); }
+}

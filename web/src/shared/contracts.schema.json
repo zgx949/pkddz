@@ -1884,6 +1884,1055 @@
       },
       "type": "object"
     },
+    "ShowmatchAction": {
+      "enum": [
+        "call",
+        "no_call",
+        "rob",
+        "no_rob"
+      ],
+      "title": "ShowmatchAction",
+      "type": "string"
+    },
+    "ShowmatchAmount": {
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "title": "ShowmatchAmount",
+      "type": "string"
+    },
+    "ShowmatchBidAction": {
+      "additionalProperties": false,
+      "description": "只显示已接受动作，不含模型自由解释。",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ShowmatchAction"
+        },
+        "physical_seat": {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        }
+      },
+      "required": [
+        "action",
+        "physical_seat"
+      ],
+      "title": "ShowmatchBidAction",
+      "type": "object"
+    },
+    "ShowmatchBidActionClip": {
+      "additionalProperties": false,
+      "description": "新bid轨道的严格片段，不塞入旧Clip联合。",
+      "properties": {
+        "duration_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "id": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ShowmatchBidAction"
+        },
+        "source": {
+          "$ref": "#/$defs/ShowmatchBidSource"
+        },
+        "start_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "track": {
+          "const": "bid.action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "id",
+        "payload",
+        "source",
+        "start_ms",
+        "track"
+      ],
+      "title": "ShowmatchBidActionClip",
+      "type": "object"
+    },
+    "ShowmatchBidActionView": {
+      "additionalProperties": false,
+      "description": "公开已接受动作，API不引入show私有叶依赖。",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ShowmatchAction"
+        },
+        "physical_seat": {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        }
+      },
+      "required": [
+        "action",
+        "physical_seat"
+      ],
+      "title": "ShowmatchBidActionView",
+      "type": "object"
+    },
+    "ShowmatchBidClip": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShowmatchBidOverlayClip"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchBidActionClip"
+        }
+      ],
+      "title": "ShowmatchBidClip"
+    },
+    "ShowmatchBidOverlay": {
+      "additionalProperties": false,
+      "description": "观众三明手、锁前底牌悬念；字段来自真实S1 spectator投影。",
+      "properties": {
+        "actor_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bid_multiplier": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "bottom_cards": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom_count": {
+          "default": 3,
+          "maximum": 3,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "candidate_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cards_left": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            }
+          ],
+          "type": "array"
+        },
+        "deal_attempt": {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        "decision_id": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "hands": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        "landlord_physical_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_bid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchBidAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhase"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rob_count": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "CREATED",
+            "ACTIVE",
+            "SUSPENDED",
+            "LOCKED",
+            "PLAYING",
+            "FINISHED",
+            "STOPPED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor_seat",
+        "bid_multiplier",
+        "bottom_cards",
+        "candidate_seat",
+        "cards_left",
+        "deal_attempt",
+        "decision_id",
+        "hands",
+        "landlord_physical_seat",
+        "last_bid",
+        "phase",
+        "rob_count",
+        "status"
+      ],
+      "title": "ShowmatchBidOverlay",
+      "type": "object"
+    },
+    "ShowmatchBidOverlayClip": {
+      "additionalProperties": false,
+      "description": "新bid轨道的严格片段，不塞入旧Clip联合。",
+      "properties": {
+        "duration_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "id": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ShowmatchBidOverlay"
+        },
+        "source": {
+          "$ref": "#/$defs/ShowmatchBidSource"
+        },
+        "start_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "track": {
+          "const": "bid.overlay",
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "id",
+        "payload",
+        "source",
+        "start_ms",
+        "track"
+      ],
+      "title": "ShowmatchBidOverlayClip",
+      "type": "object"
+    },
+    "ShowmatchBidOverlayView": {
+      "additionalProperties": false,
+      "description": "与typed时间轴同字段的严格API封套；没有Header或审计。",
+      "properties": {
+        "actor_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bid_multiplier": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "bottom_cards": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom_count": {
+          "maximum": 3,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "candidate_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cards_left": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            }
+          ],
+          "type": "array"
+        },
+        "deal_attempt": {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        "decision_id": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "hands": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        "landlord_physical_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_bid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchBidActionView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhase"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rob_count": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "CREATED",
+            "ACTIVE",
+            "SUSPENDED",
+            "LOCKED",
+            "PLAYING",
+            "FINISHED",
+            "STOPPED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor_seat",
+        "bid_multiplier",
+        "bottom_cards",
+        "bottom_count",
+        "candidate_seat",
+        "cards_left",
+        "deal_attempt",
+        "decision_id",
+        "hands",
+        "landlord_physical_seat",
+        "last_bid",
+        "phase",
+        "rob_count",
+        "status"
+      ],
+      "title": "ShowmatchBidOverlayView",
+      "type": "object"
+    },
+    "ShowmatchBidSegment": {
+      "additionalProperties": false,
+      "description": "从0开始的物理席竞叫片段。",
+      "properties": {
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/ShowmatchBidClip"
+          },
+          "type": "array"
+        },
+        "duration_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "kind": {
+          "const": "bid",
+          "default": "bid",
+          "type": "string"
+        },
+        "start_ms": {
+          "default": 0,
+          "maximum": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clips",
+        "duration_ms",
+        "kind"
+      ],
+      "title": "ShowmatchBidSegment",
+      "type": "object"
+    },
+    "ShowmatchBidSource": {
+      "additionalProperties": false,
+      "description": "独立竞叫事实引用，绝不冒充旧 Event.seq。",
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "stream": {
+          "const": "bid",
+          "default": "bid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "stream"
+      ],
+      "title": "ShowmatchBidSource",
+      "type": "object"
+    },
+    "ShowmatchCreate": {
+      "additionalProperties": false,
+      "description": "仅三种已批准 AI/Bot，客户端只能降低 cap。",
+      "properties": {
+        "cost_cap_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mode_id": {
+          "const": "happy-call-rob/v1",
+          "default": "happy-call-rob/v1",
+          "type": "string"
+        },
+        "players": {
+          "$ref": "#/$defs/ShowmatchPlayers",
+          "default": [
+            "deepseek",
+            "greedy_bot",
+            "greedy_bot"
+          ]
+        }
+      },
+      "required": [
+        "mode_id"
+      ],
+      "title": "ShowmatchCreate",
+      "type": "object"
+    },
+    "ShowmatchCursor": {
+      "additionalProperties": false,
+      "description": "双流游标互不混用，不把 journal seq 塞入旧 Event。",
+      "properties": {
+        "engine_seq": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchNatural"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "journal_seq": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        }
+      },
+      "required": [
+        "engine_seq",
+        "journal_seq"
+      ],
+      "title": "ShowmatchCursor",
+      "type": "object"
+    },
+    "ShowmatchJsonObject": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "ShowmatchJsonObject",
+      "type": "object"
+    },
+    "ShowmatchLive": {
+      "additionalProperties": false,
+      "description": "公开观战封套；不含 Header、seed 或任何 SDK 审计。",
+      "properties": {
+        "bid_view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchBidOverlayView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calls": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchAmount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "engine_to_physical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchMapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "format": {
+          "const": "pkddz-showmatch-live/v1",
+          "default": "pkddz-showmatch-live/v1",
+          "type": "string"
+        },
+        "game_cap_usd": {
+          "$ref": "#/$defs/ShowmatchAmount"
+        },
+        "game_id": {
+          "type": "string"
+        },
+        "landlord_physical_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode_id": {
+          "const": "happy-call-rob/v1",
+          "default": "happy-call-rob/v1",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "bid",
+            "play",
+            "ended"
+          ],
+          "type": "string"
+        },
+        "play_view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchJsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reserved_usd": {
+          "$ref": "#/$defs/ShowmatchAmount"
+        },
+        "roster": {
+          "$ref": "#/$defs/ShowmatchRoster"
+        },
+        "spending_blocked": {
+          "type": "boolean"
+        },
+        "spent_usd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchAmount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ShowmatchSessionStatus"
+        },
+        "thinking_physical_seat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchPhysicalSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchTimeline"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_cap_usd": {
+          "$ref": "#/$defs/ShowmatchAmount"
+        }
+      },
+      "required": [
+        "bid_view",
+        "calls",
+        "cost_usd",
+        "cursor",
+        "engine_to_physical",
+        "error",
+        "format",
+        "game_cap_usd",
+        "game_id",
+        "landlord_physical_seat",
+        "mode_id",
+        "phase",
+        "play_view",
+        "reserved_usd",
+        "roster",
+        "spending_blocked",
+        "spent_usd",
+        "status",
+        "thinking_physical_seat",
+        "timeline",
+        "total_cap_usd"
+      ],
+      "title": "ShowmatchLive",
+      "type": "object"
+    },
+    "ShowmatchMapping": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        }
+      ],
+      "title": "ShowmatchMapping",
+      "type": "array"
+    },
+    "ShowmatchNatural": {
+      "minimum": 0,
+      "title": "ShowmatchNatural",
+      "type": "integer"
+    },
+    "ShowmatchPhase": {
+      "enum": [
+        "call",
+        "rob",
+        "reclaim"
+      ],
+      "title": "ShowmatchPhase",
+      "type": "string"
+    },
+    "ShowmatchPhysicalSeat": {
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "maximum": 2,
+      "minimum": 0,
+      "title": "ShowmatchPhysicalSeat",
+      "type": "integer"
+    },
+    "ShowmatchPlaySegment": {
+      "additionalProperties": false,
+      "description": "旧canonical时间轴局部从0起，映射只在新投影消费。",
+      "properties": {
+        "duration_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "engine_to_physical": {
+          "$ref": "#/$defs/ShowmatchSeats"
+        },
+        "kind": {
+          "const": "play",
+          "default": "play",
+          "type": "string"
+        },
+        "start_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "timeline": {
+          "$ref": "#/$defs/Timeline"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "engine_to_physical",
+        "kind",
+        "start_ms",
+        "timeline"
+      ],
+      "title": "ShowmatchPlaySegment",
+      "type": "object"
+    },
+    "ShowmatchPlayers": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ShowmatchSeatKind"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchSeatKind"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchSeatKind"
+        }
+      ],
+      "title": "ShowmatchPlayers",
+      "type": "array"
+    },
+    "ShowmatchRoster": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ShowmatchRosterSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchRosterSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchRosterSeat"
+        }
+      ],
+      "title": "ShowmatchRoster",
+      "type": "array"
+    },
+    "ShowmatchRosterSeat": {
+      "additionalProperties": false,
+      "description": "物理席身份；human 仅保留枚举，无签发或真人活体链路。",
+      "properties": {
+        "actor_kind": {
+          "enum": [
+            "human",
+            "bot",
+            "model"
+          ],
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "participant_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "physical_seat": {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor_kind",
+        "display_name",
+        "model_id",
+        "participant_id",
+        "physical_seat",
+        "provider"
+      ],
+      "title": "ShowmatchRosterSeat",
+      "type": "object"
+    },
+    "ShowmatchSeatKind": {
+      "enum": [
+        "deepseek",
+        "greedy_bot",
+        "random_bot"
+      ],
+      "title": "ShowmatchSeatKind",
+      "type": "string"
+    },
+    "ShowmatchSeats": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchPhysicalSeat"
+        }
+      ],
+      "title": "ShowmatchSeats",
+      "type": "array"
+    },
+    "ShowmatchServiceStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "active"
+      ],
+      "title": "ShowmatchServiceStatus",
+      "type": "object"
+    },
+    "ShowmatchSessionStatus": {
+      "enum": [
+        "running",
+        "paused",
+        "finished",
+        "stopped",
+        "error",
+        "history_readonly"
+      ],
+      "title": "ShowmatchSessionStatus",
+      "type": "string"
+    },
+    "ShowmatchStatus": {
+      "additionalProperties": false,
+      "description": "一局的最小控制回执；没有活局时服务封套 active=null。",
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "game_id": {
+          "type": "string"
+        },
+        "mode_id": {
+          "const": "happy-call-rob/v1",
+          "default": "happy-call-rob/v1",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ShowmatchSessionStatus"
+        }
+      },
+      "required": [
+        "cursor",
+        "game_id",
+        "mode_id",
+        "status"
+      ],
+      "title": "ShowmatchStatus",
+      "type": "object"
+    },
+    "ShowmatchTimeline": {
+      "additionalProperties": false,
+      "description": "S2 Python为权威typed源码，S3再生成新机器Schema与web消费者。",
+      "properties": {
+        "duration_ms": {
+          "$ref": "#/$defs/ShowmatchNatural"
+        },
+        "format": {
+          "const": "pkddz-showmatch-timeline/v1",
+          "default": "pkddz-showmatch-timeline/v1",
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string"
+        },
+        "mode_id": {
+          "const": "happy-call-rob/v1",
+          "default": "happy-call-rob/v1",
+          "type": "string"
+        },
+        "rev": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "roster": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/ShowmatchRosterSeat"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchRosterSeat"
+            },
+            {
+              "$ref": "#/$defs/ShowmatchRosterSeat"
+            }
+          ],
+          "type": "array"
+        },
+        "segments": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bid": "#/$defs/BidSegment",
+                "play": "#/$defs/PlaySegment"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ShowmatchBidSegment"
+              },
+              {
+                "$ref": "#/$defs/ShowmatchPlaySegment"
+              }
+            ]
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "format",
+        "game_id",
+        "mode_id",
+        "roster",
+        "segments"
+      ],
+      "title": "ShowmatchTimeline",
+      "type": "object"
+    },
     "SlowmoEdit": {
       "additionalProperties": false,
       "properties": {
@@ -2447,6 +3496,21 @@
     },
     {
       "$ref": "#/$defs/WsMessage"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchCreate"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchLive"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchStatus"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchTimeline"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchServiceStatus"
     }
   ],
   "title": "WireContracts"

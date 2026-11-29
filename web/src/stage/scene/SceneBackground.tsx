@@ -2,13 +2,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { CameraPreset, SeatPresentation } from "../../shared/types";
 import type { Immutable, StageState } from "../../timeline/state";
+import type { SceneFrame } from "./frame";
 import { useStudio } from "./use-studio";
 import type { VrmCatalog } from "./vrm";
 import "./scene.css";
 
 const EMPTY_CATALOG: VrmCatalog = Object.freeze({});
-interface SceneProps {
-  state: StageState;
+export interface SceneProps {
+  state: StageState | SceneFrame;
   seats: readonly Immutable<SeatPresentation>[];
   cameraOverride: CameraPreset | null;
   catalog: VrmCatalog;
@@ -32,7 +33,7 @@ function ActiveScene({ state, seats, cameraOverride, catalog }: SceneProps) {
 export function SceneBackground({
   state, seats, cameraOverride = null, catalog = EMPTY_CATALOG,
 }: {
-  state: StageState | null | undefined;
+  state: StageState | SceneFrame | null | undefined;
   seats: readonly Immutable<SeatPresentation>[] | null | undefined;
   cameraOverride?: CameraPreset | null;
   catalog?: VrmCatalog;

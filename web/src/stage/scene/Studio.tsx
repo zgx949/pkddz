@@ -5,13 +5,14 @@ import { Group, PerspectiveCamera } from "three";
 import type { CameraPreset, SeatPresentation } from "../../shared/types";
 import type { Immutable, StageState } from "../../timeline/state";
 import { applyCamera } from "./camera";
+import { sceneFrame, type SceneFrame } from "./frame";
 import { faceChibiCamera } from "./chibi";
 import { applyEffects, disposeEffects } from "./effects";
 import { SEAT_POSITIONS, type CharacterRig } from "./placeholder";
 import type { SceneAssets } from "./scene-assets";
 
 export interface FrameSubmitter {
-  submit(state: StageState, override: CameraPreset | null): void;
+  submit(state: StageState | SceneFrame, override: CameraPreset | null): void;
 }
 interface StudioProps {
   rigs: readonly CharacterRig[];
@@ -52,8 +53,9 @@ export function Studio({ rigs, seats, ready, assets, onError }: StudioProps) {
     if (!(camera instanceof PerspectiveCamera)) {
       throw new TypeError("Expected perspective camera");
     }
-    ready({ submit(state, override) {
+    ready({ submit(input, override) {
       if (!active) return;
+      const state = sceneFrame(input);
       applyCamera(camera, state.camera, override);
       rigs.forEach((rig, index) => {
         rig.apply(state.characters[seats[index]!.seat], state.timeMs);

@@ -8,7 +8,12 @@ export type WireContracts =
   | Marker
   | OverlayPayload
   | OverrideFile
-  | WsMessage;
+  | WsMessage
+  | ShowmatchCreate
+  | ShowmatchLive
+  | ShowmatchStatus
+  | ShowmatchTimeline
+  | ShowmatchServiceStatus;
 export type Event =
   | GameCreated
   | Dealt
@@ -210,6 +215,51 @@ export type OverrideEdit =
   | AddMarkerEdit;
 export type WsMessage =
   PlayheadMessage | CameraOverrideMessage | LoadMessage | EventMessage;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchPlayers = [
+  ShowmatchSeatKind,
+  ShowmatchSeatKind,
+  ShowmatchSeatKind,
+];
+export type ShowmatchSeatKind = "deepseek" | "greedy_bot" | "random_bot";
+export type ShowmatchPhysicalSeat = 0 | 1 | 2;
+export type ShowmatchNatural = number;
+export type ShowmatchAction = "call" | "no_call" | "rob" | "no_rob";
+export type ShowmatchPhase = "call" | "rob" | "reclaim";
+export type ShowmatchAmount = string;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchMapping = [
+  ShowmatchPhysicalSeat,
+  ShowmatchPhysicalSeat,
+  ShowmatchPhysicalSeat,
+];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchRoster = [
+  ShowmatchRosterSeat,
+  ShowmatchRosterSeat,
+  ShowmatchRosterSeat,
+];
+export type ShowmatchSessionStatus =
+  "running" | "paused" | "finished" | "stopped" | "error" | "history_readonly";
+export type ShowmatchBidClip = ShowmatchBidOverlayClip | ShowmatchBidActionClip;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchSeats = [
+  ShowmatchPhysicalSeat,
+  ShowmatchPhysicalSeat,
+  ShowmatchPhysicalSeat,
+];
 
 /**
  * 建局事件。
@@ -721,4 +771,215 @@ export interface EventMessage {
   event: Event;
   game_id: string;
   type: "event";
+}
+/**
+ * 仅三种已批准 AI/Bot，客户端只能降低 cap。
+ */
+export interface ShowmatchCreate {
+  cost_cap_usd?: string | null;
+  mode_id: "happy-call-rob/v1";
+  players?: ShowmatchPlayers;
+}
+/**
+ * 公开观战封套；不含 Header、seed 或任何 SDK 审计。
+ */
+export interface ShowmatchLive {
+  bid_view: ShowmatchBidOverlayView | null;
+  calls: ShowmatchNatural;
+  cost_usd: ShowmatchAmount | null;
+  cursor: ShowmatchCursor | null;
+  engine_to_physical: ShowmatchMapping | null;
+  error: string | null;
+  format: "pkddz-showmatch-live/v1";
+  game_cap_usd: ShowmatchAmount;
+  game_id: string;
+  landlord_physical_seat: ShowmatchPhysicalSeat | null;
+  mode_id: "happy-call-rob/v1";
+  phase: "bid" | "play" | "ended";
+  play_view: ShowmatchJsonObject | null;
+  reserved_usd: ShowmatchAmount;
+  roster: ShowmatchRoster;
+  spending_blocked: boolean;
+  spent_usd: ShowmatchAmount | null;
+  status: ShowmatchSessionStatus;
+  thinking_physical_seat: ShowmatchPhysicalSeat | null;
+  timeline: ShowmatchTimeline | null;
+  total_cap_usd: ShowmatchAmount;
+}
+/**
+ * 与typed时间轴同字段的严格API封套；没有Header或审计。
+ */
+export interface ShowmatchBidOverlayView {
+  actor_seat: ShowmatchPhysicalSeat | null;
+  bid_multiplier: number;
+  bottom_cards: string | null;
+  bottom_count: number;
+  candidate_seat: ShowmatchPhysicalSeat | null;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  cards_left: [ShowmatchNatural, ShowmatchNatural, ShowmatchNatural];
+  deal_attempt: ShowmatchPhysicalSeat;
+  decision_id: ShowmatchNatural;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  hands: [string, string, string];
+  landlord_physical_seat: ShowmatchPhysicalSeat | null;
+  last_bid: ShowmatchBidActionView | null;
+  phase: ShowmatchPhase | null;
+  rob_count: number;
+  status:
+    "CREATED" | "ACTIVE" | "SUSPENDED" | "LOCKED" | "PLAYING" | "FINISHED" | "STOPPED";
+}
+/**
+ * 公开已接受动作，API不引入show私有叶依赖。
+ */
+export interface ShowmatchBidActionView {
+  action: ShowmatchAction;
+  physical_seat: ShowmatchPhysicalSeat;
+}
+/**
+ * 双流游标互不混用，不把 journal seq 塞入旧 Event。
+ */
+export interface ShowmatchCursor {
+  engine_seq: ShowmatchNatural | null;
+  journal_seq: ShowmatchNatural;
+}
+export interface ShowmatchJsonObject {
+  [k: string]: JsonValue;
+}
+/**
+ * 物理席身份；human 仅保留枚举，无签发或真人活体链路。
+ */
+export interface ShowmatchRosterSeat {
+  actor_kind: "human" | "bot" | "model";
+  display_name: string;
+  model_id: string | null;
+  participant_id: string;
+  physical_seat: ShowmatchPhysicalSeat;
+  provider: string;
+}
+/**
+ * S2 Python为权威typed源码，S3再生成新机器Schema与web消费者。
+ */
+export interface ShowmatchTimeline {
+  duration_ms: ShowmatchNatural;
+  format: "pkddz-showmatch-timeline/v1";
+  game_id: string;
+  mode_id: "happy-call-rob/v1";
+  rev?: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  roster: [ShowmatchRosterSeat, ShowmatchRosterSeat, ShowmatchRosterSeat];
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  segments:
+    | [ShowmatchBidSegment | ShowmatchPlaySegment]
+    | [
+        ShowmatchBidSegment | ShowmatchPlaySegment,
+        ShowmatchBidSegment | ShowmatchPlaySegment,
+      ];
+}
+/**
+ * 从0开始的物理席竞叫片段。
+ */
+export interface ShowmatchBidSegment {
+  clips: ShowmatchBidClip[];
+  duration_ms: ShowmatchNatural;
+  kind: "bid";
+  start_ms?: number;
+}
+/**
+ * 新bid轨道的严格片段，不塞入旧Clip联合。
+ */
+export interface ShowmatchBidOverlayClip {
+  duration_ms: ShowmatchNatural;
+  id: string;
+  payload: ShowmatchBidOverlay;
+  source: ShowmatchBidSource;
+  start_ms: ShowmatchNatural;
+  track: "bid.overlay";
+}
+/**
+ * 观众三明手、锁前底牌悬念；字段来自真实S1 spectator投影。
+ */
+export interface ShowmatchBidOverlay {
+  actor_seat: ShowmatchPhysicalSeat | null;
+  bid_multiplier: number;
+  bottom_cards: string | null;
+  bottom_count?: number;
+  candidate_seat: ShowmatchPhysicalSeat | null;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  cards_left: [ShowmatchNatural, ShowmatchNatural, ShowmatchNatural];
+  deal_attempt: ShowmatchPhysicalSeat;
+  decision_id: ShowmatchNatural;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  hands: [string, string, string];
+  landlord_physical_seat: ShowmatchPhysicalSeat | null;
+  last_bid: ShowmatchBidAction | null;
+  phase: ShowmatchPhase | null;
+  rob_count: number;
+  status:
+    "CREATED" | "ACTIVE" | "SUSPENDED" | "LOCKED" | "PLAYING" | "FINISHED" | "STOPPED";
+}
+/**
+ * 只显示已接受动作，不含模型自由解释。
+ */
+export interface ShowmatchBidAction {
+  action: ShowmatchAction;
+  physical_seat: ShowmatchPhysicalSeat;
+}
+/**
+ * 独立竞叫事实引用，绝不冒充旧 Event.seq。
+ */
+export interface ShowmatchBidSource {
+  seq: ShowmatchNatural;
+  stream: "bid";
+}
+/**
+ * 新bid轨道的严格片段，不塞入旧Clip联合。
+ */
+export interface ShowmatchBidActionClip {
+  duration_ms: ShowmatchNatural;
+  id: string;
+  payload: ShowmatchBidAction;
+  source: ShowmatchBidSource;
+  start_ms: ShowmatchNatural;
+  track: "bid.action";
+}
+/**
+ * 旧canonical时间轴局部从0起，映射只在新投影消费。
+ */
+export interface ShowmatchPlaySegment {
+  duration_ms: ShowmatchNatural;
+  engine_to_physical: ShowmatchSeats;
+  kind: "play";
+  start_ms: ShowmatchNatural;
+  timeline: Timeline;
+}
+/**
+ * 一局的最小控制回执；没有活局时服务封套 active=null。
+ */
+export interface ShowmatchStatus {
+  cursor: ShowmatchCursor | null;
+  game_id: string;
+  mode_id: "happy-call-rob/v1";
+  status: ShowmatchSessionStatus;
+}
+export interface ShowmatchServiceStatus {
+  active: ShowmatchStatus | null;
+  enabled: true;
 }

@@ -2,6 +2,7 @@
 import type { SeatIndex } from "../../shared/types";
 
 export interface HudFacts {
+  bottomText?: string | null;
   bottomCards?: readonly number[] | null;
   cardIdsBySeat?: Readonly<Record<"0" | "1" | "2", readonly number[]>> | null;
   lastMoveCardIds?: readonly number[] | null;

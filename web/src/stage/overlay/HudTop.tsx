@@ -9,6 +9,9 @@ export function HudTop({ state, hud }: { state: StageState; hud?: HudFacts | nul
   if (state.overlay.status !== "CREATED" && ids?.length === 3 && validCardIds(ids)) {
     bottom = <Cards text={ids.map(rankForId).join("")} ids={ids} />;
   }
+  const text = hud?.bottomText;
+  if (state.overlay.status !== "CREATED" && typeof text === "string"
+    && /^[3456789TJQKA2XD]{3}$/.test(text)) bottom = <Cards text={text} />;
   return <>
     <p className="hud-mode">{hud?.modeLabel ?? "正式赛 · 固定分 ±2/±1"}</p>
     <section className="hud-bottom" aria-label="底牌">

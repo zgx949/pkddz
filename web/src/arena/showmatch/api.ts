@@ -1,0 +1,62 @@
+/** Same-origin calls only; writes are manual and never retried by transport. */
+import type { ShowmatchCreate, ShowmatchLive, ShowmatchServiceStatus,
+  ShowmatchStatus } from "../../shared/types";
+import { createArenaApi } from "../api";
+import type { ArenaStatus, Control } from "../types";
+import { isGameId } from "../game-id";
+import { decodeLive, decodeService, decodeStatus, ShowmatchError,
+  validCreate } from "./decode";
+export interface ShowmatchApi {
+  status(signal: AbortSignal): Promise<ShowmatchServiceStatus>;
+  config(signal: AbortSignal): Promise<ArenaStatus>;
+  live(game: string, signal: AbortSignal): Promise<ShowmatchLive>;
+  create(input: ShowmatchCreate, signal: AbortSignal): Promise<ShowmatchStatus>;
+  control(game: string, action: Control, signal: AbortSignal): Promise<ShowmatchStatus>;
+}
+async function request(fetcher: typeof fetch, path: string,
+  signal: AbortSignal, payload?: object): Promise<unknown> {
+  const init: RequestInit = { method: "GET", signal, cache: "no-store",
+    redirect: "error", credentials: "same-origin" };
+  if (payload !== undefined) {
+    init.method = "POST";
+    init.headers = { "Content-Type": "application/json", "X-Arena-Request": "1" };
+    init.body = JSON.stringify(payload);
+  }
+  const response = await fetcher(`/api/showmatch${path}`, init);
+  let body: unknown = null;
+  if (response.headers.get("content-type")?.includes("application/json"))
+    body = await response.json();
+  if (!response.ok) {
+    let message = `叫抢请求未完成（${response.status}）`;
+    if (response.status === 404) message = "叫抢服务尚未启用";
+    if (response.status === 409) message = "对局状态已变化，请核对服务";
+    const rejected = [403, 409, 422].includes(response.status)
+      || (response.status === 503 && body !== null && typeof body === "object"
+        && "detail" in body && body.detail === "Showmatch spending unavailable");
+    throw new ShowmatchError(message, response.status, rejected);
+  }
+  if (body === null) throw new ShowmatchError("叫抢服务响应不是 JSON");
+  return body;
+}
+function gamePath(game: string): string {
+  if (!isGameId(game)) throw new ShowmatchError("无效对局标识");
+  return `/games/${encodeURIComponent(game)}`;
+}
+export function createShowmatchApi(fetcher: typeof fetch = fetch): ShowmatchApi {
+  return {
+    status: async (signal) => decodeService(await request(fetcher, "/status", signal)),
+    config: (signal) => createArenaApi(fetcher).status(signal),
+    live: async (game, signal) => decodeLive(
+      await request(fetcher, `${gamePath(game)}/live`, signal), game),
+    create: async (input, signal) => {
+      if (!validCreate(input)) throw new ShowmatchError("开局配置无效", 422, true);
+      return decodeStatus(await request(fetcher, "/games", signal, input));
+    },
+    control: async (game, action, signal) => {
+      if (!["pause", "resume", "stop"].includes(action))
+        throw new ShowmatchError("控制动作无效", 422, true);
+      return decodeStatus(await request(fetcher, `${gamePath(game)}/${action}`,
+        signal, {}));
+    },
+  };
+}

@@ -66,7 +66,7 @@ function sampleEffect(group: Group, progress: number): void {
 
 /** Recreate only on active-clip identity changes; caller disposes removed objects. */
 export function applyEffects(
-  root: Group, state: StageState, dispose: (group: Group) => void,
+  root: Group, state: Pick<StageState, "effects">, dispose: (group: Group) => void,
 ): void {
   const active = new Set(state.effects.map((effect) => effect.clip.id));
   [...root.children].forEach((child) => {

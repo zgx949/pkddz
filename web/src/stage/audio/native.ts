@@ -162,7 +162,9 @@ function startNote(
 }
 
 /** Caller owns this context and must close it when muted or unmounted. */
-export function createBrowserAudio(): AudioRuntime {
+export function createBrowserAudio(
+  loader: typeof readLocalAudio = readLocalAudio,
+): AudioRuntime {
   const context = new AudioContext();
   const readiness = new NativeResume(context);
   const nodes = new Set<SoundHandle>();
@@ -180,7 +182,7 @@ export function createBrowserAudio(): AudioRuntime {
       if (context.state !== "closed") await context.close();
     },
     async load(path, signal) {
-      const bytes = await readLocalAudio(path, signal);
+      const bytes = await loader(path, signal);
       const buffer = await context.decodeAudioData(bytes);
       return { buffer, duration: buffer.duration };
     },
