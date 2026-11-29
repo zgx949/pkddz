@@ -370,7 +370,7 @@ def test_cli_reports_output_io_error(tmp_path: Path) -> None:
         ("run", 2, "T-15"),
         ("stats", 2, "统计参数无效"),
         ("export", 2, "T-08"),
-        ("serve", 2, "T-22/T-24"),
+        ("serve", 2, "manifest"),
     ],
 )
 def test_other_cli_commands_keep_existing_behavior(

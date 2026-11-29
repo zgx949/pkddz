@@ -33,8 +33,8 @@ AGENTS.md。原文位于 `/Users/lefthand/.orca/bots/bot/`：
 `serve_lifespan.py`、`serve.py`，原批准的 CLI/registry 窄改，及第二补裁定追加的
 `engine/observation.py`、`server/referee_models.py`、`referee_store.py` 三处。
 时钟补裁定只扩 `GameRuntime.__init__/context` 和同文件两个 helper；其它既有 AST
-保持不变。`verification-latest.json` 核验这五个基线改动及其余 **520** 个基线 tracked
-文件 mode/bytes，逐项检查 CLI 其它 AST、registry 其它方法、观察出口默认守卫、
+保持不变。`verification-latest.json` 核验这五个生产基线改动、下述一条旧 CLI 占位
+预期迁移，及其余 **519** 个基线 tracked 文件 mode/bytes，逐项检查 CLI 其它 AST、registry 其它方法、观察出口默认守卫、
 Snapshot 末尾字段与精确转发。server 根、agents/T21 SDK、store/tournament/show/tts、
 规则检查器、中央、web 和锁均冻结。
 
@@ -148,15 +148,24 @@ browser-input-proof/browser-final-input-sha256 文件；历史第二轮脚本仅
 
 注入模型在途时的 get_rules 会受原 TurnBudget 串行计时区间守卫拒绝503；首轮驱动
 进程探针错误期待并发查询200，原失败与输入已保留。修正探针使用正式完整覆盖 PUT
-作为外部真实写者，继续要求200和排干顺序，未改冻结预算/原测试。失败清理改为始终
+作为外部真实写者，继续要求200和排干顺序，未改冻结预算。失败清理改为始终
 自然释放测试门并实时落 stdout/stderr；第一次不合作探针在断言失败后等门超时，其
 原始外层失败仍保留，不伪称该轮已完成全部子进程收尾证据。
+
+首次含报告 tip `03c1c3a791b0ab75f8fd9149e17b44775b7971f0` 的定向套件为
+3193通过、1失败、4排除、1既有warning；唯一失败是旧 CLI 测试还期待 serve 的
+`T-22/T-24` TODO 提示。按本卡“对应 CLI 测试必要支撑”范围，仅把
+`tests/tournament/test_dealset.py` 的 serve 参数行提示预期改为必需 `manifest`，
+退出码2、消息断言及所有其它 AST 原样保留，未改 tournament 业务。
+原输入副本和首次失败完整留存；范围脚本专门证明只有该常量一处迁移。
+该轮在定向失败后即停止，尚未运行默认全仓；新正常提交后的完整门槛另以最终回执为准。
 
 初始旧资源保护为46个明确根、751450项，规范清单 SHA256
 `05301cb8bc07c8ab697603073dcfe223e5792debb0e82b0b34ad74ec55583443`。
 只读普通文件内容、lstat 元数据/链接目标，不跟 symlink、不读 FIFO，不遍历家目录/云。
 协调者 msg_d32d579be3d2 告知主人另授清理已删除42个完成工作区/分支；旧证据清单中
-若干 workspace 与 `/tmp` 证据目录下已登记的 source 工作树随之外部删除。初次保护
+本清单实际仅 `/tmp/t30-t31-product-integration-00a8e04` 下已登记 source 工作树
+及必要父目录元数据受影响，共9430项；其余45根及该根其它内容未变。初次保护
 核对因此真实失败；旧清单/原 hash 不删除，不恢复或追删旧分支，完整缺失路径和父目录
 元数据另列 protection-final-v2，不冒称全部旧树零变化。所有其它仍存旧日志/来源按
 原清单逐项核对；若有未获解释的现存内容变化则由回执明确列为未通过。
