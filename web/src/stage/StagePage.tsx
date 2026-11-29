@@ -6,6 +6,7 @@ import type { TimelineLoader } from "./overlay/contracts";
 import { StageOverlay } from "./overlay/StageOverlay";
 import { installRenderSeek } from "./overlay/render-seek";
 import { localStageSocket, StageSync, type SocketFactory, type StageSnapshot } from "./overlay/sync";
+import { SceneBackground } from "./scene/SceneBackground";
 import "./stage.css";
 
 declare global { interface Window { __seek?: (time: number) => void } }
@@ -57,6 +58,8 @@ export function StagePage({ search, loader, socket, clock }: StagePageProps) {
     <main className="stage-viewport" aria-label="播出舞台" data-mode={mode}
       data-sync={snapshot?.status ?? "waiting"}
       data-camera={snapshot?.cameraOverride ?? state?.camera.preset ?? "wide"}>
+      <SceneBackground state={state} seats={timeline?.seats}
+        cameraOverride={snapshot?.cameraOverride ?? null} />
       <svg
         className="stage-surface"
         viewBox={`0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}`}

@@ -1,0 +1,108 @@
+/* Only a successfully mounted HTML sibling enables the 3D background. */
+.scene-layer {
+  position: absolute;
+  width: min(100vw, 177.77777778vh);
+  height: min(100vh, 56.25vw);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  overflow: hidden;
+}
+.scene-layer canvas {
+  display: block;
+  /* R3F's fixed drawing buffer sets inline dimensions; CSS owns letterboxing. */
+  width: 100% !important;
+  height: 100% !important;
+}
+.scene-layer[data-ready="true"] + .stage-surface { position: relative; }
+.scene-layer[data-ready="true"] + .stage-surface .stage-canvas {
+  background: transparent;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat {
+  top: 700px;
+  width: 570px;
+  height: 220px;
+  padding: 17px 20px;
+  background: #0a1924ed;
+  border-color: #8cb9ba70;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat[data-active="true"] {
+  background: #213b35f5;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat-1 { left: 675px; }
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat-2 { left: 1275px; }
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat-heading {
+  gap: 12px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat-heading h2 {
+  max-width: 190px;
+  font-size: 23px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-role { padding: 4px 8px; }
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat .stage-hand {
+  top: 57px;
+  bottom: auto;
+  left: 20px;
+  right: 20px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat .stage-card {
+  width: 100%;
+  height: 48px;
+  font-size: 25px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat .rank-X,
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat .rank-D {
+  font-size: 18px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-seat-footer {
+  left: 20px;
+  right: 20px;
+  bottom: 14px;
+  width: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-action,
+.scene-layer[data-ready="true"] + .stage-surface .stage-score { margin: 0; }
+.scene-layer[data-ready="true"] + .stage-surface .stage-round {
+  top: 175px;
+  width: 360px;
+  min-height: 170px;
+  padding: 18px 22px;
+  border: 1px solid #6fa1a14d;
+  border-radius: 10px;
+  background: #07141de8;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-round h1 {
+  margin: 10px 0;
+  font-size: 32px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-round > p:last-child {
+  font-size: 18px;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-last-move {
+  top: 175px;
+  left: 465px;
+  width: 1380px;
+  padding: 18px 22px;
+  border: 1px solid #6fa1a14d;
+  border-radius: 10px;
+  background: #07141de8;
+}
+.scene-layer[data-ready="true"] + .stage-surface .stage-canvas::after {
+  content: "3D 程序化占位";
+  position: absolute;
+  top: 78px;
+  left: 620px;
+  color: #a8d4d3;
+  font-size: 16px;
+  letter-spacing: .16em;
+  border: 1px solid #6fa1a180;
+  border-radius: 5px;
+  padding: 8px 15px;
+}
