@@ -44,7 +44,7 @@ class BidOverlay(showmatch.ShowModel):
     hands: tuple[str, str, str]
     cards_left: tuple[Natural, Natural, Natural]
     bottom_cards: str | None
-    bottom_count: Literal[3] = 3
+    bottom_count: Annotated[StrictInt, Field(ge=3, le=3)] = 3
     rob_count: Annotated[StrictInt, Field(ge=0, le=3)]
     bid_multiplier: Annotated[StrictInt, Field(ge=1)]
     last_bid: BidAction | None
@@ -83,7 +83,7 @@ class BidSegment(showmatch.ShowModel):
     """从0开始的物理席竞叫片段。"""
 
     kind: Literal["bid"] = "bid"
-    start_ms: Literal[0] = 0
+    start_ms: Annotated[StrictInt, Field(ge=0, le=0)] = 0
     duration_ms: Natural
     clips: tuple[BidClip, ...]
 

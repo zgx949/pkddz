@@ -42,7 +42,7 @@ class ShowmatchStatus(showmatch.ShowModel):
     game_id: str
     mode_id: Literal["happy-call-rob/v1"] = "happy-call-rob/v1"
     status: SessionStatus
-    cursor: ShowmatchCursor
+    cursor: ShowmatchCursor | None
 
 
 class BidActionView(showmatch.ShowModel):
@@ -67,7 +67,7 @@ class BidOverlayView(showmatch.ShowModel):
     hands: tuple[str, str, str]
     cards_left: tuple[Natural, Natural, Natural]
     bottom_cards: str | None
-    bottom_count: Literal[3]
+    bottom_count: Annotated[StrictInt, Field(ge=3, le=3)]
     rob_count: Annotated[StrictInt, Field(ge=0, le=3)]
     bid_multiplier: Annotated[StrictInt, Field(ge=1)]
     last_bid: BidActionView | None

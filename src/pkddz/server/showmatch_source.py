@@ -147,7 +147,15 @@ class ShowmatchSource:
     async def archive(self, game_id: str) -> ShowmatchArchive:
         """调用方必须已通过原裁判认证；不将私有Header放入普通live。"""
         resources = self.resources
-        facts = read_facts(resources.database, resources.config, game_id, verify=False)
+        try:
+            facts = read_facts(resources.database, resources.config, game_id)
+            if (
+                facts.game is not None
+                and not bid_reducer.fold_bid(facts.journal.records).attached
+            ):
+                raise ValueError("Showmatch archive bridge unconfirmed")
+        except ValueError as error:
+            raise StoreError("Showmatch archive unconfirmed") from error
         canonical = None
         if facts.game is not None:
             canonical = CanonicalArchive(

@@ -1,12 +1,14 @@
 """server 层唯一 bid 循环；play 始终委托既有 RuntimeController。"""
 
 import asyncio
+import logging
 from functools import partial
+from typing import Literal
 
 from pydantic import TypeAdapter
 
 from pkddz.agents import DriverPolicy, TurnOutcome, bid_bots, bid_tools
-from pkddz.engine import Event, GameState, GameStatus
+from pkddz.engine import Event, GameState, GameStatus, bid_observation
 from pkddz.server.arena_admission import SessionAdmission
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_registry import RuntimeRegistry
@@ -16,6 +18,7 @@ from pkddz.server.showmatch_runtime import ShowmatchGame
 from pkddz.store import read_events, read_game
 
 _EVENTS = TypeAdapter(tuple[Event, ...])
+_LOGGER = logging.getLogger(__name__)
 
 
 class ShowmatchDriver:
@@ -103,31 +106,61 @@ class ShowmatchDriver:
             game.failure = task.exception()
             game.error = "Showmatch execution paused; explicit control required"
             return
-        state = task.result()
-        game.play_clock = state.events[-1].game_clock_ms
+        try:
+            self.publish_play(game, task.result())
+        except BaseException as error:
+            # 同步发布的失败属于game，绝不逃逸到event-loop或另造无主Task。
+            game.failure = error
+            _LOGGER.exception("Showmatch publication failed; explicit control required")
+
+    def publish_play(
+        self,
+        game: ShowmatchGame,
+        state: GameState,
+        *,
+        cause: Literal["provider_error", "manual"] = "provider_error",
+    ) -> None:
+        """原Task结果的同步持久边界；显式控制可重试，零SDK/新Task。"""
+        message = "Showmatch suspension unconfirmed"
         if state.status in (GameStatus.FINISHED, GameStatus.FORFEITED):
-            self._finish(game)
-        elif state.status == GameStatus.SUSPENDED:
-            self._suspended_play(game, state)
-        else:
-            game.error = "Showmatch execution paused; explicit control required"
+            message = "Showmatch finish unconfirmed"
+        try:
+            game.play_clock = state.events[-1].game_clock_ms
+            if state.status in (GameStatus.FINISHED, GameStatus.FORFEITED):
+                self._finish(game)
+            elif state.status == GameStatus.SUSPENDED or (
+                state.status == GameStatus.DEALT and cause == "manual"
+            ):
+                self._suspended_play(game, state, cause)
+            else:
+                raise ValueError("Showmatch play outcome unconfirmed")
+        except BaseException as error:
+            game.failure, game.error = error, message
+            raise
+        game.error = None
 
     def _finish(self, game: ShowmatchGame) -> None:
-        try:
-            connection = self.registry.database.connection
-            actual = read_game(connection, game.game_id)
-            events = _EVENTS.validate_python(read_events(connection, game.game_id))
-            if actual is None:
-                raise ValueError("canonical game missing")
+        connection = self.registry.database.connection
+        actual = read_game(connection, game.game_id)
+        events = _EVENTS.validate_python(read_events(connection, game.game_id))
+        if actual is None:
+            raise ValueError("canonical game missing")
+        if game.bid.state.status == "FINISHED":
+            bid_observation.verify_play(game.bid.state, actual, events)
+        else:
             game.bid.finish(actual, events, game.stamp())
-        except BaseException as error:
-            game.failure = error
-            game.error = "Showmatch finish unconfirmed"
-            raise
 
-    def _suspended_play(self, game: ShowmatchGame, state: GameState) -> None:
-        if game.bid.state.status != "PLAYING":
+    def _suspended_play(
+        self,
+        game: ShowmatchGame,
+        state: GameState,
+        cause: Literal["provider_error", "manual"],
+    ) -> None:
+        domain = game.bid.state
+        if domain.status == "SUSPENDED" and domain.resume_status == "PLAYING":
             return
+        if domain.status != "PLAYING":
+            raise ValueError("Showmatch play phase unconfirmed")
         turn_id = None
         if state.turn is not None:
             turn_id = state.turn.payload.turn_id
@@ -139,7 +172,7 @@ class ShowmatchDriver:
                 "phase": None,
                 "decision_id": None,
                 "play_turn_id": turn_id,
-                "cause": "provider_error",
+                "cause": cause,
                 "remaining_budget": None,
             },
         )

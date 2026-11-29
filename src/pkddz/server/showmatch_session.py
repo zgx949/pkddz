@@ -3,14 +3,15 @@
 import asyncio
 import json
 import secrets
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from functools import partial
 from uuid import uuid4
 
 from pkddz.agents import DriverPolicy
 from pkddz.engine import bid_events, bid_game
+from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.runtime_control import RuntimeController
@@ -24,7 +25,11 @@ from pkddz.server.showmatch_models import (
     ShowmatchStatus,
 )
 from pkddz.server.showmatch_provider import ShowmatchProviders
-from pkddz.server.showmatch_runtime import ShowmatchClock, ShowmatchGame
+from pkddz.server.showmatch_runtime import (
+    ShowmatchClock,
+    ShowmatchGame,
+    ShowmatchOpening,
+)
 from pkddz.store import JsonObject, showmatch
 from pkddz.tournament import canonical_bytes, create_dealset, dealset_id
 
@@ -65,6 +70,7 @@ class ShowmatchSession:
         )
         self.controls = ShowmatchControl(self.driver, resources.timeout)
         self.games: dict[str, ShowmatchGame] = {}
+        self.openings: dict[str, ShowmatchOpening] = {}
         self.current: str | None = None
         self.closing = False
 
@@ -80,24 +86,44 @@ class ShowmatchSession:
                 if not self.arena.configured or self.providers.blocked():
                     raise RefereeError(503, "Showmatch spending unavailable")
             game_id = "showmatch-" + uuid4().hex
-            self.admission.claim(game_id, partial(self._live_status, game_id))
-            self.ledger.create(game_id, cap)
-            header = self._header(game_id, request, cap)
-            stamp = bid_events.Stamp(
-                ts=self.resources.clock.utc(), game_clock_ms=self.resources.clock.raw()
+            opening = ShowmatchOpening(
+                game_id, request, cap, journal_path(self.config, game_id)
             )
-            owner = showmatch.create_showmatch_journal(
-                journal_path(self.config, game_id),
-                bid_game.create_bid_record(header, stamp),
-            )
-            game = ShowmatchGame(owner, self.resources.clock)
-            self.games[game_id], self.current = game, game_id
-            self.providers.register(game)
-            game.bid.start(stamp)
-            self.driver.start(game)
-            async with asyncio.timeout(self.resources.timeout):
-                await game.ready.wait()
+            self.openings[game_id], self.current = opening, game_id
+            self.admission.claim(game_id, lambda: opening.metadata()[0])
+            try:
+                await self._open(opening)
+            except BaseException as error:
+                self.controls.failed_opening(opening, error)
+                if isinstance(error, ArenaBudgetError):
+                    message = "Showmatch initialization failed"
+                    raise RefereeError(503, message) from error
+                raise
             return self.status(game_id)
+
+    async def _open(self, opening: ShowmatchOpening) -> None:
+        opening.anchor()
+        opening.stage = "ledger"
+        self.ledger.create(opening.game_id, opening.cap)
+        opening.stage = "header"
+        header = self._header(opening.game_id, opening.request, opening.cap)
+        clock = self.resources.clock
+        stamp = bid_events.Stamp(ts=clock.utc(), game_clock_ms=clock.raw())
+        opening.stage = "journal"
+        opening.owner = showmatch.create_showmatch_journal(
+            opening.path, bid_game.create_bid_record(header, stamp)
+        )
+        game = ShowmatchGame(opening.owner, self.resources.clock)
+        opening.game, self.games[opening.game_id] = game, game
+        opening.stage = "register"
+        self.providers.register(game)
+        opening.stage = "start"
+        game.bid.start(stamp)
+        opening.stage = "launch"
+        self.driver.start(game)
+        async with asyncio.timeout(self.resources.timeout):
+            await game.ready.wait()
+        opening.stage = "ready"
 
     def _cap(self, request: ShowmatchCreate) -> Decimal:
         cap = self.arena.config.game_cap_usd
@@ -155,35 +181,36 @@ class ShowmatchSession:
             }
         )
 
-    def _live_status(self, game_id: str) -> str:
-        return self.games[game_id].status()
-
     def metadata(self, game_id: str) -> tuple[str, str | None]:
         """GET只读活体元数据；未知ID不惰性附着运行时。"""
-        game = self.games.get(game_id)
-        if game is None:
+        opening = self.openings.get(game_id)
+        if opening is None:
             return "history_readonly", None
-        return game.status(), game.error
+        return opening.metadata()
 
     def status(self, game_id: str) -> ShowmatchStatus:
         """游标来自真实双流只读前缀，而非Task进度或假增长。"""
-        facts = read_facts(
-            self.arena.registry.database.path, self.config, game_id, verify=False
-        )
-        engine_seq = None
-        if facts.events:
-            engine_seq = facts.events[-1].seq
-        status, _error = self.metadata(game_id)
-        return ShowmatchStatus.model_validate(
-            {
-                "game_id": game_id,
-                "status": status,
-                "cursor": {
-                    "journal_seq": facts.journal.records[-1].seq,
-                    "engine_seq": engine_seq,
-                },
+        cursor: JsonObject | None = None
+        try:
+            facts = read_facts(
+                self.arena.registry.database.path, self.config, game_id, verify=False
+            )
+            engine_seq = None
+            if facts.events:
+                engine_seq = facts.events[-1].seq
+            cursor = {
+                "journal_seq": facts.journal.records[-1].seq,
+                "engine_seq": engine_seq,
             }
-        )
+        except (OSError, ValueError, sqlite3.Error):
+            opening = self.openings.get(game_id)
+            if opening is None or opening.failure is None:
+                raise
+            if not opening.journal_unconfirmed():
+                raise
+        status, _error = self.metadata(game_id)
+        reply: JsonObject = {"game_id": game_id, "status": status, "cursor": cursor}
+        return ShowmatchStatus.model_validate(reply)
 
     def service_status(self) -> JsonObject:
         """无活局时active=null；没有真人会话或capability列表。"""
@@ -197,10 +224,16 @@ class ShowmatchSession:
         async with self.admission.lock:
             if self.closing:
                 raise RefereeError(503, "Showmatch unavailable")
+            opening = self.openings.get(game_id)
+            if opening is not None and opening.failure is not None:
+                if action != "stop" or opening.stopped:
+                    raise RefereeError(409, "Showmatch initialization failed")
+                await self.controls.stop_opening(opening)
+                return self.status(game_id)
             game = self.games.get(game_id)
             if game is None:
                 raise RefereeError(409, "history_readonly")
-            if game.bid.state.status in ("STOPPED", "FINISHED"):
+            if game.bid.state.status in ("STOPPED", "FINISHED") and game.error is None:
                 raise RefereeError(409, "Showmatch ended")
             try:
                 await self.controls.apply(game, action)
@@ -217,9 +250,11 @@ class ShowmatchSession:
             for game in self.games.values():
                 game.closing, game.holding = True, True
                 await self.controls.join_bid(game)
+            for opening in self.openings.values():
+                self.controls.block_opening(opening)
 
     async def aclose(self) -> None:
         """controller已排干后关自有SDK/sidecar，ledger仍由Arena最终关闭。"""
         await self.providers.aclose()
-        for game in self.games.values():
-            game.owner.close()
+        for opening in self.openings.values():
+            opening.close()

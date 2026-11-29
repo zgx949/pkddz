@@ -1,13 +1,17 @@
 """server 层竞叫 Task 排干与双阶段显式控制；保留所有不确定资源归属。"""
 
 import asyncio
+from pathlib import Path
 
-from pkddz.agents import bid_tools
 from pkddz.engine import GameBoundaryError, GameStatus
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.showmatch_driver import ShowmatchDriver
 from pkddz.server.showmatch_models import ControlAction
-from pkddz.server.showmatch_runtime import ShowmatchGame
+from pkddz.server.showmatch_runtime import (
+    ShowmatchGame,
+    ShowmatchOpening,
+    directory_identity,
+)
 
 
 class ShowmatchControl:
@@ -28,6 +32,64 @@ class ShowmatchControl:
             game.error = "Showmatch control unavailable"
             raise RefereeError(503, "Showmatch control unavailable")
 
+    def failed_opening(self, opening: ShowmatchOpening, error: BaseException) -> None:
+        """保留初始化原失败；阻断落盘失败另存，不掩盖原异常。"""
+        opening.fail(error)
+        try:
+            self.block_opening(opening)
+        except RefereeError:
+            return
+
+    def block_opening(self, opening: ShowmatchOpening) -> None:
+        """未知持久结果只走原uncertain，失败保留占位供显式close重试。"""
+        if not opening.uncertain or opening.blocking_confirmed:
+            return
+        try:
+            self.driver.providers.arena.ledger.uncertain()
+        except BaseException as error:
+            opening.block_failure = error
+            raise RefereeError(503, "Showmatch initialization unconfirmed") from error
+        opening.blocking_confirmed = True
+
+    async def stop_opening(self, opening: ShowmatchOpening) -> None:
+        """显式终止仅关闭可证明安静的资源；不制造不存在的领域事件。"""
+        self.block_opening(opening)
+        game = opening.game
+        if game is not None:
+            game.holding = True
+            await self.join_bid(game)
+        self._quiet_opening(opening)
+        if game is not None:
+            await self.apply(game, "stop")
+        else:
+            opening.close()
+        opening.stopped = True
+
+    def _quiet_opening(self, opening: ShowmatchOpening) -> None:
+        providers = self.driver.providers
+        ledger, game = providers.arena.ledger, opening.game
+        if providers.pending() or (
+            opening.uncertain and not opening.blocking_confirmed
+        ):
+            raise RefereeError(503, "Showmatch initialization unconfirmed")
+        if game is not None and any(
+            task is not None and not task.done() for task in (game.task, game.play_task)
+        ):
+            raise RefereeError(503, "Showmatch initialization active")
+        if opening.game_id in ledger.game_ids():
+            calls, cost, reserved, _cap = ledger.game(opening.game_id)
+            if reserved or cost is None or (game is None and (calls or cost)):
+                raise RefereeError(503, "Showmatch initialization unconfirmed")
+        if opening.owner is not None:
+            opening.owner.validate()
+            return
+        if (
+            opening.namespace != directory_identity(opening.path.parent)
+            or not _absent(opening.path)
+            or not _absent(Path(str(opening.path) + ".lock"))
+        ):
+            raise RefereeError(503, "Showmatch initialization unconfirmed")
+
     async def apply(self, game: ShowmatchGame, action: ControlAction) -> None:
         """手停只停止本表演，不伪造正式出牌输赢或释放未知预留。"""
         if action == "resume":
@@ -35,12 +97,20 @@ class ShowmatchControl:
             return
         game.holding = True
         state = game.bid.state
+        if state.status in ("FINISHED", "STOPPED"):
+            if state.status == "FINISHED":
+                self.driver.publish_play(
+                    game, self.driver.registry.game(game.game_id).engine.state
+                )
+            else:
+                game.error = None
+            return
         if state.status == "PLAYING" or state.resume_status == "PLAYING":
             await self._pause_play(game)
         else:
             await self.join_bid(game)
             await self._pause_bid(game)
-        if action == "stop":
+        if action == "stop" and game.bid.state.status != "FINISHED":
             game.bid.stop(game.stamp())
             game.error = None
 
@@ -63,24 +133,7 @@ class ShowmatchControl:
                 await controller.suspend(game.game_id)
         if game.play_task is not None and not game.play_task.done():
             raise RefereeError(503, "Showmatch control unavailable")
-        game.play_clock = runtime.engine.state.events[-1].game_clock_ms
-        if game.bid.state.status == "PLAYING":
-            turn = runtime.engine.state.turn
-            turn_id = None
-            if turn is not None:
-                turn_id = turn.payload.turn_id
-            bid_tools.append_bid(
-                game.owner,
-                game.stamp(),
-                "ShowmatchSuspended",
-                {
-                    "phase": None,
-                    "decision_id": None,
-                    "play_turn_id": turn_id,
-                    "cause": "manual",
-                    "remaining_budget": None,
-                },
-            )
+        self.driver.publish_play(game, runtime.engine.state, cause="manual")
 
     async def _resume(self, game: ShowmatchGame) -> None:
         providers = self.driver.providers
@@ -120,3 +173,11 @@ class ShowmatchControl:
         game.bid.resume(game.stamp())
         if game.active is not None:
             game.active.budget.resume()
+
+
+def _absent(path: Path) -> bool:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    return False

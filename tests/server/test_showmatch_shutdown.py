@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 from tests.server.showmatch_sdk_support import HTTPGate, ScriptedSDK
-from tests.server.showmatch_support import bundle_at, start
+from tests.server.showmatch_support import bundle_at, fail_opening_at, start
 
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.serve_hooks import CloseHooks
@@ -102,3 +102,35 @@ async def test_quiesce_is_before_controller_db_then_sdk_journal_ledger(
     bundle.lifecycle._hooks = CloseHooks(quiesce, bundle.lifecycle._after_close)
     await bundle.close()
     assert order == ["bid_quiesce", "controller_db", "sdk_journal", "ledger"]
+
+
+async def test_initialization_block_write_failure_keeps_close_owned_and_retryable(
+    tmp_path, monkeypatch
+):
+    bundle, model = await bundle_at(tmp_path, monkeypatch)
+    session = bundle.showmatch.session
+    connection = bundle.database.connection
+    try:
+        with monkeypatch.context() as fault:
+            fail_opening_at(session, fault, "ledger_persistent")
+            with pytest.raises(RefereeError):
+                await start(bundle)
+            opening = session.openings[session.current]
+            assert opening.failure is not None and opening.block_failure is not None
+            assert opening.metadata()[0] == "error" and not opening.blocking_confirmed
+            assert session.status(opening.game_id).cursor is None
+            with pytest.raises(RefereeError):
+                await session.control(opening.game_id, "stop")
+            with pytest.raises(RefereeError):
+                await bundle.close()
+            assert connection.execute("SELECT 1").fetchone()[0] == 1
+            assert not opening.stopped and model.requests == []
+        await bundle.close()
+        assert opening.blocking_confirmed and session.ledger.spent is None
+        assert opening.block_failure is not None
+        assert session.ledger.game_ids() == (opening.game_id,)
+        assert not opening.path.exists() and model.requests == []
+        with pytest.raises(sqlite3.ProgrammingError):
+            connection.execute("SELECT 1")
+    finally:
+        await bundle.close()

@@ -1,13 +1,23 @@
 """真实BidBoundary/BaseAgent/DeepSeek SDK/原GameEngine/RuntimeController整局。"""
 
+import asyncio
 import json
 
+import httpx2
 import pytest
 from tests.server.showmatch_sdk_support import ScriptedSDK
-from tests.server.showmatch_support import bundle_at, finish, start
+from tests.server.showmatch_support import (
+    BOTS,
+    PublicationFault,
+    bundle_at,
+    finish,
+    start,
+)
 
 from pkddz.agents import BaseAgent
 from pkddz.engine import GameStatus, bid_events, bid_reducer
+from pkddz.server.referee_models import RefereeError
+from pkddz.store import read_game, showmatch
 
 
 @pytest.mark.parametrize("landlord", [0, 1, 2])
@@ -63,3 +73,82 @@ def check_real_identity(bundle, game, landlord):
     assert isinstance(finished, bid_events.Finished)
     assert sum(finished.show_scores) == 0
     assert finished.official_scores_engine in ((2, -1, -1), (-2, 1, 1))
+
+
+@pytest.mark.parametrize("position", ["before", "after"])
+async def test_real_finished_sql_publication_failure_is_owned_and_explicitly_retryable(
+    tmp_path, monkeypatch, position
+):
+    bundle, model = await bundle_at(tmp_path, monkeypatch)
+    session, loop, leaks = bundle.showmatch.session, asyncio.get_running_loop(), []
+    previous = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _loop, context: leaks.append(context))
+    fault = PublicationFault("ShowmatchFinished", position)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(showmatch, "append_showmatch_batch", fault)
+            result = await start(bundle)
+            game = await finish(bundle, result.game_id)
+            await asyncio.sleep(0)
+            assert (
+                read_game(bundle.database.connection, game.game_id).status == "FINISHED"
+            )
+            assert game.play_task.done() and game.play_task.exception() is None
+            assert game.error == "Showmatch finish unconfirmed"
+            assert isinstance(game.failure, OSError) and fault.failures == 1
+            assert leaks == []
+            with pytest.raises(RefereeError):
+                await bundle.arena.create(BOTS, 1, bundle.arena.config.game_cap_usd)
+        calls, failure = len(model.requests), game.failure
+        result = await session.control(game.game_id, "stop")
+        assert result.status == "finished" and result.cursor is not None
+        assert game.error is None and game.failure is failure
+        assert len(model.requests) == calls and leaks == []
+        assert (
+            sum(
+                record.type == "ShowmatchFinished"
+                for record in game.owner.journal.records
+            )
+            == 1
+        )
+    finally:
+        await bundle.close()
+        loop.set_exception_handler(previous)
+
+
+async def fail_play_http(request, observation):
+    if observation.get("seat_space") != "physical":
+        raise httpx2.ConnectError("offline play transport unavailable", request=request)
+
+
+async def test_real_suspended_play_publication_failure_is_owned_without_callback_leak(
+    tmp_path, monkeypatch
+):
+    model = ScriptedSDK()
+    model.before = fail_play_http
+    bundle, _ = await bundle_at(tmp_path, monkeypatch, model=model)
+    session, loop, leaks = bundle.showmatch.session, asyncio.get_running_loop(), []
+    previous = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _loop, context: leaks.append(context))
+    try:
+        with monkeypatch.context() as patch:
+            fault = PublicationFault("ShowmatchSuspended", "before")
+            patch.setattr(showmatch, "append_showmatch_batch", fault)
+            result = await start(bundle)
+            game = await finish(bundle, result.game_id)
+            await asyncio.sleep(0)
+            assert game.play_task.result().status is GameStatus.SUSPENDED
+            assert game.bid.state.status == "PLAYING" and fault.failures == 1
+            assert game.error == "Showmatch suspension unconfirmed"
+            assert isinstance(game.failure, OSError) and leaks == []
+            with pytest.raises(RefereeError):
+                await bundle.arena.create(BOTS, 1, bundle.arena.config.game_cap_usd)
+        calls = len(model.requests)
+        assert (await session.control(game.game_id, "pause")).status == "paused"
+        assert game.bid.state.resume_status == "PLAYING" and game.error is None
+        with pytest.raises(RefereeError):
+            await session.control(game.game_id, "resume")
+        assert len(model.requests) == calls and leaks == []
+    finally:
+        await bundle.close()
+        loop.set_exception_handler(previous)

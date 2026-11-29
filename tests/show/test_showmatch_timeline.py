@@ -8,13 +8,14 @@ from tests.server.showmatch_support import BOTS, bundle_at, finish, start
 from tests.show.showmatch_fixtures import BidTable
 
 from pkddz.server.showmatch_history import presentations, read_facts
+from pkddz.server.showmatch_models import BidOverlayView, ShowmatchLive, ShowmatchStatus
 from pkddz.show import (
     ShowmatchCompileInput,
     compile_showmatch_timeline,
     compile_timeline,
     to_physical_clip,
 )
-from pkddz.show.showmatch_models import ShowmatchTimeline
+from pkddz.show.showmatch_models import BidOverlay, BidSegment, ShowmatchTimeline
 
 
 async def test_typed_two_segment_json_and_original_canonical_bytes(
@@ -92,3 +93,53 @@ def test_typed_timeline_rejects_extra_fields_and_bad_phase():
         ShowmatchTimeline.model_validate(
             {"game_id": "x", "duration_ms": 0, "roster": [], "segments": [], "seed": 1}
         )
+
+
+@pytest.mark.parametrize("value", [False, True, 0.0, -0.0, 1.0, 1, -1, "0"])
+async def test_bid_segment_fixed_zero_is_strict_integer(tmp_path, value):
+    table = BidTable(tmp_path / "bid.json")
+    try:
+        timeline = await compile_showmatch_timeline(
+            ShowmatchCompileInput(table.owner.journal, None, ()), None
+        )
+        payload = timeline.segments[0].model_dump(mode="json")
+        original = timeline.segments[0].model_dump_json()
+        assert BidSegment.model_validate(payload).model_dump_json() == original
+        payload["start_ms"] = value
+        with pytest.raises(ValueError):
+            BidSegment.model_validate(payload)
+    finally:
+        table.close()
+
+
+@pytest.mark.parametrize("model", [BidOverlay, BidOverlayView])
+@pytest.mark.parametrize("value", [False, True, 3.0, 0.0, 0, 2, 4, "3"])
+async def test_bid_bottom_count_fixed_three_is_strict_integer(tmp_path, model, value):
+    table = BidTable(tmp_path / "bid.json")
+    try:
+        timeline = await compile_showmatch_timeline(
+            ShowmatchCompileInput(table.owner.journal, None, ()), None
+        )
+        overlay = timeline.segments[0].clips[0].payload
+        payload = overlay.model_dump(mode="json")
+        assert (
+            model.model_validate(payload).model_dump_json() == overlay.model_dump_json()
+        )
+        payload["bottom_count"] = value
+        with pytest.raises(ValueError):
+            model.model_validate(payload)
+    finally:
+        table.close()
+
+
+def test_initialization_cursor_is_required_nullable_without_fabricated_sequence():
+    payload = {"game_id": "showmatch-initializing", "status": "error"}
+    assert ShowmatchStatus.model_fields["cursor"].is_required()
+    assert ShowmatchLive.model_fields["cursor"].is_required()
+    with pytest.raises(ValueError):
+        ShowmatchStatus.model_validate(payload)
+    result = ShowmatchStatus.model_validate({**payload, "cursor": None})
+    assert result.model_dump(mode="json")["cursor"] is None
+    cursor = {"journal_seq": 7, "engine_seq": 2}
+    result = ShowmatchStatus.model_validate({**payload, "cursor": cursor})
+    assert result.model_dump(mode="json")["cursor"] == cursor
