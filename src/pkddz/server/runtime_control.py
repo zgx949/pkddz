@@ -124,7 +124,21 @@ class RuntimeController:
             await driver.runtime.engine.drain_notifications()
             raise
         await driver.runtime.engine.drain_notifications()
-        return driver.runtime.engine.state
+        return self._confirmed_suspension(driver)
+
+    def _confirmed_suspension(self, driver: GameDriver) -> GameState:
+        # drain 已退出全部锁且可能让另一次显式控制完成；返回前同步复核真实事实。
+        runtime = driver.runtime
+        runtime.tools.validate()
+        state = runtime.engine.state
+        if state.status != GameStatus.SUSPENDED:
+            raise GameBoundaryError("等待通知期间暂停事实已变化")
+        if (
+            driver.suspension_owner() is None
+            and runtime.manual_suspension_seq != state.events[-1].seq
+        ):
+            raise GameBoundaryError("等待通知期间暂停归属已变化")
+        return state
 
     async def _suspend(self, driver: GameDriver) -> None:
         runtime = driver.runtime

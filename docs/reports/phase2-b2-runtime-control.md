@@ -21,7 +21,7 @@ Git、保护与格式命令经E/run.py记录真实argv数组、cwd、执行开�
 AGENTS.md。本卡依原Gemini响应 `msg_a50d6ff03df0`（请求 `msg_52fae890be5f`）与
 补充 `msg_d8f6c7c5544b`（请求 `msg_e9d877391d80`）合并实施；补充取代旧歧义句。
 原文、启动矩阵、补问、B1终审共五来源的完整bytes/hash在E/sources-before.json及
-verification-final.json，前后严格相等。两份B2裁定SHA256分别为
+verification-sealed.json，前后严格相等。两份B2裁定SHA256分别为
 `9ba8a0dcd40ea1dfdc305caa383fb4b3082bdcde49d00b65827dc2d60eaa84b8`、
 `1f9c5b825c5370c9dfd891b2f3aa7ef88d87a3f0dccee064dc001d5f0a0f4991`。
 
@@ -53,6 +53,8 @@ Gemini原文。测试逐值对齐公开函数输出并核对零查询消耗、�
   不持工具锁，完成后才短持原工具锁核真实状态。DEALT/终局拒409；已拥有SUSPENDED
   幂等零重复事件。旧目标已ACCEPTED换turn则409并保留hold，新账户不冻结、不误罚；
   第二次显式suspend可针对新turn，resume可解除hold重新驱动。
+  通知drain后返回前再同步核对真实SUSPENDED及gate/manual归属；若期间另一显式resume
+  已完成，暂停请求返回409，绝不把PLAYING作为暂停成功响应。
 - 同turn尚未activate或无活driver时复用B1 manual_locked。registry仅抽取两个已持
   控制/工具锁的manual方法；原公开签名、早退幂等和通知位置保持。AST核对原预算冻结
   →持久→seq及恢复顺序，全部其它既有方法AST精确相同，见verification中的extraction。
@@ -126,7 +128,7 @@ app.py会统一输出Resource unavailable，按真实既有HTTP契约修正；�
 symlink、不读FIFO。仅收集明确项目/来源，不遍历家目录/云目录；旧失败、攻击、日志、
 环境、manifest均未改删。全部509个非白名单基线tracked mode/blob/work bytes严格
 保护，特别agents、engine、旧B1测试/报告、中央05/06/QUESTIONS/PROGRESS、配置和锁。
-生产仅两新叶及最小registry/root变更，最终行数234/279/298/45，均<400且函数≤40，
+生产仅两新叶及最小registry/root变更，最终行数248/280/298/45，均<400且函数≤40，
 无规则豁免、压行、checker/06修改或隐增生产叶。实际main仍af6且clean，未获main写权。
 
 三生成物不跑gen，逐字节对af6保护：types.ts SHA256
@@ -145,3 +147,14 @@ contracts.schema.json `bca399751e3ab929a661702769322def8b3cafbd7de658e88abbc262c
 其它代理、真实供应商/模型/付费/live/slow/perf。租约探针仅针对本卡新临时库。
 不宣称M4/M5/AC12、OBS/3D或真实模型完成；后续为独立复核→架构终审→协调者另授
 唯一main租约，本报告不自行宣布这些后续门槛关闭。
+
+收尾作者源码复查补充：候选 `49c775ea4d96f799353d7cad7304b7f5fa4e75da` 已实跑
+96/36/2943及默认4749/65，但随后新增两个严格边界探针在同一干净候选上均真实失败，
+旧成功与失败均完整保留。第一项是暂停等待导演通知时另一次显式resume已完成，原请求
+会返回PLAYING；第二项是旧turn已被外部可信引擎推进，原桥resume无操作返回时，gate
+错误清除了尚未实际恢复的见证。仅本卡两生产新叶分别增加返回前事实/归属核验，以及
+resume前owned见证守卫；两原始探针不改断言由2 failed变为2 passed，增量diff见
+E/commands/edge-fix-diff.stdout，旧候选源码副本在E/source-before-edge-fix。
+新增相应两项仓内测试，本卡最终为53项；因这两处生产修正，旧候选全仓结果不当作最终
+结果，修正后的最终精确tip按规范重新实跑一次默认全仓。最终实跑使用sealed-*命令标签，
+旧final-*标签保留其49c候选SHA；两者不混用、不改写历史日志或独立输入。

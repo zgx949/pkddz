@@ -7,14 +7,17 @@ import pytest
 from tests.server.control_stop_support import (
     assert_closed_and_released,
     assert_open_and_leased,
+    attempted,
 )
 from tests.server.control_support import (
     ControlHarness,
     MinimalProvider,
     ProviderGate,
     cancelled,
+    started,
 )
 from tests.server.referee_fault_support import Frames, asgi_socket
+from tests.server.test_runtime_close import PendingFrame
 from tests.server.test_runtime_control import race_controller
 
 from pkddz.agents import DriverPolicy
@@ -170,5 +173,45 @@ async def test_playing_resume_is_idle_idempotent_and_invalid_action_is_rejected(
             await instance.controller.control("game", "wrong")
         with pytest.raises(GameBoundaryError):
             instance.controller.launch(None)
+    finally:
+        await instance.close()
+
+
+async def test_suspend_cannot_return_success_after_concurrent_resume(tmp_path):
+    instance = ControlHarness(tmp_path)
+    instance.external.add(("game", Seat.LANDLORD))
+    game = instance.registry.game("game")
+    frames = PendingFrame()
+    socket = asgi_socket(frames.send)
+    await instance.app.state.sync_hub.join(socket, SyncIdentity(Role.DIRECTOR))
+    try:
+        pausing = asyncio.create_task(instance.controller.suspend("game"))
+        await frames.entered.wait()
+        resuming = await attempted(lambda: instance.controller.resume("game"))
+        assert game.engine.state.status == GameStatus.PLAYING
+        frames.release.set()
+        with pytest.raises(GameBoundaryError):
+            await pausing
+        await resuming
+    finally:
+        frames.release.set()
+        await instance.close()
+        await instance.app.state.sync_hub.leave(socket)
+
+
+async def test_old_gate_resume_noop_does_not_clear_unrestored_witness(tmp_path):
+    instance = ControlHarness(tmp_path)
+    provider = instance.provider()
+    try:
+        await started(instance, provider)
+        await instance.controller.suspend("game")
+        gate = instance.gates[("game", Seat.LANDLORD)]
+        owned = gate.owned_runtime
+        game = instance.registry.game("game")
+        await game.engine.resume(1)
+        await game.engine.submit(Seat.LANDLORD, 1, "external", "3")
+        assert game.engine.state.turn.payload.turn_id == 2
+        await gate.resume()
+        assert gate.owned_runtime is owned
     finally:
         await instance.close()

@@ -148,8 +148,9 @@ class _SeatBoundaryGate:
         """只有原桥成功恢复至 PLAYING 才清除本门见证。"""
         bridge = self._target()
         async with bridge.execution_scope():
+            owned = self.owns_suspension()
             await bridge.resume()
-            if self.driver.runtime.engine.state.status == GameStatus.PLAYING:
+            if owned and self.driver.runtime.engine.state.status == GameStatus.PLAYING:
                 self.owned_suspension_seq = None
                 self.owned_runtime = None
 
