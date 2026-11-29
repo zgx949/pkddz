@@ -1,5 +1,6 @@
 /** Own asynchronous models and the renderer without owning presentation time. */
 import { useCallback, useEffect, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { SeatPresentation } from "../../shared/types";
 import type { Immutable } from "../../timeline/state";
 import type { CharacterRig } from "./placeholder";
@@ -27,9 +28,13 @@ export function useStudio(
   }, []);
   useEffect(() => {
     if (failed) return;
-    let active = true;
-    let rigs: CharacterRig[] = [];
+    let active = true; let rigs: CharacterRig[] = [];
     let release = () => {};
+    const cleanup = () => {
+      release(); release = () => {};
+      rigs.forEach((rig) => rig.dispose()); rigs = [];
+    };
+    const onError = (failure: unknown) => { cleanup(); fail(failure); };
     const lost = () => { if (active) setFailed(true); };
     const element = canvas.current!;
     element.addEventListener("webglcontextlost", lost);
@@ -38,14 +43,14 @@ export function useStudio(
       if (!active) { rigs.forEach((rig) => rig.dispose()); return; }
       release = mountStudio(element, rigs, seats, (frame) => {
         if (active) setSubmitter(frame);
-      });
+      }, onError);
     }).catch((failure: unknown) => {
       if (!active) { reportFailure(failure); return; }
-      fail(failure);
+      cleanup(); flushSync(() => fail(failure));
     });
     return () => {
       active = false; element.removeEventListener("webglcontextlost", lost);
-      release(); rigs.forEach((rig) => rig.dispose());
+      cleanup();
     };
   }, [canvas, catalog, fail, failed, seats]);
   useEffect(() => { if (error !== null) reportFailure(error); }, [error]);

@@ -8,11 +8,11 @@ interface CameraPose {
   target: [number, number, number];
 }
 export const CAMERA_POSES: Readonly<Record<CameraPreset, CameraPose>> = {
-  wide: { position: [0, 5.1, 10.8], target: [0, 1.4, 0] },
-  top: { position: [0, 11.8, 0.01], target: [0, 0.9, 0] },
-  closeup_0: { position: [-4.5, 3.3, 5.5], target: [-2.25, 2.0, 0.1] },
-  closeup_1: { position: [0, 3.4, 4.5], target: [0, 2.1, -1.45] },
-  closeup_2: { position: [4.5, 3.3, 5.5], target: [2.25, 2.0, 0.1] },
+  wide: { position: [0, 5.1, 17], target: [0, 1.85, 0] },
+  top: { position: [0, 11.8, 20], target: [0, 1.5, 0] },
+  closeup_0: { position: [-3.1, 5.1, 16.1], target: [-3.9, 2.15, 0.6] },
+  closeup_1: { position: [1.7, 5.1, 14.7], target: [0.9, 2.15, -0.8] },
+  closeup_2: { position: [-0.1, 5.1, 14.7], target: [-0.9, 2.15, -0.8] },
 };
 
 /** The override uses the existing sync command without creating another evaluator. */

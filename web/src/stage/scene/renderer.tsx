@@ -5,6 +5,7 @@ import type { SeatPresentation } from "../../shared/types";
 import type { Immutable } from "../../timeline/state";
 import type { CharacterRig } from "./placeholder";
 import { Studio, type FrameSubmitter } from "./Studio";
+import { createSceneAssets, type SceneAssets } from "./scene-assets";
 
 extend(THREE);
 export class WebGLUnavailable extends Error {}
@@ -26,17 +27,27 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 export function mountStudio(
   canvas: HTMLCanvasElement, rigs: readonly CharacterRig[],
   seats: readonly Immutable<SeatPresentation>[], ready: (frame: FrameSubmitter) => void,
+  onError: (error: unknown) => void = console.error,
 ): () => void {
   const renderer = createRenderer(canvas);
-  const root = createRoot(canvas);
+  let root: ReturnType<typeof createRoot> | undefined;
+  let assets: SceneAssets | undefined;
+  let disposed = false;
   const release = () => {
-    root.unmount(); renderer.dispose(); renderer.forceContextLoss();
+    if (disposed) return;
+    disposed = true;
+    try { root?.unmount(); }
+    finally { assets?.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
   };
   try {
+    root = createRoot(canvas);
+    // Allocation errors stay synchronous, before R3F starts its independent commit.
+    assets = createSceneAssets(rigs);
     root.configure({ gl: renderer, frameloop: "never", dpr: 1,
       size: { width: 1920, height: 1080, top: 0, left: 0 },
       camera: { fov: 42, near: 0.1, far: 100 }, });
-    root.render(<Studio rigs={rigs} seats={seats} ready={ready} />);
+    root.render(<Studio rigs={rigs} seats={seats} ready={ready}
+      assets={assets} onError={onError} />);
   } catch (error: unknown) { release(); throw error; }
   return release;
 }

@@ -1,0 +1,197 @@
+# 事项65 v2：2.5D 原创立绘与 3D 牌桌
+
+本次交付为五类实际 WebGL 立绘立牌、3D 家具与六特效，以及 F1/F2/F3 修复。
+基线 `7dbae262981363f4393c8f594114dcb83ae52f9d`；独立 worktree
+`/Users/lefthand/orca/workspaces/pkddz/visual-chibi-v2`，分支
+`zgx949/visual-chibi-v2`，起始 clean。精确交付 SHA、tree、clean 和各证据的 SHA 绑定
+记录在仓外 `delivery.json` 及协调回执，避免报告自引用。
+
+事项75已明确批准“确认风格，立刻开工（先接入DeepSeek/GPT原图+同风格矢量立绘占位，
+配额恢复后热替换）”；本次以该批准和 `msg_51edd55b0edb` 交接契约覆盖旧几何人物方向。
+旧 `1a4f4e3b59b705e920d6d850ea74c877ca6f2143`、旧审查与原527项结果仅作历史，
+未 cherry-pick 或合并该提交；旧61项新增测试不计入本次数字。
+`git merge-base --is-ancestor 1a4f4e3 HEAD` 返回1，旧提交不是新 HEAD 的祖先。
+
+从该精确对象读取并普通提交的基础设施为 `toon.ts`、`furniture.ts`、
+`effect-shapes.ts`、`effects.ts`、`decorations.ts`、`placeholder.ts`、`camera.ts`、
+`scene.css`，其中坐标、路径和锚点按新形象重写。旧 whale、robot、scholars、
+mascot-parts、mascot-motion、mascots 与旧画廊、几何专属测试均未进入本分支。
+
+## 五图来源与替换条件
+
+所有资产位于 `web/src/stage/scene/assets/chibi/`，以静态 ES import 交给 Vite。
+五图均实测为512×512、8bit RGBA、透明背景；身体中轴约x256、足线y502/503，
+上沿y16–24，发型、尾巴和花饰保留自然宽度差异。没有新增后端路由、依赖或外网素材。
+
+| PNG          |   字节 | 文件 SHA256                                                        | 解码后 RGBA 像素 SHA256                                            |
+| ------------ | -----: | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| bot.png      |  61791 | `c62ace4f99893f7968f3b6ace35dc5110d373d610c805497fd486de3d9c51ebf` | `adbe5359379618f10393ac1f909f0d4f1e4cef30f853005ded7696c59620eb60` |
+| claude.png   |  68704 | `6b5d70801937b4c628f984a07d570dd498c15d5ed10e046051833d2132f78f27` | `2fb1de17eb5e8d36739e70295eb911fae73edf5906606d1765ab929fc8e81b0c` |
+| deepseek.png | 278503 | `5b8d5fe781c695330196686a47975e79f7c68df80bf3a7c6d86521395f48d2b6` | `0f74ad662f3e2b10929e0f36d2ac751a2ef30e8f1f2c5d00dd2f91d9a45ac749` |
+| gemini.png   | 100186 | `c814c0202977dc31594e8f79856ea82d1cea0b2f09b14b74c2ef323aea11bc42` | `6cd8e8def13f236ec6332a08343c9770d96a6a4f2598e80cfad39bfa1dce09e5` |
+| openai.png   | 255265 | `e33f6ae360e641798e42d92f48339936933e1e960734a3b5e16c999656e5760f` | `e54835e30ddecd09937c158d5818e6e337c5a2ebe37ef7cc01652513ae4c1f45` |
+
+DeepSeek和OpenAI两原件仅复制、未编辑，源目录为
+`/Users/lefthand/.gemini/antigravity-cli/brain/d70e6167-78fc-4d51-b6c7-bce680ef86f8/scratch/chibi-characters/`。
+复制前后字节与主人给定hash一致，已先实看原件；保留原图耳、角、发型、服装和颜色。
+
+Claude、Gemini、Bot仍为**待最终原图替换的三项原创矢量占位**，可编辑源为
+`src/claude.svg`、`src/gemini.svg`、`src/bot.svg`。三者分别采用橙棕短发/太阳花/
+奶油金领斗篷，蓝紫双马尾/猫耳/蓝粉异瞳/星披肩，薄荷青助教帽/呆毛/怀抱扑克牌；
+完整大眼、发型、衣着、鞋袜、表情、描线、渐变和高光均保留于SVG路径。
+两原件是本仓原创AI透明立绘；三占位是本仓原创矢量渲染，无第三方抓取，
+这些视觉名称不代表模型或SDK已接入。
+
+确定性栅格化命令（在本worktree运行）：
+
+```sh
+node /tmp/visual-chibi-v2-ctx_912a88943ff3/rasterize.mjs
+```
+
+该脚本使用独占 `playwright-core` 与本机 Google Chrome 158.0.8127.88，
+独占profile、512×512 viewport、DPR1、透明背景，直接绘制SVG后截图，不使用字体、
+随机数、第三方皮肤或ImageGen。源hash、完整脚本、工具条件和重复栅格化比较见
+`rasterization.json`、`rasterization-repeat.log`、`assets.json`；像素hash采用PNG解码后的RGBA。
+`rasterization.json` 中另列SVG canvas像素hash，两种栅格路径的hash分别标明。
+未来按相同文件名、尺寸、透明边距、足线和头顶注册替换PNG，仅需改PNG并正常重新构建，
+无需修改TS、锚点或模型；本次没有声称生产环境已经支持运行时热更新。
+
+## 角色与资源所有权
+
+每rig独占PNG Texture、PlaneGeometry和材质，设置 `SRGBColorSpace`、
+`transparent`、`alphaTest=0.025`、`DoubleSide`、无灯光染色的立绘材质。
+微厚亚克力底座、浅色边缘和说话光晕与真实3D绿绒牌桌、香槟金边、椅子、牌背堆同场渲染。
+`chibi-facing` 在显式提交时采用实际相机四元数，五镜头均展示正面，不出现侧向纸片边缘。
+
+`bodyPivot/hatAnchor` 明确分层；五图头顶Y分别为2.557、2.552、2.526、2.541、2.567。
+帽优先hatAnchor，其次head，最后scene；没有DeepSeek特判。乱席[2,0,1]与地主
+0→1→2→0均按真实seat工作，飞牌沿实际行动座位采样，重复清理没有残帽。
+
+七动作包含呼吸轻摆、歪头、前倾出牌、得意弹跳、后仰抖动、欢呼弹跳、低头压缩；
+mouthOpen驱动微弹跳和底座光晕。apply只依赖anim/progress/mouthOpen/timeMs，
+没有随机、累计时钟、RAF或useFrame。同时间正反seek、持帧及跨页面重挂载保持精确PNG
+和逐节点矩阵相等，未使用像素容差。
+
+PNG异步完成前Texture已有owner；失败释放部分构造，晚到成功在卸载后释放，晚到失败
+由allSettled等待所有已开始任务后处理。每个owner的geometry/material/texture去重、
+幂等释放，不触碰另一rig。`loadRigs` 保留同步短路、已开始异步等待、所有成功rig释放
+和SecurityError优先。显式catalog自有键优先loadVrm，其后精确别名，再未知placeholder。
+F3：NFKC/lower及 `/[\s_]+/g` 覆盖tab、换行、NBSP和下划线，`Greedy\tBot` 已锁定回归；
+原型键、裸arena-id和子串均不误命中。
+
+## F1/F2/F3 与真实浏览器
+
+F1：家具与帽由 `createSceneAssets(rigs)` 在mountStudio同步分配，位于root.render之前；
+同步失败释放部分资产、root、renderer并forceContextLoss，再同步抛回useStudio。
+useStudio在失败通道立即清理已加载rig并同步提交失败状态；Studio通过onError回传
+layout camera校验和ready异常，先清理局部owner，不跨root重新throw。
+
+原真实Chrome `ToonModel.prototype.shape` 注入仍使用 `champagne-rail` 与
+`orange-hat-crown`。保留650ms及每资源dispose===1断言，另加入可见2D和逐owner断言：
+
+| 故障          | 唯一资源 | 已加载角色owner | 结果                                    |
+| ------------- | -------: | --------------: | --------------------------------------- |
+| 家具中途      |       47 |   3，各释放一次 | canvas移除、2D可见、0未释放、0pageerror |
+| 帽中途        |       70 |   3，各释放一次 | canvas移除、2D可见、0未释放、0pageerror |
+| camera.lookAt |       77 |   3，各释放一次 | 同上，重复卸载仍恰一次                  |
+
+新真实WebGL资源矩阵9/9：unmount、contextlost、finish、camera、ready、layout-camera、
+late-success、late-failure、image-failure，资源数分别77/77/75/77/75/75/36/29/29，
+所有观察资源和model owner均恰好释放一次。ready与layout-camera用真实mountStudio/R3F
+验证回调；F1两构造错误另经真实SceneBackground/useStudio入口验证，未用同步mock替代。
+错误日志和合成503保留，资源矩阵中的本地favicon404也保留；未把故障日志描述为零console。
+
+F2：五镜头重新标定；wide/top保留三席脸、帽与HUD间距，近景目标位于中央说明外的
+左右预留通道，逐透明像素行检查整个人物未被HUD遮挡。非目标角色在近景可出画或位于
+侧HUD后方，近景验收对象明确为目标席。plane走低前景通道，不穿任意眼脸；
+bomb、rocket、spring在侧方前景展示，六FX形状与资源机制保留。
+
+离线合体只复制批准sanitized `real-final-live.json`，SHA256
+`85102671b97e8eeeaa5b96cb683cffcb4ce040e6c66c9aaadedfe51a1b06ba26`；
+没有读取原SQLite、manifest或累计ledger。真实元数据未经改名，映射为DeepSeek和两位Bot。
+HUD仅从精确Git对象 `f5df7064dee54479ba5d64786f109a4fb7019ce0` 提取到仓外，
+包括显示部件与原样arena HUD事实重建函数；Vite仅重定向其仓外相对导入，
+各原始源码hash见 `hud-source.json`，未读HUD WIP、未合该提交、未修改arena/overlay。
+
+Chrome真实WebGL2/ANGLE Vulkan SwiftShader，固定1920×1080 buffer、DPR1。
+矩阵11/11、331个投影采样状态、154张截图，包含5图×7动作，7动作×5镜头×5相位，
+6FX×5镜头×5相位，实际plane时段、1920及1024页面、乱席换帽、正反seek、跨重挂载。
+矩阵0pageerror、0外部请求；观察的全部资源恰一次释放，预览renderer末态geometry/texture为0。
+DPR2另验证新立绘同任务seek和固定buffer，PNG与DPR1相同；原DPR2关键断言未放宽。
+
+已实看的可读接触表及原图：
+
+- [五角色七动作](/tmp/visual-chibi-v2-ctx_912a88943ff3/characters-seven-actions.png)
+- [五镜头与1024页面](/tmp/visual-chibi-v2-ctx_912a88943ff3/five-cameras-and-1024.png)
+- [六FX多相位](/tmp/visual-chibi-v2-ctx_912a88943ff3/six-fx-multiple-phases.png)
+- [plane五镜头投影框](/tmp/visual-chibi-v2-ctx_912a88943ff3/plane-five-cameras-bounds.png)
+- [1920合体原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-final/wide-1920.png)
+  与[1024原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-final/wide-1024.png)
+
+## 验收与隔离
+
+全部命令、输入、原失败、变更及资源证据位于
+`/tmp/visual-chibi-v2-ctx_912a88943ff3/`。`commands.jsonl`记录完整argv/cwd/exit/elapsed/
+日志SHA256；最终复跑还记录交付HEAD/tree及起始clean。`delivery.json`绑定源码、构建、
+图片和全部接受结果；`matrix-final/matrix.json`保存脸/帽/不透明像素范围及局部FX bounds。
+
+| 检查                    | 本线实际结果                                           |
+| ----------------------- | ------------------------------------------------------ |
+| 全前端                  | 51文件，539/539，原466+本线新73                        |
+| scene                   | 14文件，138/138，原65+本线新73                         |
+| 原7个scene测试          | 文件字节与mode/blob不变，原65项保持                    |
+| typecheck/build         | exit0，构建输出只在本线仓外dist-final                  |
+| gen:types -- --check    | exit0，三生成物逐字节不变                              |
+| 原source-rules          | 38文件，400/40/88、无三目/显式any，零发现              |
+| 参数补查                | 23个非测试TS文件，≤5，零发现                           |
+| 原浏览器边界/重复资源   | 7/7与8/8，原PNG相等和650ms不变                         |
+| F1/真实资源/新WebGL矩阵 | 3/3、9/9、11/11                                        |
+| diff与报告格式          | diff --check为0，报告全篇Prettier3.10.1为0             |
+| CREDITS                 | 原1457字节前缀不变；原全篇格式红保留，新增片段check为0 |
+
+完整物理复制web依赖14030文件、venv14925文件、浏览器依赖385文件，非外部软/硬链接借用；
+内部.bin链接仅指向本线副本。真正解释器、完整Python.framework及加载路径均私有，
+sys.executable、sys._base_executable、stdlib、pydantic、editable与PYTHONPATH均指向本线。
+实际dyld加载路径见 `interpreter-fixed.log`；系统原生动态库只读。HOME/TMP/cache/profile
+独占，UV_NO_SYNC=1、UV_OFFLINE=1，无uv sync/install。projection测试实际生成本线
+`web/node_modules/.cache/t28-projections-*`，没有借作者或main缓存。
+
+主仓及所用作者/审查来源的依赖与editable共58096文件前后SHA/inode无变化，详见
+`protection-final.json`；未读取或操作主仓/演示运行dist、8427/PID7471、原DB/ledger、
+T31原证据或凭证。仅创建与收尾本线59875服务和独占Chrome。没有helper、付费模型/TTS、
+main租约、main合入、push、PR或自动后续；音频等其他分支留协调者后续统一rebase。
+
+## 冻结证明与保留的失败
+
+下表均与基线逐字节且文件mode一致；`CharacterRig { scene, apply, dispose }`公开签名
+逐字符相同。renderer/use-studio/Studio只承担本次已明确授权的F1闭包。
+
+| 冻结文件（scene路径省略）            | mode   | 基线及交付共同blob                         |
+| ------------------------------------ | ------ | ------------------------------------------ |
+| vrm.ts                               | 100644 | `a72ce390f41e4922656c5171d713a22d0527e22c` |
+| animation.ts                         | 100644 | `131162901bbb1ffeb29b7b0bde0e6ececef706f9` |
+| SceneBackground.tsx                  | 100644 | `c5ef54c868d21a7a096e10c0ede6289f755f01bb` |
+| Studio.test.tsx                      | 100644 | `e04c9a23303aa11c5a031ecdf8fc031b75707ec2` |
+| animation.test.ts                    | 100644 | `778050276fff9b402a2df61b97f3d95d3ac1e029` |
+| background.test.tsx                  | 100644 | `cc1bcc54a1c6341bb2643e5ac8aff276ff0dee85` |
+| lifecycle.test.tsx                   | 100644 | `8ae81308ecb009a93d7a28befae697ce5a4578a7` |
+| presentation.test.ts                 | 100644 | `a7675a9a062d3e38ad1440ba3d74c289e025fb37` |
+| rigs.test.ts                         | 100644 | `d670f437f766c44a5ea0da5563fcb1eebab28a39` |
+| vrm.test.ts                          | 100644 | `87945ac8abf46005ae0fa351eeaa0361cc508898` |
+| web/src/stage/StagePage.tsx          | 100644 | `0c5679978c2a61b9e85a4c3491924b598332c5c4` |
+| docs/05-interfaces.md                | 100644 | `ea323105d67697544ead25c632d2ba75e922e3a7` |
+| docs/schemas/wire-v0.6.schema.json   | 100644 | `137892d7982033e800436e959c24f28a7af4bbed` |
+| web/package-lock.json                | 100644 | `fab534c614050dcddde1bb2b719cb408c9f5ee68` |
+| web/src/shared/types.ts              | 100644 | `469d97f144e8e5647fea2f556c775d3da67b4bf2` |
+| web/src/shared/contract-samples.ts   | 100644 | `e5332acea07f23445cbc0a28aba8122f1ef13ee9` |
+| web/src/shared/contracts.schema.json | 100644 | `846eea2b14f21779e8f7bf7f6d213adb7790fdfb` |
+
+保留首次类型错误、行宽错误、仓外HUD导入失败、1024投影换算误判、冷启动F1 canvas
+未及时移除的原红。后者由同步清理和flushSync失败提交修复；1024以实际letterbox canvas
+原点换算，未放宽遮挡断言。实看曾发现bomb/spring被中央文字遮挡，已移到侧方前景。
+五图头顶按像素注册后，Bot欢呼帽界曾以295.964px触发原296px下限，保留原阈值并调整
+近景目标留量，原红 `full-r1.log`、中间矩阵和截图均未覆写。
+
+仍未验：三项最终AI原图、正式VRM/VRMA素材、原生M系列GPU1080p/30fps、OBS、完整实局
+录制、真实音频、AC-12/M5及正式生产挂载。此次工作完成后仍需协调者安排独立审查、
+Gemini终审及之后统一rebase；本报告不代替这些后续放行。

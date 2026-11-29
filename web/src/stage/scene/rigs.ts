@@ -1,8 +1,10 @@
-/** Seat metadata selects an explicitly configured model; default is procedural. */
+/** Explicit catalogs precede exact chibi identities, then the original fallback. */
 import type { SeatPresentation } from "../../shared/types";
 import type { Immutable } from "../../timeline/state";
 import { createPlaceholder, type CharacterRig } from "./placeholder";
 import { loadVrm, type VrmCatalog } from "./vrm";
+import { chibiFor } from "./chibi-assets";
+import { loadChibiRig } from "./chibi";
 
 /** Partial failures release all allocations, including late asynchronous loads. */
 export async function loadRigs(
@@ -16,6 +18,8 @@ export async function loadRigs(
       if (Object.hasOwn(catalog, seat.character)) {
         return loadVrm(catalog[seat.character]!, origin);
       }
+      const kind = chibiFor(seat);
+      if (kind !== null) return loadChibiRig(kind);
       return Promise.resolve(createPlaceholder(seat.seat));
     } catch (reason: unknown) {
       stopped = { reason };

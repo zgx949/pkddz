@@ -95,12 +95,12 @@
   background: #07141de8;
 }
 .scene-layer[data-ready="true"] + .stage-surface .stage-canvas::after {
-  content: "3D 程序化占位";
+  content: "原创 2.5D 立绘 · 3D 牌桌";
   position: absolute;
-  top: 78px;
-  left: 620px;
+  top: 142px;
+  left: 74px;
   color: #a8d4d3;
-  font-size: 16px;
+  font-size: 13px;
   letter-spacing: .16em;
   border: 1px solid #6fa1a180;
   border-radius: 5px;

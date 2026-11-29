@@ -13,7 +13,9 @@ export interface CharacterRig {
   apply(state: CharacterState, timeMs: number): void;
   dispose(): void;
 }
-export const SEAT_POSITIONS = [[-2.3, 0, 0.15], [0, 0, -1.65], [2.3, 0, 0.15]] as const;
+export const SEAT_POSITIONS = [
+  [0, 1.51, 0.6], [-3, 1.51, -0.8], [3, 1.51, -0.8],
+] as const;
 const COLORS = ["#c6a268", "#62afba", "#a78aca"] as const;
 
 function box(name: string, size: number[], color: string, position: number[]): Mesh {
