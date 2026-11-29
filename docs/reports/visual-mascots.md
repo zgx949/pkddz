@@ -125,15 +125,15 @@ DPR2另验证新立绘同任务seek和固定buffer，PNG与DPR1相同；原DPR2�
 - [五镜头与1024页面](/tmp/visual-chibi-v2-ctx_912a88943ff3/five-cameras-and-1024.png)
 - [六FX多相位](/tmp/visual-chibi-v2-ctx_912a88943ff3/six-fx-multiple-phases.png)
 - [plane五镜头投影框](/tmp/visual-chibi-v2-ctx_912a88943ff3/plane-five-cameras-bounds.png)
-- [1920合体原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-final/wide-1920.png)
-  与[1024原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-final/wide-1024.png)
+- [1920合体原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-delivery/wide-1920.png)
+  与[1024原图](/tmp/visual-chibi-v2-ctx_912a88943ff3/matrix-delivery/wide-1024.png)
 
 ## 验收与隔离
 
 全部命令、输入、原失败、变更及资源证据位于
 `/tmp/visual-chibi-v2-ctx_912a88943ff3/`。`commands.jsonl`记录完整argv/cwd/exit/elapsed/
 日志SHA256；最终复跑还记录交付HEAD/tree及起始clean。`delivery.json`绑定源码、构建、
-图片和全部接受结果；`matrix-final/matrix.json`保存脸/帽/不透明像素范围及局部FX bounds。
+图片和全部接受结果；`matrix-delivery/matrix.json`保存脸/帽/不透明像素范围及局部FX bounds。
 
 | 检查                    | 本线实际结果                                           |
 | ----------------------- | ------------------------------------------------------ |
@@ -195,3 +195,64 @@ main租约、main合入、push、PR或自动后续；音频等其他分支留协
 仍未验：三项最终AI原图、正式VRM/VRMA素材、原生M系列GPU1080p/30fps、OBS、完整实局
 录制、真实音频、AC-12/M5及正式生产挂载。此次工作完成后仍需协调者安排独立审查、
 Gemini终审及之后统一rebase；本报告不代替这些后续放行。
+
+## V2-F2 / P2 独立审后最小追加修复
+
+原独立审针对精确 `103d69227b03559dbf264524bcbab081c277d462`，完整报告和回执为
+`/tmp/review-chibi-v2-ctx_1706d2e9a228/review.md`、`receipt.json`。
+F1与F3已由该审亲跑关闭；唯一产品阻塞是plane与中央牌型文字叠加，原11/11不能反证它。
+作者复现相同 `composite.show(9450, 'wide', { synthetic: true })`：原飞机投影为
+`[918.56045, 561.53343, 1001.43955, 600.66893]`，全部落在
+`.hud-pattern` 的 `[720, 498, 1200, 619]` 内；仅隐藏文字时raw canvas严格不变。
+本轮没有隐藏HUD或飞机，原独立反例和原红均保留。
+
+唯一生产变更为 `effects.ts` 的plane演出位置：保留
+`x = -4.2 + progress * 8.4`、0.52比例及原旋转，将高度/深度改为
+`y = 6.82, z = -4.7`。飞机在底牌下沿123与记牌器上沿166之间的顶部空带飞过，
+仍是同一个实际WebGL几何体，五镜头保持完整轮廓和横向飞行。
+未改相机、角色、资产、shape、其它FX、HUD、协议、F1所有权或确定性时钟机制。
+
+`chibi-layout.test.ts` 仅增加五个镜头用例，原文件全部断言保留。
+同输入在103d生产源码下新增5项全红、旧10项仍绿；修复后15项全绿。
+每镜头202个相位检查实际shape投影、中央文字区、完整buffer边界、最小可见宽度、
+飞行跨度，以及三席七动作五相位的脸/帽/完整立绘矩形，包含近景非目标席。
+顶部安全边界使用实际底牌和记牌器区域；没有镜像新位置常量作为期望。
+
+本轮仓外证据根目录为 `/tmp/visual-chibi-v2-f2-ctx_ee9f24a77074/`。
+`delivery.json` 绑定本追加提交的精确SHA/tree、clean、完整argv/cwd/exit/elapsed/hash、
+最小diff、源码/构建及保护指纹。原539+新增5和scene138+新增5分别为544与143项，
+原7文件65项另跑；typecheck、仓外build、三产物gen check、400/40/5/88及无三目/
+显式any规则、报告whole Prettier3.10.1与diff均由最终绑定命令记录。
+旧539项的文件/断言与三生成物逐字节保护；测试文件只追加本段新用例。
+
+`matrix-f2/matrix.json` 为本轮原11项、331状态的重新执行，原PNG相等、650ms及
+重挂载/DPR2断言不放宽；另对331状态的全部三席face逐一计算FX交集。
+`plane-final/proof.json` 与 `plane-built-final/proof.json` 分别记录开发入口与
+最终仓外构建合体的五镜头23相位、1920/1024、正常9450中段，以及正反seek/
+跨重挂载/DPR2严格raw PNG比较。它们检查所有三席脸/帽、目标完整轮廓及实际
+中央文字、手牌、侧HUD、字幕、记牌器、底牌、时钟等DOM矩形，未改变HUD布局。
+批准HUD仍只来自f5df7064精确对象，离线输入仍为批准sanitized副本；源码hash逐项核对。
+最终构建合体是仓外验收组合，不代表已正式合入HUD或升级线上演示。
+
+F1、F3及9资源矩阵、原7/8边界的无关故障结果明确复用103d独立亲跑证据，
+没有冒称在新SHA再次执行这些故障。`frozen.json` 证明除plane分支外所有相关生产blob
+及原测试mode/blob冻结；受影响的视觉、seek、重挂载与DPR2按新源码重新执行。
+旧canonical路径在上文机械改为已冻结的matrix-delivery；matrix-final命名碰撞历史
+与原18像素红、原失败文件均原样保留，未更改旧数字或将旧截图计作本次修复证明。
+
+全页原18像素红仍是保留诊断：独立审重现15点徽章圆角、DOM/样式相等、raw WebGL为0、
+纯HUD14点；整数y和直角控制均为0，支持分数像素圆角栅格化路径的非阻塞定位。
+没有外推Chrome内部机制或笼统归因抖动，原另外3个背景点最大差3未重现，具体机制仍未知。
+整页精确比较原exit1保留；未改HUD圆角、像素容差或删除原红。
+
+候选路径额外全HUD检查曾发现top前段碰底牌下沿123，原失败留存后将路径调整至最终位置；
+仓外构建配置也保留addons别名与/tmp真实路径的原失败及修正。所有这些是本轮真实输入，
+不覆盖旧审或旧作者证据；最终接受结果由delivery索引区分。
+继续使用本线物理私有web依赖；原私有Python.framework/venv再次物理复制至本轮目录，
+重定位解释器与扩展native依赖，额外私有复制重定位Node及其Homebrew动态依赖，dyld留证。
+HOME/TMP/cache/profile独占，UV_NO_SYNC/OFFLINE、
+PYTHONPATH指向自身src，旧Python证据目录禁止写pyc；projection仍写自身node_modules/.cache。
+仅收尾本轮自有59975/59976服务，不操作8427/PID7471或他人服务。
+三张矢量占位仍按主人批准保留待最终同规格PNG；不新增生成、付费API、helper、main合入、
+rebase、PR、push或自动后续。此提交只交原审精确SHA复验，通过后再送Gemini整卡终审，
+不授Done/main或正式演示升级。

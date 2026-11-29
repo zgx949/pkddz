@@ -112,3 +112,58 @@ describe("five-camera artwork safety", () => {
     },
   );
 });
+
+describe("plane avoids the committed HUD pattern", () => {
+  it.each(CAMERAS)("keeps the entire %s flight above HUD and every seat",
+    async (preset) => {
+      const camera = new PerspectiveCamera(42, 16 / 9, 0.1, 100);
+      applyCamera(camera, evaluate(sceneTimeline(), 0).camera, preset);
+      const timeline = sceneTimeline(); const root = new Group();
+      timeline.clips.push({ id: "plane", event_seq: 1, track: "fx", start_ms: 0,
+        duration_ms: 1000, payload: { fx: "plane" } });
+      const pattern = new Box3(new Vector3(720, 498, -1),
+        new Vector3(1200, 619, 1));
+      const occupied: Box3[] = [];
+      for (const seat of [0, 1, 2] as const) {
+        const rig = await loadChibiRig("deepseek");
+        const decoration = createDecorations([rig]);
+        rig.scene.position.fromArray(SEAT_POSITIONS[seat]);
+        for (const anim of MOTIONS) for (const progress of PHASES) {
+          rig.apply(character(anim, progress), progress * 1000);
+          faceChibiCamera(rig, camera); rig.scene.updateMatrixWorld(true);
+          occupied.push(face(rig.scene.getObjectByName("bodyPivot")!, camera));
+          occupied.push(projection(corners(new Box3().setFromObject(
+            decoration.hats[0]!, true)), camera));
+          const body = rig.scene.getObjectByName("bodyPivot")!;
+          occupied.push(projection([[-1.325, 0], [1.325, 0],
+            [-1.325, 2.65], [1.325, 2.65]]
+            .map(([x, y]) => body.localToWorld(new Vector3(x, y, 0.02))),
+          camera));
+        }
+        decoration.dispose(); rig.dispose();
+      }
+      const phases = [0.5, ...Array.from({ length: 200 }, (_, i) => i / 200),
+        0.999];
+      const centers: number[] = [];
+      for (const progress of phases) {
+        applyEffects(root, evaluate(timeline, progress * 1000), disposeEffects);
+        root.updateMatrixWorld(true);
+        const plane = projection(corners(new Box3().setFromObject(root, true)),
+          camera);
+        const label = `${preset}/${progress}`;
+        expect(plane.intersectsBox(pattern), label).toBe(false);
+        // Bottom cards end at y=123; the recorder begins at y=166.
+        expect(plane.min.y, label).toBeGreaterThan(124);
+        expect(plane.max.y, label).toBeLessThan(166);
+        expect(plane.min.x, label).toBeGreaterThan(0);
+        expect(plane.max.x, label).toBeLessThan(1920);
+        expect(plane.max.x - plane.min.x, label).toBeGreaterThan(50);
+        expect(occupied.some((bounds) => plane.intersectsBox(bounds)), label)
+          .toBe(false);
+        centers.push(plane.getCenter(new Vector3()).x);
+      }
+      expect(Math.max(...centers) - Math.min(...centers)).toBeGreaterThan(450);
+      disposeEffects(root);
+    },
+  );
+});

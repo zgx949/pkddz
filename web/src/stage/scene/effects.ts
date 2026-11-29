@@ -38,7 +38,7 @@ export function disposeEffects(root: Group): void {
 function sampleEffect(group: Group, progress: number): void {
   const name = group.name as FxName;
   const pulse = Math.sin(Math.PI * progress);
-  // All spectacle uses the low foreground lane, below the artwork's face band.
+  // Ground effects use the low foreground lane, below the artwork's face band.
   group.position.set(0, 1.72, 1.65);
   group.rotation.set(0, 0, 0);
   group.scale.setScalar(0.44 + pulse * 0.2);
@@ -50,8 +50,10 @@ function sampleEffect(group: Group, progress: number): void {
     group.position.x = 4.65; group.position.y += progress * 1.6;
     group.scale.setScalar(0.52);
   }
-  if (name === "plane") { group.position.x = -4.2 + progress * 8.4;
-    group.position.y = 1.7; group.scale.setScalar(0.52);
+  if (name === "plane") {
+    // The overhead lane clears both HUD text and all five views' artwork.
+    group.position.set(-4.2 + progress * 8.4, 6.82, -4.7);
+    group.scale.setScalar(0.52);
     group.rotation.y = -0.25; group.rotation.z = 0.12; }
   if (name === "spring") {
     group.position.set(4.65, 2.4, 1.65);
