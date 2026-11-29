@@ -123,3 +123,18 @@ __all__ = [
     "random_bot",
     "require_price",
 ]
+
+
+from pkddz.agents import bid_bots, bid_models, bid_prompts, bid_schema, bid_tools
+from pkddz.agents.agent_logging import AuditSink
+from pkddz.agents.agent_submission import SubmissionBinding
+
+__all__ += [
+    "AuditSink",
+    "SubmissionBinding",
+    "bid_bots",
+    "bid_models",
+    "bid_prompts",
+    "bid_schema",
+    "bid_tools",
+]

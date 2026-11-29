@@ -1,7 +1,11 @@
 """真实官方 SDK 的固定竞叫声明和三家网络前静态拒绝。"""
 
+import asyncio
+import os
+import sys
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -67,3 +71,29 @@ async def test_deepseek_fixed_bid_profile_rejects_tampering_before_http(
         assert requests == []
     finally:
         await provider.aclose()
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        "agents,show",
+        "show,agents",
+        "engine,store,agents,show",
+        "agents.bid_tools,show.showmatch",
+    ],
+)
+async def test_new_public_roots_and_leaf_orders_are_cold_without_business_io(order):
+    child = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-B",
+        "-m",
+        "tests.agents.showmatch_import_probe",
+        order,
+        cwd=Path(__file__).resolve().parents[2],
+        env=os.environ.copy(),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await child.communicate()
+    assert child.returncode == 0, stderr.decode()
+    assert b'"no_business_io": true' in stdout
