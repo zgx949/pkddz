@@ -320,3 +320,34 @@ PYTHONPATH 绑定，无受管环境 install/sync。保护前后、依赖、生�
 | final-audit.log                | 原件/源码/隔离/串行/资源核对，exit0       |  0.2041 | `46f4204c673781d0de1ecf3de1d61d8c0bf3372d24c64c10f745830ee3cfc384` |
 
 最终保护比较：开始 24 个受保护 worktree、结束观察 26 个；main 的 HEAD、tracked diff、依赖、dist、三生成物全部一致，所有开始已存在的受管依赖和生成物指纹一致。review-visual-hud/showmatch-s1/visual-hud 的本地作者变化逐项记账，arena-dealing-window/review-showmatch-s1 为新观察根，没有起始指纹，不宣称其前后相同。155 个原独立文件及其归档逐字节一致；49 原测试文件、28 当前音频源码/fixture 与浏览器前后清单一致，最终与提交 Git blob 的绑定见 final-source-binding.json。本报告继续由锁内 Prettier 3.10.1 检查，最终 scope/diff/clean 见交付回执。
+
+## 串行合入收口：独立模块，尚未统一挂载
+
+本追加保留精确 `0e1d06b6e4aa5f41a9364b5559ff53a8f86e1d8e` 报告完整字节前缀，
+28 个音频源码、测试和 fixture 的 mode/blob 全部冻结，不修改原 537 项断言。
+初审三个 P2 已由原独立审查者在该精确 SHA 亲跑关闭；来源为
+`/tmp/review-stage-audio-66-recheck-fcb5c0/review.md` 与同目录 `receipt.json`。
+旧 Context 关闭失败、流完整读 12 MiB 和真实反春误响 win 的原红仍完整保留。
+原服务端“一块余量”断言在复验仍为 6 绿/1 红；reader 首次超限即取消的衍生
+7/7 是协调者批准的验收前提修订，不称全部原探针绿，也不声称限制所有浏览器或内核缓冲。
+
+Gemini 对上述精确 SHA 的 29 文件整卡只读源码终审已通过，协调者回执
+`msg_a25f2baa4061`；其归属是源码终审，没有亲跑本轮测试或浏览器。
+本次串行合入复用原独立审精确 28 blob 对应的真实 Chrome 资源回收、reader、结果音、
+合法 WAV 时长与非零处理、HTTP Abort 和只读静默证据；没有把复用结果称为本轮亲跑。
+
+前文“seekCommandId 与有效 rate 待冻结”的时态已由事项 71 冻结契约取代，原文不删改。
+契约入口为 `/Users/lefthand/.orca/bots/bot/arena-hud-audio-integration-frozen.md`：
+仅 ArenaHome 统一挂一套 hook/控件；audioSync 默认 false，真实用户启用且 enabled 才
+开启；live 在 audioSync 下采用稳定用户 rate 并保留 advance，公开 presentationRate
+与显式重定位 seekCommandId，普通 tick/seq 尾扩展不递增。该契约尚待事项 71 实施，
+本次没有修改 Arena、playback、live-progress 或挂载任何生产入口。
+
+本轮独占串行合入回执入口为 `/tmp/stage-audio-main-ctx_32a7810f695f/receipt.md`
+及同目录 `receipt.json`；实际提交 SHA/tree、真实 ff-only 输出、双侧门禁、完整
+argv/cwd/exit/elapsed/日志哈希、私有依赖与解释器加载证明、原报告/PROGRESS 前缀证明、
+外置构建清单和保护比较均在那里记录。实际合入与门禁事实只在完成后追加。
+本报告继续整篇使用锁内 Prettier 3.10.1 检查，仅排版新追加段；旧红与旧前缀不改。
+
+**未主观试听，尚未接入生产页面，尚未完成生产音画端到端验收。** 统一挂载、真实角色
+媒体与联合运行验收仍属事项 71；本轮没有切换演示服务或调用真实付费模型。
