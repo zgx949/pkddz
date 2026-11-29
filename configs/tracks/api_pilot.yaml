@@ -1,0 +1,14 @@
+# T23 尚未授权的模板，符合现有 TrackConfig；不能直接运行真实小赛。
+# 主人尚未指定三家的准确模型 ID、推理参数、完整价格及正数费用上限。
+# 以下未授权选手/牌组/规则引用刻意不存在，load_track 静态失败；不读凭证。
+# cost_cap_usd: 0 只表示未授权，绝不是免费调用或真实执行许可。
+# 隔离离线 fixture 另提供两副合法牌及模拟三家标签，不代表三家 SDK 参与。
+id: api_pilot
+name: 尚未授权的三家 API 小赛模板
+dealset: data/dealsets/UNAUTHORIZED.json
+agents: [unauthorized_openai, unauthorized_anthropic, unauthorized_gemini]
+rules: configs/rules/UNAUTHORIZED.yaml
+budget: {turn_time_ms: 120000, queries: 16, submits: 2}
+retry: {max_attempts: 5, backoff_base_ms: 2000, backoff_max_ms: 60000}
+cost_cap_usd: 0
+max_parallel_games: 1
