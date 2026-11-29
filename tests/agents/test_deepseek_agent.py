@@ -29,6 +29,14 @@ from pkddz.agents.sdk_json import SDKError
 from pkddz.engine import Seat
 
 OPENAI_CLIENT = importlib.import_module("openai._client")
+REDACTED_USAGE = {
+    "completion_tokens": 34,
+    "prompt_cache_hit_tokens": 0,
+    "prompt_cache_miss_tokens": 3230,
+    "prompt_tokens": 3230,
+    "prompt_tokens_details": {"cached_tokens": 0},
+    "total_tokens": 3264,
+}
 
 
 def document(calls=(), *, text="正常", usage=True):
@@ -141,6 +149,78 @@ async def test_usage_must_cover_all_priced_dimensions(adapter, problem):
     adapter.script.append((200, reply))
     response = await adapter.provider.complete(adapter.request())
     assert response.usage is None and response.calls == ()
+
+
+async def test_redacted_real_usage_through_provider_sdk_and_http(adapter):
+    reply = document([invocation()])
+    reply["usage"] = deepcopy(REDACTED_USAGE)
+    adapter.script.append((200, reply))
+    response = await adapter.provider.complete(adapter.request())
+    assert adapter.http.capture.response == reply
+    assert response.raw["_http_response"]["usage"] == REDACTED_USAGE
+    assert response.raw["usage"] == REDACTED_USAGE
+    assert response.usage == Usage(3230, 34, 0)
+    assert len(response.calls) == 1 and response.calls[0].name == "get_rules"
+    assert len(adapter.requests) == 1
+    assert not adapter.provider.session.is_incomplete
+
+
+@pytest.mark.parametrize("details", ["omitted", None, {}, {"cached_tokens": 10}])
+async def test_optional_prompt_details_and_positive_cache_hit(adapter, details):
+    reply = document([invocation()])
+    if details != "omitted":
+        reply["usage"]["prompt_tokens_details"] = details
+    adapter.script.append((200, reply))
+    response = await adapter.provider.complete(adapter.request())
+    assert adapter.http.capture.response == reply
+    assert response.usage == Usage(100, 20, 10)
+    assert len(response.calls) == 1
+    assert not adapter.provider.session.is_incomplete
+
+
+@pytest.mark.parametrize(
+    ("details", "hit"),
+    [
+        ({"cached_tokens": False}, 0),
+        ({"cached_tokens": True}, 1),
+        ({"cached_tokens": None}, 0),
+        ({"cached_tokens": -1}, 0),
+        ({"cached_tokens": "0"}, 0),
+        ({"cached_tokens": 0.0}, 0),
+        ({"cached_tokens": 1}, 0),
+        ({"cached_tokens": 0, "audio_tokens": 0}, 0),
+        (True, 0),
+        ([], 0),
+        ("0", 0),
+    ],
+)
+async def test_prompt_details_fail_closed_before_tools(adapter, details, hit):
+    reply = document([invocation()])
+    reply["usage"] = deepcopy(REDACTED_USAGE)
+    reply["usage"]["prompt_tokens_details"] = details
+    reply["usage"]["prompt_cache_hit_tokens"] = hit
+    reply["usage"]["prompt_cache_miss_tokens"] -= hit
+    adapter.script.append((200, reply))
+    response = await adapter.provider.complete(adapter.request())
+    assert adapter.http.capture.response == reply
+    assert response.usage is None and response.calls == ()
+    assert response.raw["invalid_response"] is True
+    assert adapter.provider.session.is_incomplete
+    with pytest.raises(SDKError):
+        await adapter.provider.complete(adapter.request())
+    assert len(adapter.requests) == 1
+
+
+@pytest.mark.parametrize("field", ["unknown_cost", "prompt_cache_miss_tokens"])
+async def test_prompt_details_keep_top_level_and_cache_sum_checks(adapter, field):
+    reply = document([invocation()])
+    reply["usage"] = deepcopy(REDACTED_USAGE)
+    reply["usage"][field] = 1
+    adapter.script.append((200, reply))
+    response = await adapter.provider.complete(adapter.request())
+    assert response.usage is None and response.calls == ()
+    assert adapter.provider.session.is_incomplete
+    assert len(adapter.requests) == 1
 
 
 @pytest.mark.parametrize("incomplete", [False, True])

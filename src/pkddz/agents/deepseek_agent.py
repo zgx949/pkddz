@@ -201,6 +201,7 @@ def _usage(raw: JsonObject) -> Usage | None:
         "total_tokens",
         "prompt_cache_hit_tokens",
         "prompt_cache_miss_tokens",
+        "prompt_tokens_details",
         "completion_tokens_details",
     }
     if set(usage) - fields or raw.get("service_tier") is not None:
@@ -212,6 +213,11 @@ def _usage(raw: JsonObject) -> Usage | None:
     details = detail_object(
         usage.get("completion_tokens_details"), ("reasoning_tokens",)
     )
+    prompt_details = detail_object(
+        usage.get("prompt_tokens_details"), ("cached_tokens",)
+    )
+    if "cached_tokens" in prompt_details and prompt_details["cached_tokens"] != hit:
+        return None
     if (
         prompt != hit + miss
         or count(usage.get("total_tokens")) != prompt + output
