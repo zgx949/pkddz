@@ -33,6 +33,7 @@ from pkddz.server.arena_config import (
 from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
+from pkddz.server.arena_show import arena_presentations
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -49,11 +50,6 @@ from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
 _TERMINAL = (GameStatus.FINISHED, GameStatus.FORFEITED)
-_LABELS = {
-    "deepseek": "DeepSeek",
-    "greedy_bot": "Greedy Bot",
-    "random_bot": "Random Bot",
-}
 
 
 class _SpendingUnavailableError(RefereeError):
@@ -107,8 +103,10 @@ class ArenaSession:
         """同媒体能力库登记本地新语音；原 wav_import 映射不改动。"""
         if tts is None:
             tts = MacOSSayProvider(media.audio_dir)
+        if not isinstance(tts, CachedSpeech):
+            tts = CachedSpeech(tts)
         source = ShowTimelineSource(
-            self.registry.database.path, self.presentations, CachedSpeech(tts), media
+            self.registry.database.path, self.presentations, tts, media
         )
         self.timeline = RefereeTimeline(
             _CachedTimeline(source, self.registry),
@@ -132,8 +130,12 @@ class ArenaSession:
 
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
-        players = self.games[state.created.game_id].players
-        return tuple(_presentation(seat, players[int(seat)]) for seat in Seat)
+        seats = arena_presentations(
+            state.created.game_id, state.created.payload.seat_map
+        )
+        if seats is None:
+            raise ValueError("Invalid Arena seat identity")
+        return seats
 
     def _controller(self) -> RuntimeController:
         if self.closing or self.controller is None:
@@ -362,13 +364,3 @@ def _money(value: Decimal | None) -> str | None:
     if value is None:
         return None
     return str(value)
-
-
-def _presentation(seat: Seat, kind: str) -> SeatPresentation:
-    return SeatPresentation(
-        seat=seat,
-        agent_id=f"arena-{int(seat)}-{kind}",
-        display_name=_LABELS[kind],
-        character="local",
-        voice="",
-    )

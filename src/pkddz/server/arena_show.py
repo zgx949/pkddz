@@ -1,0 +1,68 @@
+"""Arena 持久席位事实到演出资源；历史读取不依赖运行时或费用账本。"""
+
+from collections.abc import Mapping
+from pathlib import Path
+
+from pkddz.engine import GameState, Seat
+from pkddz.server.arena_config import CachedSpeech
+from pkddz.show import SeatPresentation
+from pkddz.tts import MacOSSayProvider, TTSProvider
+
+_LABELS = {
+    "deepseek": "DeepSeek",
+    "greedy_bot": "Greedy Bot",
+    "random_bot": "Random Bot",
+}
+
+
+def arena_presentations(
+    game_id: str, seat_map: Mapping[str, str]
+) -> tuple[SeatPresentation, ...] | None:
+    """只识别 Arena 建局器写入的完整三席身份；前缀本身不授予展示配置。"""
+    if not game_id.startswith("arena-") or set(seat_map) != {"0", "1", "2"}:
+        return None
+    if not all(_arena_seat(seat, seat_map[str(int(seat))]) for seat in Seat):
+        return None
+    return tuple(_presentation(seat, seat_map[str(int(seat))]) for seat in Seat)
+
+
+def _arena_seat(seat: Seat, agent_id: str) -> bool:
+    return agent_id in {f"arena-{int(seat)}-{kind}" for kind in _LABELS}
+
+
+def _presentation(seat: Seat, agent_id: str) -> SeatPresentation:
+    kind = agent_id.removeprefix(f"arena-{int(seat)}-")
+    return SeatPresentation(
+        seat=seat,
+        agent_id=agent_id,
+        display_name=_LABELS[kind],
+        character="local",
+        voice="",
+    )
+
+
+class TimelineSpeech:
+    """静态局沿用清单 TTS；动态局与 Arena live 共享本地语音缓存。"""
+
+    def __init__(
+        self,
+        manifest: TTSProvider,
+        local: TTSProvider | None,
+        audio_dir: Path,
+        static_games: tuple[str, ...] = (),
+    ) -> None:
+        """本地提供方只在合成时执行 IO，不读取模型凭据或扫描媒体目录。"""
+        self.manifest = manifest
+        self.static_games = frozenset(static_games)
+        if local is None:
+            local = MacOSSayProvider(audio_dir)
+        self.arena = CachedSpeech(local)
+
+    def select(self, state: GameState) -> TTSProvider:
+        """依据本次只读快照的不可变建局事实选择，不附着运行时。"""
+        created = state.created
+        if created.game_id in self.static_games:
+            return self.manifest
+        if arena_presentations(created.game_id, created.payload.seat_map) is not None:
+            return self.arena
+        return self.manifest

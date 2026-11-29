@@ -5,6 +5,7 @@ import os
 import sqlite3
 import stat
 import wave
+from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
 from typing import Annotated, Literal, Self, override
@@ -22,6 +23,7 @@ from pydantic import (
 from yaml.nodes import MappingNode
 
 from pkddz.server.arena_config import ArenaConfig
+from pkddz.server.arena_show import TimelineSpeech, arena_presentations
 from pkddz.server.referee_models import ResourceId
 from pkddz.server.serve_static import validate_dist
 from pkddz.server.showmatch_config import ShowmatchConfig
@@ -87,11 +89,17 @@ class SeatConfig(_Input):
             raise ValueError("Explicit seat presentations required")
         return self
 
-    def for_game(self, game_id: str) -> tuple[SeatPresentation, ...]:
-        """只使用可信清单展示字段，未声明的局响亮拒绝。"""
+    def for_game(
+        self, game_id: str, seat_map: Mapping[str, str] | None = None
+    ) -> tuple[SeatPresentation, ...]:
+        """优先显式逐局配置，其次持久 Arena 身份，最后清单默认席位。"""
         for game in self.games:
             if game.game_id == game_id:
                 return game.seats
+        if seat_map is not None:
+            dynamic = arena_presentations(game_id, seat_map)
+            if dynamic is not None:
+                return dynamic
         if self.default is None:
             raise ValueError("Missing game presentations")
         return self.default
@@ -176,6 +184,14 @@ class ServeManifest(_Input):
             }
             return WavImportProvider(self.audio_dir, recordings)
         return MacOSSayProvider(self.audio_dir)
+
+    def speech(self, local: TTSProvider | None) -> TimelineSpeech:
+        """显式逐局声明保留清单语音，Arena 历史与 live 共用本地缓存。"""
+        provider = local
+        if provider is None:
+            provider = self.provider()
+        static = tuple(game.game_id for game in self.seats.games)
+        return TimelineSpeech(provider, local, self.audio_dir, static)
 
 
 def _unique(values: tuple[object, ...]) -> None:
@@ -303,7 +319,7 @@ def _validate_database(manifest: ServeManifest) -> None:
             if game.track_id == "arena-showmatch-v1" and manifest.showmatch is not None:
                 showmatch_presentations(manifest.showmatch, game)
             else:
-                manifest.seats.for_game(game.id)
+                manifest.seats.for_game(game.id, game.seat_map)
         declared = {game.game_id for game in manifest.seats.games}
         declared.update(manifest.start_dealt_games)
         if not declared <= {game.id for game in games}:

@@ -45,7 +45,7 @@ class ShowTimelineSource:
         self,
         database: Path,
         seats: Callable[[GameState], Sequence[SeatPresentation]],
-        tts: TTSProvider,
+        tts: TTSProvider | Callable[[GameState], TTSProvider],
         media_registry: MediaRegistry | None = None,
     ) -> None:
         """保存已存在库路径、可信座位回调、显式 TTS 和可选媒体能力库。"""
@@ -63,7 +63,10 @@ class ShowTimelineSource:
             events = _EVENTS.validate_python(raw)
             state = fold(events)
             seats = _SEATS.validate_python(self._seats(state))
-            collector = _CollectingTTSProvider(self._tts)
+            provider = self._tts
+            if callable(provider):
+                provider = provider(state)
+            collector = _CollectingTTSProvider(provider)
             timeline = await self._compile(events, seats, collector, overrides)
             result = timeline.model_dump(mode="json")
             if self._media_registry is not None:

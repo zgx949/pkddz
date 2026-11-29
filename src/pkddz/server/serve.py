@@ -179,11 +179,9 @@ class ServeBundle:
     def _application(self) -> FastAPI:
         registry, controller = self._require_runtime()
         media = MediaRegistry(self.manifest.audio_dir, self.manifest.audio_hashes)
-        provider = self.dependencies.tts
-        if provider is None:
-            provider = self.manifest.provider()
+        speech = self.manifest.speech(self.dependencies.tts)
         source = ShowTimelineSource(
-            self.manifest.database, self.presentations, provider, media
+            self.manifest.database, self.presentations, speech.select, media
         )
         access = mcp_server.PlayerAccess(
             mcp_server.PlayerAccessConfig(
@@ -212,9 +210,7 @@ class ServeBundle:
         )
         app.include_router(create_static_router(self.manifest.web_dist))
         if self.showmatch is not None:
-            self.showmatch.attach(
-                app, self.auth, provider, media, self.dependencies.tts
-            )
+            self.showmatch.attach(app, self.auth, speech.manifest, media, speech.arena)
         return app
 
     def _config(self, source: ShowTimelineSource, media: MediaRegistry) -> ServerConfig:
@@ -236,12 +232,14 @@ class ServeBundle:
         return ServerConfig(self.auth, resources, local)
 
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
-        """只从可信清单选择完整展示字段，不读取玩家/模型秘密。"""
+        """从可信清单或持久动态席位事实选择展示字段，不读取模型秘密。"""
         if self.showmatch is not None:
             seats = self.showmatch.presentations(state)
             if seats is not None:
                 return seats
-        return self.manifest.seats.for_game(state.created.game_id)
+        return self.manifest.seats.for_game(
+            state.created.game_id, state.created.payload.seat_map
+        )
 
     def snapshot(self, state: GameState) -> RefereeSnapshot:
         """只查公开 active_budget；历史只读不会创建运行时或消耗预算。"""
