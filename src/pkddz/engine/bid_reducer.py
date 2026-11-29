@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from pkddz.engine import bid_events as ev
+import pkddz.engine.bid_events as ev
 from pkddz.engine.bid_observation import canonical_play, query_result
 from pkddz.engine.bid_state import (
     BidState,

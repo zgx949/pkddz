@@ -43,3 +43,7 @@ __all__ = [
     "transaction",
     "update_game_cache",
 ]
+
+from pkddz.store import showmatch, showmatch_audit
+
+__all__ += ["showmatch", "showmatch_audit"]

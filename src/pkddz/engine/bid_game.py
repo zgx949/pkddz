@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
-from pkddz.engine import bid_events as ev
+import pkddz.engine.bid_events as ev
 from pkddz.engine.bid_observation import (
     canonical_play,
     query_result,

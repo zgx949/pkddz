@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import ConfigDict, Field, StrictBool, StrictInt, ValidationError
 from pydantic.dataclasses import dataclass
 
-from pkddz.engine import bid_events as ev
+import pkddz.engine.bid_events as ev
 from pkddz.engine.budget import remaining_budget
 from pkddz.engine.events import Budget
 from pkddz.store import JsonObject, LlmCall, showmatch, showmatch_audit
