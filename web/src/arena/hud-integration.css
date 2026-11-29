@@ -1,4 +1,5 @@
-.arena-screen-status {
+.arena-screen .arena-screen-status {
   left: 77%;
   right: 2%;
+  top: calc((100vh - min(100vh, 56.25vw)) / 2 + min(11vh, 6.1875vw));
 }
