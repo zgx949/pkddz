@@ -13,6 +13,7 @@ from typing import Annotated
 import typer
 
 from pkddz import __version__
+from pkddz._serve_cli import ServeCommand, serve_command
 from pkddz._stats_cli import (
     DEFAULT_BOOTSTRAP,
     StatsCommand,
@@ -135,9 +136,26 @@ def export() -> None:
 
 
 @app.command()
-def serve() -> None:
-    """启动服务（T-22 / T-24）。"""
-    _todo("T-22/T-24")
+def serve(
+    manifest: Annotated[Path, typer.Argument(help="可信服务启动清单（YAML/JSON）。")],
+    *,
+    referee_token_file: Annotated[
+        Path | None, typer.Option(help="仅含裁判凭证的本地文件。")
+    ] = None,
+    referee_token_env: Annotated[
+        str | None, typer.Option(help="读取裁判凭证的显式环境变量名。")
+    ] = None,
+    port: Annotated[
+        int | None, typer.Option(min=1, max=65535, help="覆盖清单端口。")
+    ] = None,
+    start_games: Annotated[
+        bool, typer.Option("--start-games", help="显式启动清单中指定的 DEALT 对局。")
+    ] = False,
+) -> None:
+    """显式启动单进程本机服务，不自动开局或加载模型。"""
+    serve_command(
+        ServeCommand(manifest, referee_token_file, referee_token_env, port, start_games)
+    )
 
 
 if __name__ == "__main__":

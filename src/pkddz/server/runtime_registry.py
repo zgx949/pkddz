@@ -75,6 +75,11 @@ class GameRuntime:
         self.engine = GameEngine(
             database.connection, game_id, self.context, after_commit=after_commit
         )
+        self._paused_ms = 0
+        self._clock_synced_seq = self.engine.state.events[-1].seq
+        self._active_pause_raw: int | None = None
+        self._suspend_raw: dict[int, int] = {}
+        self._resume_raw: dict[int, int] = {}
         _require_attachable(self.engine.state, database)
         self.tools = PlayerTools(database.connection, self.engine, self.budget_for)
         self.sessions = {seat: self.tools.session(seat) for seat in Seat}
@@ -100,19 +105,48 @@ class GameRuntime:
 
     def context(self, state: GameState) -> ExecutionContext:
         """生成可信快照；未提交的新回合草稿不提前创建可变账户。"""
+        now = self._clock()
+        self._sync_clock(state, now)
         budget = _INITIAL
         account = None
         if state.turn_open:
             account = self.budget_for(state)
             budget = account.snapshot()
-        now = self._clock()
         return ExecutionContext(
             ts=self._utc(),
-            game_clock_ms=max(now, state.events[-1].game_clock_ms),
+            game_clock_ms=self._game_clock(state, now),
             deadline_ms=now + budget.time_left_ms,
             budget=budget,
             account=account,
         )
+
+    def _sync_clock(self, state: GameState, raw_now: int) -> None:
+        """仅已提交暂停/恢复结算偏移；草稿 raw 按 seq 绑定，回滚重试覆盖。"""
+        for event in state.events:
+            if event.seq <= self._clock_synced_seq:
+                continue
+            if event.type == "TurnSuspended":
+                self._active_pause_raw = self._suspend_raw.pop(event.seq, raw_now)
+            if event.type == "TurnResumed" and self._active_pause_raw is not None:
+                resumed_raw = self._resume_raw.pop(event.seq, raw_now)
+                self._paused_ms += max(0, resumed_raw - self._active_pause_raw)
+                self._active_pause_raw = None
+        last_seq = state.events[-1].seq
+        self._suspend_raw = {
+            seq: raw for seq, raw in self._suspend_raw.items() if seq > last_seq
+        }
+        self._resume_raw = {
+            seq: raw for seq, raw in self._resume_raw.items() if seq > last_seq
+        }
+        self._clock_synced_seq = last_seq
+
+    def _game_clock(self, state: GameState, raw_now: int) -> int:
+        """演出时钟扣除本局暂停；预算及 deadline 始终使用未冻结 raw 时钟。"""
+        if state.status == GameStatus.SUSPENDED:
+            self._resume_raw[len(state.events)] = raw_now
+            return state.events[-1].game_clock_ms
+        self._suspend_raw[len(state.events)] = raw_now
+        return max(raw_now - self._paused_ms, state.events[-1].game_clock_ms)
 
     def lifecycle(self) -> RuntimeToolLifecycle:
         """绑定当前回合的七个原始身份值，供可信进程内 PlayerToolBoundary 使用。"""
@@ -262,6 +296,13 @@ class RuntimeRegistry:
         if not isinstance(seat, Seat):
             raise GameBoundaryError("玩家会话需要可信 Seat")
         return self.game(game_id).sessions[seat]
+
+    def active_budget(self, game_id: str) -> Budget | None:
+        """只读已附着局的开放回合账户快照；不为历史查询附着新运行时。"""
+        game = self._games.get(game_id)
+        if game is None or not game.engine.state.turn_open:
+            return None
+        return game.turn_runtime().budget.snapshot()
 
     async def _publish(self, state: GameState, events: tuple[Event, ...]) -> None:
         del events

@@ -47,7 +47,12 @@ def referee_view(resources: RefereeResources, state: GameState) -> JsonObject:
     """只通过 engine 独立裁判出口投影，选手配置再作字段白名单。"""
     snapshot = resources.snapshot(state)
     agents = {key: _agent(value) for key, value in snapshot.agents.items()}
-    view = build_referee_view(state, budget=snapshot.budget, agents=agents)
+    view = build_referee_view(
+        state,
+        budget=snapshot.budget,
+        agents=agents,
+        allow_unknown_budget=snapshot.allow_unknown_budget,
+    )
     return TypeAdapter(JsonObject).validate_python(view)
 
 

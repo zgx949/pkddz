@@ -106,7 +106,11 @@ def build_observation(state: GameState, seat: Seat, *, budget: Budget) -> _Obser
 
 
 def build_referee_view(
-    state: GameState, *, budget: Budget | None, agents: Mapping[str, JsonValue]
+    state: GameState,
+    *,
+    budget: Budget | None,
+    agents: Mapping[str, JsonValue],
+    allow_unknown_budget: bool = False,
 ) -> _RefereeView:
     """生成仅供独立裁判边界使用的全知视图，不调用玩家投影。
 
@@ -114,6 +118,7 @@ def build_referee_view(
         state: 已校验的内部状态，CREATED/DEALT 也可查看。
         budget: 调用方计算的剩余快照；尚无回合时可为 None。
         agents: 可信内部上下文提供的选手配置，复制后只用于裁判视图。
+        allow_unknown_budget: 显式允许只读未附着局返回未知余额 null（Q-027）。
 
     Returns:
         含三家具体牌、底牌、完整动作历史、预算、配置和已有结果的 JSON 容器。
@@ -121,7 +126,7 @@ def build_referee_view(
     Raises:
         ObservationError: 已有回合却未提供真实剩余预算。
     """
-    if state.turn is not None and budget is None:
+    if state.turn is not None and budget is None and not allow_unknown_budget:
         raise ObservationError("已有回合的裁判视图需要剩余预算快照")
     turn_id = None
     if state.turn is not None:

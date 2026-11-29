@@ -114,6 +114,7 @@ class RefereeSnapshot:
 
     budget: Budget | None
     agents: Mapping[str, JsonValue]
+    allow_unknown_budget: bool = False
 
 
 @dataclass(frozen=True)
