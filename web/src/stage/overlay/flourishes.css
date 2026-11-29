@@ -1,0 +1,79 @@
+/* Every transform is supplied by the currently evaluated clip. */
+.hud-pass {
+  position: absolute;
+  top: 640px;
+  left: 210px;
+  color: #f8dfa7;
+  border-top: 3px solid #d2b676;
+  border-bottom: 3px solid #d2b676;
+  padding: 7px 24px;
+  text-shadow: 0 3px 3px #00130c;
+}
+.hud-pass b { display: block; font-size: 46px; letter-spacing: .14em; }
+.hud-pass span {
+  display: block;
+  text-align: center;
+  font-size: 17px;
+  letter-spacing: .3em;
+}
+.hud-pass-2 { left: 1510px; }
+.hud-pass-0 { left: 860px; top: 714px; }
+.hud-pattern {
+  position: absolute;
+  top: 498px;
+  left: 720px;
+  width: 480px;
+  text-align: center;
+  color: #ffe0a0;
+  text-shadow: 0 3px 2px #563915, 0 0 30px #c78135;
+}
+.hud-pattern > span { font-size: 40px; display: block; line-height: 1; }
+.hud-pattern strong { font-size: 40px; letter-spacing: .2em; display: block; }
+.hud-pattern small { font-size: 18px; letter-spacing: .5em; color: #f0dcb4; }
+.hud-effect-bomb > span { color: #ffd77e; }
+.hud-effect-rocket > span { color: #ffb083; }
+.hud-effect-plane { color: #c3ebe3; text-shadow: 0 0 30px #3ea7a1; }
+.hud-effect-spring { color: #f6e6b5; }
+.hud-run { top: 520px; }
+.hud-run > span { font-size: 20px; letter-spacing: .8em; }
+.hud-run strong { font-size: 33px; margin-top: 5px; }
+.hud-settlement {
+  position: absolute;
+  left: 570px;
+  top: 542px;
+  width: 780px;
+  padding: 16px 38px;
+  text-align: center;
+  border: 1px solid #dfc185;
+  border-radius: 20px;
+  background: linear-gradient(140deg, #153b30f5, #0c211df5);
+  box-shadow: 0 15px 80px #00150ce0, inset 0 0 0 6px #d9bc7e12;
+}
+.hud-settlement > p { font-size: 20px; letter-spacing: .16em; color: #cdbb8f; }
+.hud-settlement h2 { font-size: 42px; color: #f2d28b; margin: 4px 0 10px; }
+.hud-settlement > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.hud-settlement > div p {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #78ba9c10;
+}
+.hud-settlement > div span {
+  font-size: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-settlement strong { font-size: 33px; color: #f4d59b; }
+.hud-settlement small {
+  display: block;
+  font-size: 16px;
+  color: #a5bbae;
+  margin-top: 10px;
+}
+
+.stage-hud:has(.hud-settlement) .hud-last-move { visibility: hidden; }

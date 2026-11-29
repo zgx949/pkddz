@@ -1,6 +1,7 @@
 /** A 1920×1080 letterboxed show canvas, reusing the stage's scene and overlay. */
 import { SceneBackground } from "../stage/scene/SceneBackground";
 import { StageOverlay } from "../stage/overlay/StageOverlay";
+import type { HudFacts } from "../stage/overlay/hud-facts";
 import "../stage/stage.css";
 import type { ArenaPlaybackState } from "./playback";
 import { SEAT_NAMES } from "./types";
@@ -39,9 +40,11 @@ function EmptyTable({ note }: { note?: string }) {
 export function ArenaTable({
   view,
   emptyNote,
+  hud,
 }: {
   view: ArenaPlaybackState;
   emptyNote?: string;
+  hud?: HudFacts | null;
 }) {
   const { timeline, state } = view;
   return (
@@ -62,7 +65,7 @@ export function ArenaTable({
             <div className="arena-table-brand">
               PKDDZ <span>斗地主擂台</span>
             </div>
-            <ShowOverlay view={view} emptyNote={emptyNote} />
+            <ShowOverlay view={view} emptyNote={emptyNote} hud={hud} />
             <p className="arena-table-note">
               {modes[view.mode]}
               <span>三席手牌 · 动作 · 字幕 · 比分</span>
@@ -77,9 +80,11 @@ export function ArenaTable({
 function ShowOverlay({
   view,
   emptyNote,
+  hud,
 }: {
   view: ArenaPlaybackState;
   emptyNote?: string;
+  hud?: HudFacts | null;
 }) {
   if (!view.state || !view.timeline) return <EmptyTable note={emptyNote} />;
   return (
@@ -88,6 +93,7 @@ function ShowOverlay({
       seats={view.timeline.seats}
       durationMs={view.timeline.duration_ms}
       playing={view.playing}
+      hud={hud}
     />
   );
 }
