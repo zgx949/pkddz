@@ -430,3 +430,52 @@ hash、红色失败或事故归属。本轮原 b319 报告 Git blob、原件副�
 两线合入并释放租约后，实际同源 ASGI/浏览器联合烟验、型号可用性与
 单局 $0.50 / 总计 $2.00 封顶的真实 DeepSeek 一局仍由集成项负责。
 本轮没有模型/API/key/env/费用、用户 22916/8427/T31 操作、helper、push/PR 或工作区 cleanup。
+
+## 获批串行整合轮（后端 main 32d7fec 基线）
+
+协调者确认事项 60 已实际 ff-only 合入并明确归还租约后，
+本任务 `ctx_ae7c2d0aaaf3` 才获唯一 main、前端报告及 PROGRESS 唯一行写权。
+核验起始 main 为 clean `32d7fec1b9fd327f89d26862723c8ec1d73af9ef`，
+tree 为 `41100e44d9226274bffde40783452dd571fc379e`；
+作者起始为 clean `86e900c648c279039cd6c00753abfde7af75cad7`。
+后端实际合入与释放以
+`/tmp/arena-backend-approved-main-ctx_8ad636a48c24/receipt.md` 为来源，
+不把前文报告准备轮的无租约事实改写成当时已经取得租约。
+
+原 df7d2b2→4a05e2b→b319bb02→86e900c 四笔正常提交已等价 rebase 至 32d7fec，
+重放后 tip 为 `4f63e9fb380220cdb092f0efb2c89cdf5d63bec6`，range-diff 四笔全为 `=`。
+没有 amend/reset/squash，也未修改冻结代码解决冲突。
+全部 38 个批准代码/测试/fixture mode/blob 保持精确 b319bb02，
+原 App 仅根路由切 Arena；后端已合入的 26 代码/测试路径及其它基线 tracked 受保护。
+本轮另以普通文档提交仅追加本节与 PROGRESS 一行，保留 32d7fec 的完整进度字节前缀。
+
+本轮分支及实际 ff-only 合后 main 的最终完整 SHA/tree、真实 merge stdout、
+两侧 466 项测试、typecheck、含 typecheck 的 build、只读 gen 三产物字节核验、
+原 37 文件源码规范、锁内 Prettier 报告整篇及新增进度片段、历史整篇进度格式红、
+diff/范围/依赖 editable 指纹/旧 dist/未知未跟踪清单与双侧 clean 的实际结果，
+均以 `/tmp/arena-frontend-approved-main-ctx_ae7c2d0aaaf3/receipt.md`
+及同目录 `receipt.json` 为准；不在合前预写尚未发生的 main 门禁成功。
+回执同时明确本轮最终写权归还，不转授或自动接集成项。
+
+两侧 build 均从对应真实源经相同 npm 构建入口执行，
+仅用 `--outDir` 指向本任务独占外部目录，cache/tmp 也外置；
+不是在源码镜像构建，也不替换用户演示正在读取的 `/Users/lefthand/pkddz/web/dist`。
+最终 main 外置 dist 的完整 manifest、哈希及入口由回执提供，供事项 62 后续引用；
+源绑定构建完成不代表旧演示页面或旧 dist 已升级。
+gen 的 UV_NO_SYNC/UV_OFFLINE 与自有 Python 依赖副本阻止共享 editable 重绑，
+Node 仅只读使用本地锁定依赖，实际 Vite 配置只在仓外叠加 cacheDir/root，使用 native loader。
+不改锁或生产配置，不安装/同步共享依赖。
+
+精确 b319bb02 原作者 466、独立复验 466/29、四组原生 fakeAPI/1024 截图及
+此前 F1–F5/R1 浏览器边界按 38 文件等价复用，**不冒称本轮重跑这些 GUI**；
+架构 msg_db6bb4900ab6 仍仅归属只读源码终审，未亲跑。
+前文最初基线 Python 42 规则结果只保留为其原扫描输入的历史证据，
+不将它任意外推到含新增后端的 main。
+本轮对实际 Python/规则扫描输入与 32d7fec 后端合入轮逐字节核对，
+仅在等价成立时复用事项 60 实际 main 487 所含规则/分层验证，不运行无关 Python 全仓。
+
+本卡代码有限闭环仍为 Arena 极简中文首页与只读大屏的独立 fakeAPI 验收。
+本轮不启动真实 Arena 联合服务，不验证模型/API/费用或真实 DeepSeek 一局，
+也不重启、刷新或改动用户 22916/8427/T31 演示、manifest/token/SQLite。
+实际同源 ASGI/浏览器联合运行及单局 $0.50 / 总计 $2.00 封顶的真实整局仍待事项 62。
+初审隔离事故、协调者离线修复归属、两处验收前提更正与旧红日志，以及 86e 报告原件与纯格式证明均保留。
