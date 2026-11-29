@@ -479,3 +479,44 @@ Node 仅只读使用本地锁定依赖，实际 Vite 配置只在仓外叠加 ca
 也不重启、刷新或改动用户 22916/8427/T31 演示、manifest/token/SQLite。
 实际同源 ASGI/浏览器联合运行及单局 $0.50 / 总计 $2.00 封顶的真实整局仍待事项 62。
 初审隔离事故、协调者离线修复归属、两处验收前提更正与旧红日志，以及 86e 报告原件与纯格式证明均保留。
+
+### 实际 ff-only 后的首轮红色结果与缓存隔离修正
+
+本轮已实际将 main 从 32d7fec fast-forward 至
+`a8e6d6dd4f297c2e655b4af0eb16364f710570d4`，
+tree 为 `7c31ddc9845cd7d8d6f58a360b1aca051ece1a6f`，分支/main 当时双 clean；
+真实原始 stdout 保存在本轮回执目录的 `main-ff-only-merge.log`。
+该事实不 reset/amend/rewrite，也不因随后测试失败伪称尚未合入。
+
+该 tip 分支第一次 466/466 通过；实际 main 第一次为 **465 过、1 败**，
+失败在冻结的 `projection-compiler.test.ts`：原内部 tsc 子进程
+expected-rejections 在 30000ms 后返回 status=null、无 stdout/stderr。
+`main-frontend-466.log`、`failed-main-projection-inputs/` 和 `interruption.json`
+保留完整原红、consumer/types 与当时状态，不把超时直接断言为缓存路径根因。
+
+另查明本轮隔离遗漏：该既有测试把 mkdir/mkdtemp 硬编码至实际
+`web/node_modules/.cache`，因此首次分支/main 测试已留下其 fixture 目录和缓存 mtime。
+Vite 外置 cacheDir/native loader 没有覆盖这个独立测试路径；
+本轮最初指纹也未包含 `.cache`，故不能声称全过程共享缓存零写入。
+这是本任务执行隔离失误，不归为产品代码缺陷，tracked clean 不能掩盖它。
+前述 Node 只读隔离方案不撤销这一已发生的例外；没有猜删 fixture、回退 mtime 或执行 cleanup。
+
+协调者答复 `msg_b840a2fb4b88` 批准只在仓外 Node preload 精确重定向
+上述两个真实 `.cache` 的 mkdir 与 `t28-projections-` mkdtemp 前缀。
+目标是本任务完整复制且逐文件 mode/hash 全等实际 main、同 lock 的独占 node_modules 副本；
+原真实源、生产/测试/断言、tsc 命令与原 30000/60000/65000ms 阈值均不改。
+ESM fs/promises named export 绑定与不匹配路径原行为已核验；
+子进程自然使用 mkdtemp 返回的真实外部目录，不伪造 stdout/exit 或过滤失败。
+preload 源码/hash、匹配前缀、实际返回目录和每次调用均在回执分列。
+
+隔离后先定向亲跑原投影回归通过，真实执行 **15 个 compile cases、9 个 mutants、
+5 个 runtime 原坏值拒绝及 nested 拒绝**；对应 `main-projection-isolated-directed.log`
+与 `directed-projection-proof.json`。新 consumer/types 和原失败输入逐字节相同，
+schema 与原失败 HEAD 的字节相同；这证明隔离后实际通过，不证明已定位首次超时原因。
+从事故后新建 `.cache` 文件/目录 mtime 与哈希基线开始，定向运行未再写共享缓存。
+
+本节是已发生事实的普通文档增补，进度仍仅原唯一行；
+最终分支与实际 main 的隔离后全 466 及剩余门禁、再次精确 ff-only 文档推进、
+源绑定 main 外置 dist、全部保护和写权归还，以本轮 `receipt.md/json` 最终实测为准。
+旧 465/1 红、第一次缓存遗漏、临时进度表头准备红及原架构/作者/独立证据归属均保留。
+不冒称用户演示已切换或真实同源/DeepSeek 实局已验，事项 62 仍待协调者另行执行。
