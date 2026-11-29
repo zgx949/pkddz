@@ -33,6 +33,7 @@ from pkddz.server.arena_config import (
     read_credential,
 )
 from pkddz.server.arena_cost import ArenaLedger
+from pkddz.server.arena_dealing import launch_dealt_game
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -160,7 +161,7 @@ class ArenaSession:
             self.ledger.create(game_id, cap)
             self.providers.configure(game_id, players)
             self._create_facts(game_id, players, seed)
-            task = controller.launch(game_id)
+            task = await launch_dealt_game(self, game_id, players, controller)
             self.games[game_id] = _Game(players, task)
             self.current = game_id
             task.add_done_callback(partial(self._settled, game_id))

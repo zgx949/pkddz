@@ -78,6 +78,7 @@ class ArenaConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
     enabled: StrictBool = True
+    deal_animation_ms: Annotated[StrictInt, Field(ge=0, le=5000)] = 0
     env_file: Path | None = None
     api_key_env: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$")] = (
         "DEEPSEEK_API_KEY"
