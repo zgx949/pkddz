@@ -1,0 +1,178 @@
+/** One cancellable, sequential polling loop; mutations are never retried. */
+import { ArenaError } from "./decode";
+import { acceptLive } from "./facts";
+import type { ArenaApi, ArenaLive, ArenaStatus, Control, Players } from "./types";
+
+export interface ArenaSnapshot {
+  status: ArenaStatus | null;
+  live: ArenaLive | null;
+  game: string | null;
+  connection: "checking" | "ready" | "disabled" | "failed";
+  busy: boolean;
+  error: string;
+}
+export interface PollClock {
+  later(callback: () => void, delay: number): ReturnType<typeof setTimeout>;
+  clear(handle: ReturnType<typeof setTimeout>): void;
+}
+const browserPollClock: PollClock = {
+  later: (callback, delay) => setTimeout(callback, delay),
+  clear: (handle) => clearTimeout(handle),
+};
+const POLL_MS = 500;
+const READ_TIMEOUT_MS = 10000;
+const MAX_BACKOFF_MS = 8000;
+
+export class ArenaController {
+  private snapshot: ArenaSnapshot = {
+    status: null,
+    live: null,
+    game: null,
+    connection: "checking",
+    busy: false,
+    error: "",
+  };
+  private listeners = new Set<() => void>();
+  private pending: AbortController | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private generation = 0;
+  private active = false;
+  private failures = 0;
+  constructor(
+    private api: ArenaApi,
+    private clock = browserPollClock,
+  ) {}
+  getSnapshot = (): ArenaSnapshot => this.snapshot;
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  private patch(update: Partial<ArenaSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...update };
+    this.listeners.forEach((listener) => listener());
+  }
+  private cancel(): void {
+    this.generation++;
+    this.pending?.abort();
+    this.pending = null;
+    if (this.timer !== null) this.clock.clear(this.timer);
+    this.timer = null;
+  }
+  start = (): void => {
+    if (this.active) return;
+    this.active = true;
+    void this.poll(this.generation);
+  };
+  stop = (): void => {
+    this.active = false;
+    this.cancel();
+  };
+  reconnect = (): void => {
+    if (this.snapshot.busy) return;
+    this.cancel();
+    this.failures = 0;
+    this.patch({ connection: "checking", error: "" });
+    if (this.active) void this.poll(this.generation);
+  };
+  /** Watching another session requires an explicit action, never an implicit jump. */
+  watch = (): void => {
+    if (this.snapshot.busy) return;
+    this.cancel();
+    this.patch({ game: this.snapshot.status?.active_game_id ?? null, live: null });
+    if (this.active) void this.poll(this.generation);
+  };
+  private current(generation: number): boolean {
+    return this.active && generation === this.generation;
+  }
+  private failure(error: unknown, writing = false): void {
+    let message = "无法连接对局服务，正在重试连接";
+    if (error instanceof ArenaError) message = error.message;
+    if (writing) message += "；操作结果待核对，请勿重复开始";
+    let connection: ArenaSnapshot["connection"] = "failed";
+    if (error instanceof ArenaError && error.code === 404) connection = "disabled";
+    this.patch({ connection, error: message });
+  }
+  private async read(generation: number, signal: AbortSignal): Promise<void> {
+    const status = await this.api.status(signal);
+    if (!this.current(generation)) return;
+    const game = this.snapshot.game ?? status.active_game_id;
+    let connection: ArenaSnapshot["connection"] = "disabled";
+    if (status.enabled) connection = "ready";
+    this.patch({ status, game, connection, error: "" });
+    if (!status.enabled || game === null) return;
+    const incoming = await this.api.live(game, signal);
+    if (!this.current(generation) || game !== this.snapshot.game) return;
+    const live = acceptLive(incoming, this.snapshot.live);
+    this.patch({ live, connection: "ready", error: "" });
+  }
+  private async poll(generation: number): Promise<void> {
+    if (!this.current(generation)) return;
+    const pending = new AbortController();
+    this.pending = pending;
+    const timeout = this.clock.later(() => pending.abort(), READ_TIMEOUT_MS);
+    try {
+      await this.read(generation, pending.signal);
+      this.failures = 0;
+    } catch (error: unknown) {
+      if (this.current(generation)) {
+        this.failures++;
+        this.failure(error);
+      }
+    } finally {
+      this.clock.clear(timeout);
+      if (this.pending === pending) this.pending = null;
+    }
+    if (!this.current(generation)) return;
+    const delay = Math.min(MAX_BACKOFF_MS, POLL_MS * 2 ** this.failures);
+    this.timer = this.clock.later(() => {
+      this.timer = null;
+      void this.poll(generation);
+    }, delay);
+  }
+  private async write(
+    operation: (signal: AbortSignal) => Promise<ArenaStatus>,
+    creating: boolean,
+  ): Promise<void> {
+    if (!this.active || this.snapshot.busy) return;
+    this.cancel();
+    const generation = this.generation;
+    const pending = new AbortController();
+    this.pending = pending;
+    this.patch({ busy: true, error: "" });
+    try {
+      const status = await operation(pending.signal);
+      if (!this.current(generation)) return;
+      if (creating && status.active_game_id === null)
+        throw new ArenaError("新局结果尚未确认，请核对服务");
+      const update: Partial<ArenaSnapshot> = { status, connection: "ready" };
+      if (creating) {
+        update.game = status.active_game_id;
+        update.live = null;
+      } else if (this.snapshot.live)
+        update.live = {
+          ...this.snapshot.live,
+          status: status.status,
+          thinking_seat: null,
+          error: status.error,
+        };
+      this.patch(update);
+    } catch (error: unknown) {
+      if (this.current(generation)) this.failure(error, true);
+    } finally {
+      if (this.current(generation)) {
+        this.pending = null;
+        this.patch({ busy: false });
+        void this.poll(generation);
+      }
+    }
+  }
+  create = (players: Players): Promise<void> =>
+    this.write((signal) => this.api.create([...players], signal), true);
+  control = (action: Control): Promise<void> => {
+    const game = this.snapshot.game;
+    if (game === null) return Promise.resolve();
+    return this.write((signal) => this.api.control(game, action, signal), false);
+  };
+}

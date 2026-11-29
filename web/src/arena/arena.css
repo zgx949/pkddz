@@ -1,0 +1,287 @@
+/* All homepage styles are scoped so the professional routes retain their layout. */
+.arena-shell {
+  min-height: 100vh;
+  padding: 0 28px 18px;
+  color: #edf3ee;
+  background: radial-gradient(ellipse at 25% 5%, #20372b, #0c1713 60%);
+  --arena-muted: #a1b7a9;
+  --arena-line: #46645270;
+  --arena-accent: #d2ef9b;
+}
+.arena-shell button,
+.arena-shell select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--arena-line);
+  border-radius: 7px;
+  background: #22352b;
+  min-height: 34px;
+}
+.arena-shell button {
+  padding: 7px 11px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.arena-shell button:hover:not(:disabled) {
+  border-color: #b3cf9c;
+  background: #314b37;
+}
+.arena-shell button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.arena-shell :is(button, select, input):focus-visible {
+  outline: 2px solid #d2ef9b;
+  outline-offset: 3px;
+}
+.arena-header {
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--arena-line);
+}
+.arena-logo {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 750;
+}
+.arena-logo span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #b5c8b7;
+  letter-spacing: 0.12em;
+}
+.arena-header nav {
+  display: flex;
+  gap: 25px;
+  font-size: 12px;
+  color: #b9cabc;
+}
+.arena-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding: 24px 0 20px;
+}
+.arena-heading p {
+  font-size: 11px;
+  color: #accb9a;
+  letter-spacing: 0.18em;
+  margin-bottom: 8px;
+}
+.arena-heading h1 {
+  font-size: clamp(22px, 2vw, 32px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.arena-heading > span {
+  color: #87a08d;
+  font-size: 12px;
+}
+.arena-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+}
+.arena-watch {
+  min-width: 0;
+  border: 1px solid var(--arena-line);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.arena-controls {
+  display: grid;
+  gap: 10px;
+}
+.arena-controls > section {
+  border: 1px solid var(--arena-line);
+  border-radius: 11px;
+  background: #18281fec;
+  padding: 15px;
+}
+.arena-controls header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.arena-controls h2 {
+  font-size: 15px;
+  font-weight: 550;
+}
+.arena-controls header > span {
+  font-size: 10px;
+  color: #a4bca6;
+}
+.arena-presets {
+  display: flex;
+  gap: 8px;
+  margin: 13px 0;
+}
+.arena-presets button {
+  flex: 1;
+}
+.arena-seat-choices {
+  display: grid;
+  gap: 8px;
+}
+.arena-seat-choices label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arena-seat-choices label > span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.arena-seat-choices b {
+  font-size: 10px;
+  color: #8ea68e;
+  margin-right: 9px;
+  font-weight: 400;
+}
+.arena-seat-choices select {
+  width: 174px;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.arena-shell .arena-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 49px;
+  margin-top: 15px;
+  background: var(--arena-accent);
+  color: #20301b;
+  border: 0;
+  font-weight: 650;
+  font-size: 16px;
+  padding: 10px 17px;
+}
+.arena-shell .arena-start:hover:not(:disabled) {
+  background: #e3ffc2;
+}
+.arena-start span {
+  font-size: 22px;
+}
+.arena-help {
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--arena-muted);
+  margin-top: 9px;
+}
+.arena-service-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 11px;
+}
+.arena-service-buttons button {
+  padding: 6px 2px;
+  font-size: 11px;
+}
+.arena-shell .arena-stop {
+  color: #efc1a5;
+}
+.arena-connection {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #bed4ba;
+}
+.arena-connection > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a5bb96;
+  flex: 0 0 auto;
+}
+.arena-connection[data-connection="failed"],
+.arena-connection[data-connection="disabled"] {
+  color: #e6bb92;
+}
+.arena-connection[data-connection="failed"] > span,
+.arena-connection[data-connection="disabled"] > span {
+  background: #e6bb92;
+}
+.arena-connection button {
+  font-size: 10px;
+  min-height: 26px;
+  padding: 3px 7px;
+  margin-left: auto;
+}
+.arena-model {
+  font-size: 10px;
+  color: var(--arena-muted);
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+.arena-model span {
+  margin-left: 7px;
+}
+.arena-thinking {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #e1efc4;
+}
+.arena-recent {
+  padding: 12px 0;
+  display: grid;
+  gap: 5px;
+  border-bottom: 1px solid var(--arena-line);
+}
+.arena-recent > span {
+  font-size: 10px;
+  color: var(--arena-muted);
+}
+.arena-recent strong {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.arena-recent p {
+  font-size: 11px;
+  color: #c2d4b8;
+  overflow-wrap: anywhere;
+}
+.arena-metering dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0 9px;
+}
+.arena-metering dt {
+  font-size: 10px;
+  color: var(--arena-muted);
+}
+.arena-metering dd {
+  font-size: 17px;
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.arena-metering p {
+  font-size: 9px;
+  color: var(--arena-muted);
+  line-height: 1.8;
+}
+.arena-metering strong {
+  font-weight: 500;
+  margin-left: 6px;
+  color: #c4d8b6;
+}
+.arena-error {
+  padding: 9px 10px;
+  margin-top: 12px;
+  background: #5e352333;
+  border-left: 2px solid #cd926a;
+  color: #efc7a5;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

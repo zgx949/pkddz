@@ -1,0 +1,257 @@
+/* Picture controls, standalone screen and responsive homepage layout. */
+.arena-header {
+  height: 56px;
+}
+.arena-heading {
+  padding: 16px 0;
+}
+.arena-watch {
+  background: #091711;
+}
+.arena-watch .arena-table {
+  max-width: calc((100vh - 375px) * 1.77777778);
+  margin-inline: auto;
+}
+.arena-controls {
+  gap: 8px;
+}
+.arena-controls > section {
+  padding: 12px;
+}
+.arena-presets {
+  margin-block: 10px;
+}
+.arena-seat-choices {
+  gap: 6px;
+}
+.arena-shell .arena-start {
+  min-height: 44px;
+  margin-top: 12px;
+}
+.arena-service-buttons {
+  margin-top: 9px;
+}
+.arena-thinking {
+  margin-top: 10px;
+}
+.arena-recent {
+  padding-block: 8px;
+}
+.arena-metering dl {
+  margin-top: 8px;
+}
+.arena-shell button[data-action="stop"] {
+  color: #efc1a5;
+}
+.arena-playback {
+  padding: 15px 18px;
+  background: #14241b;
+}
+.arena-playback-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.arena-playback-top strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #d1eab0;
+}
+.arena-playback-top > span {
+  font-size: 10px;
+  color: #9cb599;
+  font-variant-numeric: tabular-nums;
+}
+.arena-playback-top button {
+  margin-left: auto;
+}
+.arena-seek {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 13px 0;
+  font-size: 10px;
+  color: var(--arena-muted);
+}
+.arena-seek input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #cae998;
+}
+.arena-playback-bottom {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.arena-playback-bottom label {
+  font-size: 11px;
+  color: #b7c9b2;
+}
+.arena-playback-bottom select {
+  padding: 4px 6px;
+  margin-left: 6px;
+}
+.arena-playback-bottom small {
+  font-size: 10px;
+  color: #96ae96;
+  margin-left: auto;
+}
+.arena-cameras {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--arena-line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.arena-cameras button {
+  color: #a9bea5;
+  min-height: 30px;
+  padding: 5px 12px;
+  font-size: 10px;
+}
+.arena-cameras button[aria-pressed="true"] {
+  background: #3c5234;
+  border-color: #9ab87f;
+  color: #e2efcd;
+}
+.arena-footer {
+  font-size: 10px;
+  color: #859e89;
+  padding: 18px 0 0;
+}
+.arena-screen {
+  width: 100vw;
+  height: 100vh;
+  background: #050d08;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.arena-screen .arena-table {
+  width: min(100vw, 177.77777778vh);
+  height: min(100vh, 56.25vw);
+}
+.arena-screen-status {
+  position: absolute;
+  top: 11%;
+  left: 32%;
+  right: 32%;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #07170ee8;
+  color: #d6e8c4;
+  font-size: clamp(10px, 1.1vw, 20px);
+}
+.arena-screen-status .arena-thinking {
+  margin-top: 5px;
+  font-size: inherit;
+}
+.arena-screen-status > span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75em;
+  color: #aabfa0;
+}
+@media (min-width: 1700px) {
+  .arena-shell {
+    padding-left: 44px;
+    padding-right: 44px;
+  }
+  .arena-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 28px;
+  }
+  .arena-controls > section {
+    padding: 18px;
+  }
+  .arena-controls {
+    gap: 14px;
+  }
+  .arena-seat-choices select {
+    width: 202px;
+  }
+}
+@media (max-width: 1160px) {
+  .arena-shell {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .arena-layout {
+    grid-template-columns: minmax(0, 1fr) 286px;
+    gap: 14px;
+  }
+  .arena-controls > section {
+    padding: 8px;
+  }
+  .arena-seat-choices select { min-height: 30px; }
+  .arena-presets { margin-block: 8px; }
+  .arena-seat-choices select {
+    width: 159px;
+  }
+  .arena-heading {
+    padding: 12px 0;
+  }
+  .arena-heading > span {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .arena-shell {
+    padding: 0 12px 18px;
+  }
+  .arena-header {
+    height: 60px;
+  }
+  .arena-logo {
+    gap: 8px;
+    font-size: 18px;
+  }
+  .arena-logo span {
+    display: none;
+  }
+  .arena-header nav {
+    gap: 14px;
+    font-size: 11px;
+  }
+  .arena-heading h1 {
+    font-size: 22px;
+  }
+  .arena-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arena-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arena-session {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .arena-seat-choices select {
+    width: 65%;
+  }
+}
+@media (max-width: 550px) {
+  .arena-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arena-session {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .arena-playback {
+    padding: 12px;
+  }
+  .arena-playback-top {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .arena-playback-top > span {
+    font-size: 9px;
+  }
+  .arena-playback-bottom small {
+    margin-left: 0;
+  }
+}

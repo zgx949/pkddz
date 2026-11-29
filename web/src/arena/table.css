@@ -1,0 +1,320 @@
+/* Match the HTML scene sibling and the SVG to the table's own 16:9 rectangle. */
+.arena-table {
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  background: #091711;
+}
+.arena-table .scene-layer {
+  width: 100%;
+  height: 100%;
+}
+.arena-table .stage-surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-canvas {
+  background: radial-gradient(ellipse at 50% 55%, #304832, #11251b 65%, #0b1c14);
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-canvas::before {
+  display: none;
+}
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-canvas:has(.stage-overlay)::before {
+  display: block;
+  top: 300px;
+  left: 390px;
+  width: 1140px;
+  height: 360px;
+  border: 5px solid #a8b67e35;
+  background: radial-gradient(ellipse, #3c5732, #203c26);
+  box-shadow: 0 24px 0 #07170b80;
+}
+.arena-table .arena-table-brand {
+  position: absolute;
+  top: 51px;
+  left: 70px;
+  font-size: 32px;
+  letter-spacing: 0.13em;
+  font-weight: 700;
+  color: #d5e8c4;
+}
+.arena-table-brand span {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  margin-left: 17px;
+  color: #a3bd9a;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-time {
+  top: 43px;
+  right: 75px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-time > span {
+  font-size: 19px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-time time {
+  margin-top: 7px;
+  font-size: 30px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-round {
+  top: 155px;
+  left: 75px;
+  width: 420px;
+  padding: 20px 24px;
+  border: 1px solid #8aab7b40;
+  border-radius: 12px;
+  background: #0c2119e8;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-round h1 {
+  font-size: 45px;
+  margin: 13px 0;
+}
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-round
+  > p:last-child {
+  font-size: 23px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-round .eyebrow,
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-last-move .eyebrow {
+  font-size: 23px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-last-move {
+  top: 155px;
+  left: 525px;
+  width: 1320px;
+  padding: 20px 24px;
+  border: 1px solid #8aab7b40;
+  border-radius: 12px;
+  background: #0c2119df;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-last-owner {
+  font-size: 23px;
+  margin: 10px 0;
+}
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-last-move
+  .stage-card {
+  width: 48px;
+  height: 59px;
+  font-size: 32px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat {
+  top: 670px;
+  left: 75px;
+  width: 570px;
+  height: 258px;
+  padding: 20px;
+  background: #0b2119f5;
+  border: 1px solid #93b27b70;
+  border-radius: 12px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-1 {
+  left: 675px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-2 {
+  left: 1275px;
+}
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-seat[data-active="true"] {
+  background: #2a4129f5;
+  border-color: #d1e5a3;
+  box-shadow: inset 0 4px #d1e5a3;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-heading {
+  gap: 10px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-heading h2 {
+  font-size: 30px;
+  max-width: 195px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-number {
+  display: none;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-role {
+  font-size: 18px;
+  padding: 4px 7px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-remaining {
+  font-size: 19px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-remaining strong {
+  font-size: 30px;
+  margin: 0 2px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat .stage-hand {
+  top: 68px;
+  bottom: auto;
+  left: 20px;
+  right: 20px;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 7px 5px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat .stage-card {
+  width: 100%;
+  height: 54px;
+  font-size: 38px;
+}
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-seat
+  .stage-card.rank-X,
+:is(.arena-shell, .arena-screen)
+  .arena-table
+  .stage-surface
+  .stage-seat
+  .stage-card.rank-D {
+  font-size: 22px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-seat-footer {
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  width: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  text-align: left;
+  font-size: 19px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-action {
+  font-size: 22px;
+  margin: 0;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-score {
+  margin: 0;
+  font-size: 19px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-score strong {
+  font-size: 27px;
+  padding-left: 5px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-hand-empty {
+  margin-top: 54px;
+  font-size: 28px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-subtitles {
+  top: 944px;
+  left: 90px;
+  right: 90px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-subtitles p {
+  font-size: 29px;
+  padding: 9px 18px;
+}
+:is(.arena-shell, .arena-screen) .arena-table .stage-surface .stage-subtitles span {
+  font-size: 23px;
+}
+.arena-table .arena-table-note {
+  position: absolute;
+  bottom: 22px;
+  left: 75px;
+  right: 75px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  color: #acc29c;
+}
+.arena-table .scene-layer[data-ready="true"] + .stage-surface .stage-canvas {
+  background: transparent;
+}
+.arena-table .scene-layer[data-ready="true"] + .stage-surface .stage-canvas::before {
+  display: none;
+}
+.arena-table .scene-layer[data-ready="true"] + .stage-surface .stage-canvas::after {
+  content: "3D 牌桌";
+  top: 55px;
+  left: 930px;
+  font-size: 18px;
+  padding: 6px 12px;
+  color: #b9d0b0;
+}
+.arena-table-empty {
+  position: absolute;
+  inset: 0;
+}
+.arena-table-shape {
+  position: absolute;
+  left: 300px;
+  top: 275px;
+  width: 1320px;
+  height: 400px;
+  border-radius: 50%;
+  border: 9px solid #73895140;
+  box-shadow:
+    0 30px 0 #07170c80,
+    inset 0 0 0 6px #c4d39920;
+  background: radial-gradient(ellipse, #415c32, #263d29);
+  transform: perspective(800px) rotateX(16deg);
+}
+.arena-table-shape span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #d1e0aa18;
+  font-size: 250px;
+}
+.arena-table-invite {
+  position: absolute;
+  top: 310px;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.arena-table-invite h2 {
+  font-size: 64px;
+  font-weight: 450;
+  letter-spacing: 0.15em;
+  margin: 18px 0 24px;
+}
+.arena-table-invite p {
+  color: #b7c9a3;
+  font-size: 27px;
+}
+.arena-empty-seats {
+  position: absolute;
+  left: 75px;
+  right: 75px;
+  top: 720px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+}
+.arena-empty-seats section {
+  background: #0c2018ad;
+  border: 1px solid #7a9b6d55;
+  border-radius: 12px;
+  padding: 28px;
+  display: grid;
+  gap: 20px;
+}
+.arena-empty-seats span {
+  font-size: 29px;
+  color: #d6e6c9;
+}
+.arena-empty-seats strong {
+  font-size: 29px;
+  font-weight: 400;
+  color: #91a888;
+}
+.arena-empty-seats small {
+  font-size: 20px;
+  color: #7f9c7b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-table * {
+    scroll-behavior: auto;
+  }
+}
