@@ -348,3 +348,48 @@ R1旧回合隐藏、同回合新seq、暂停/断联/恢复、R2两种长名的19
 
 R3默认生产可见Dealt仍由独立事项70处理，本轮没有修复或验收其生产接线；
 11ms fixture继续只代表已有显式区间能力。R4作者修复不等于整个计时/HUD已获架构终审或已上线。
+
+## 事项64 串行合入与审查闭环追加
+
+原始批准对象为 `f5df7064dee54479ba5d64786f109a4fb7019ce0` 的整卡26路径；
+Gemini `msg_c83328f75e51` 为只读整卡源码终审通过，不冒称架构亲跑门禁。
+三轮独立审查的原件分别在 `/tmp/review-visual-hud-20261129-edbe86fe`、
+`/tmp/review-visual-hud-r12-20261129-edbe86fe`、
+`/tmp/review-visual-hud-r4-20261129-edbe86fe`。
+R1/R2于c682212独立关闭，R4于f5df706独立关闭；本轮完整核验最新独立receipt的376项文件hash，
+以及命令、真实Chrome检查与精确PNG归属，未把旧报告“待复验”历史段落改写成当时已通过。
+
+事项70真实ff-only完成并明确释放后，协调者以 `ctx_d14c51fbd7e3` 单独授予本轮唯一main、
+本报告末尾及PROGRESS唯一事实行写权。亲核初始main为clean
+`7d11dc0f3c4f6ec5ddceb915435d1ca7437d7594`、tree
+`1e5edc9a5bbe7adb0b7062447f53c8f5115a7c17`，作者为clean f5df706。
+正常rebase原28d→c682→f5df三笔到该main，得到1fe659e→fb2e422→7c74cb1；
+range-diff逐笔均等价、无冲突，25批准代码/测试/fixture mode/blob逐项仍全等f5df706。
+不amend/reset/squash，不夹带旧几何角色提交。
+
+本轮在追加文档前亲跑组合分支全前端620项通过，数量为现main557+本卡63，
+不是沿用旧分支529作组合总数。最终普通文档提交还要作为精确候选重跑同套分支门禁，
+真实main仅允许ff-only该完整SHA，随后在实际main亲跑相同门禁；
+最终完整SHA/tree、真实argv/stdout/exit/elapsed、双侧门禁和双clean均以仓外
+`/tmp/visual-hud-main-ctx_d14c51fbd7e3/receipt.md` 与 `receipt.json` 记录实际结果。
+本追加写入时main仍为授权7d11；不提前虚报尚未发生的main检查或合入结果。
+
+本轮仅文末追加和唯一PROGRESS事实行，旧f5df报告完整字节前缀及旧进度完整前缀保留。
+whole报告锁内Prettier3.10.1须通过；PROGRESS整篇基线/tip既有格式红单列保存，
+仅新行配标准表头在独占仓外片段check0、file-info ignored=false，不格式化历史。
+事项66的28音频blob及其报告、事项70的4批准blob、其余main tracked、三生成物与旧dist均保护。
+依赖与Python framework/解释器/venv为本轮完整私有副本，真实loaded-image与两侧src绑定留证；
+HOME/TMP/cache独占，UV_NO_SYNC/OFFLINE，无install/sync/editable写回。
+沿已批准精确fs mkdir/mkdtemp缓存前缀重定向保护main硬编码.cache；真实tsc命令与原
+30000/60000/65000ms时限和所有断言保持，编译/测试/build串行、最多2 worker。
+
+四角消费契约与25blob未变，本轮诚实复用独立真实Chrome R1/R2/R4、137overlay花色恢复、
+正反seek与重挂载精确PNG；复用核验与冻结对照在 `independent-reuse.json`，不冒称本轮重拍或重跑GUI。
+唯一获批旧useHud输入修订、原未对齐输入红、错误12秒见证30秒红、初审/作者历史失败，
+以及旧receipt命令日志快照后追加的明确例外全部保留，不把有例外的旧manifest称为严格全绿。
+
+R3的opt-in代码由事项70合入，默认0关闭；正式manifest1800、useHud/音频数据透传和联合生产验收
+仍由事项71单独实施。本轮不改ArenaPage/ArenaStageView/playback、不挂上层入口或操作演示manifest。
+StageOverlay纯显示源码会随新构建生效，旧运行演示未切换，不能声称生产新效果已经上线。
+无真实API/费用/凭证、push/PR/helper、8427/PID7471/T31或他人cleanup；完成回执明确归还
+唯一main、本报告与PROGRESS行写权，不转授65/68/71或自动接后续。
