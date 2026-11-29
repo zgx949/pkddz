@@ -12,7 +12,8 @@ from pkddz.show import recording_check
 
 MAX_TIMEOUT_SECONDS = 3600
 REAP_TIMEOUT_SECONDS = 5.0
-READ_CHUNK_BYTES = 65536
+STDOUT = 1
+READ_PIPES = (STDOUT, 2)
 
 
 @dataclass(frozen=True)
@@ -49,56 +50,120 @@ def _timeout(value: float) -> None:
         raise recording_check.RecordingCheckError("探测超时配置超出范围")
 
 
-async def _read_stdout(stream: asyncio.StreamReader | None) -> bytes:
-    if stream is None:
-        raise recording_check.RecordingCheckError("探测输出管道缺失")
-    output = bytearray()
-    while chunk := await stream.read(READ_CHUNK_BYTES):
-        output.extend(chunk)
-        if len(output) > recording_check.MAX_JSON_CHARACTERS:
-            raise recording_check.RecordingCheckError("探测输出超出范围")
-    return bytes(output)
+class _ProbeProtocol(asyncio.SubprocessProtocol):
+    """回调更新本次进程与管道状态；显式拥有公开 transport，不依赖后代 EOF。"""
+
+    def __init__(self) -> None:
+        """创建独立退出/关闭确认及主路径结果，缓冲仅保留有界 stdout。"""
+        loop = asyncio.get_running_loop()
+        self.transport: asyncio.SubprocessTransport | None = None
+        self.exited: asyncio.Future[int] = loop.create_future()
+        self.closed: asyncio.Future[None] = loop.create_future()
+        self.finished: asyncio.Future[ProbeOutput] = loop.create_future()
+        self.open_pipes = set(READ_PIPES)
+        self.output = bytearray()
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        """仅保存本次启动返回的公开子进程 transport。"""
+        if not isinstance(transport, asyncio.SubprocessTransport):
+            self._fail("探测进程类型无效")
+            return
+        self.transport = transport
+
+    def _fail(self, message: str) -> None:
+        if not self.finished.done():
+            self.finished.set_exception(recording_check.RecordingCheckError(message))
+
+    def pipe_data_received(self, fd: int, data: bytes) -> None:
+        """stderr 直接丢弃；stdout 超限立即拒绝，不再缓冲后续数据。"""
+        if fd != STDOUT or self.finished.done():
+            return
+        if len(self.output) + len(data) > recording_check.MAX_JSON_CHARACTERS:
+            self._fail("探测输出超出范围")
+            return
+        self.output.extend(data)
+
+    def pipe_connection_lost(self, fd: int, exc: Exception | None) -> None:
+        """分别确认两个读端 EOF/关闭；通信错误不泄漏原异常。"""
+        if fd not in READ_PIPES:
+            return
+        self.open_pipes.discard(fd)
+        if exc is not None:
+            self._fail("探测通信失败")
+        self._finish()
+
+    def process_exited(self) -> None:
+        """立即确认直接子进程退出，不等待任何管道 EOF。"""
+        if self.transport is None:
+            self._fail("探测进程未连接")
+            return
+        returncode = self.transport.get_returncode()
+        if returncode is None:
+            self._fail("探测进程退出状态无效")
+            return
+        if not self.exited.done():
+            self.exited.set_result(returncode)
+        self._finish()
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        """关闭确认来自底层完成回调；不能仅凭调用 close 就声称 FD 已关闭。"""
+        if exc is not None:
+            self._fail("探测通信失败")
+        if not self.closed.done():
+            self.closed.set_result(None)
+
+    def _finish(self) -> None:
+        if not self.finished.done() and not self.open_pipes and self.exited.done():
+            self.finished.set_result(
+                ProbeOutput(self.exited.result(), bytes(self.output))
+            )
 
 
-async def _drain_stderr(stream: asyncio.StreamReader | None) -> None:
-    if stream is None:
-        raise recording_check.RecordingCheckError("探测错误管道缺失")
-    while await stream.read(READ_CHUNK_BYTES):
-        continue
+def _close_pipes(transport: asyncio.SubprocessTransport) -> None:
+    # P2：只关闭自有读端；后代写端仍存活也不能延迟本进程 FD 收尾。
+    for fd in READ_PIPES:
+        pipe = transport.get_pipe_transport(fd)
+        if pipe is not None:
+            pipe.close()
 
 
-async def _collect(process: asyncio.subprocess.Process) -> ProbeOutput:
-    output = asyncio.create_task(_read_stdout(process.stdout))
-    errors = asyncio.create_task(_drain_stderr(process.stderr))
+async def _stop(
+    transport: asyncio.SubprocessTransport, protocol: _ProbeProtocol
+) -> None:
     try:
-        await asyncio.gather(output, errors)
-        returncode = await process.wait()
-        return ProbeOutput(returncode, output.result())
-    finally:
-        output.cancel()
-        errors.cancel()
-        await asyncio.gather(output, errors, return_exceptions=True)
-
-
-async def _reap(process: asyncio.subprocess.Process) -> None:
-    # 读取任务已停止；丢弃残留管道数据，避免 kill 后 wait 被满管道阻塞。
-    # 原通信异常已由主路径报告，清理读取异常不覆盖该原因；wait 仍须成功。
-    await asyncio.gather(
-        _drain_stderr(process.stdout),
-        _drain_stderr(process.stderr),
-        return_exceptions=True,
-    )
-    await process.wait()
-
-
-async def _stop(process: asyncio.subprocess.Process) -> None:
-    try:
-        if process.returncode is None:
+        if transport.get_returncode() is None:
             with suppress(ProcessLookupError):
-                process.kill()
-        await asyncio.wait_for(_reap(process), REAP_TIMEOUT_SECONDS)
+                transport.kill()
+        _close_pipes(transport)
+        transport.close()
+        await asyncio.wait_for(
+            asyncio.gather(
+                asyncio.shield(protocol.exited), asyncio.shield(protocol.closed)
+            ),
+            REAP_TIMEOUT_SECONDS,
+        )
     except (OSError, TimeoutError):
         raise recording_check.RecordingCheckError("探测进程回收失败") from None
+    finally:
+        if not protocol.finished.done():
+            protocol.finished.cancel()
+        if not protocol.finished.cancelled():
+            protocol.finished.exception()
+
+
+async def _cleanup(
+    transport: asyncio.SubprocessTransport, protocol: _ProbeProtocol
+) -> None:
+    cleanup = asyncio.create_task(_stop(transport, protocol))
+    is_cancelled = False
+    while not cleanup.done():
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            is_cancelled = True
+    cleanup.result()
+    if is_cancelled:
+        raise recording_check.RecordingCheckError("探测已取消") from None
 
 
 async def run_ffprobe(
@@ -110,8 +175,11 @@ async def run_ffprobe(
     该低层入口仅供可信 argv 使用，普通调用方应使用 check_recording。
     """
     _timeout(timeout_seconds)
+    loop = asyncio.get_running_loop()
+    protocol = _ProbeProtocol()
     try:
-        process = await asyncio.create_subprocess_exec(
+        transport, _ = await loop.subprocess_exec(
+            lambda: protocol,
             *command,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
@@ -120,7 +188,9 @@ async def run_ffprobe(
     except OSError:
         raise recording_check.RecordingCheckError("无法启动探测工具") from None
     try:
-        return await asyncio.wait_for(_collect(process), timeout_seconds)
+        return await asyncio.wait_for(
+            asyncio.shield(protocol.finished), timeout_seconds
+        )
     except TimeoutError:
         raise recording_check.RecordingCheckError("探测超时") from None
     except asyncio.CancelledError:
@@ -128,7 +198,7 @@ async def run_ffprobe(
     except OSError:
         raise recording_check.RecordingCheckError("探测通信失败") from None
     finally:
-        await asyncio.shield(_stop(process))
+        await _cleanup(transport, protocol)
 
 
 def _local_command(path: Path) -> tuple[str, ...]:

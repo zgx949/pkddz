@@ -258,6 +258,25 @@ def _video_spec(video: dict[str, JsonValue], frames: list[_Frame]) -> None:
         raise RecordingCheckError("视频平均帧率或帧数不符")
 
 
+def _decimal_fraction(value: JsonValue) -> Fraction:
+    # 十进制输入按原文比较；float 配置采用其最短十进制表示，不加 epsilon。
+    try:
+        return Fraction(str(value))
+    except (ValueError, ZeroDivisionError):
+        raise RecordingCheckError("探测时长无效") from None
+
+
+def _check_duration(value: JsonValue, expectation: RecordingExpectation) -> float:
+    duration = _seconds(value)
+    difference = abs(
+        _decimal_fraction(value)
+        - _decimal_fraction(expectation.expected_duration_seconds)
+    )
+    if difference > _decimal_fraction(expectation.duration_tolerance_seconds):
+        raise RecordingCheckError("录制时长不符合声明的整局时长")
+    return duration
+
+
 def parse_recording_probe(
     probe_json: str, expectation: RecordingExpectation
 ) -> RecordingMetadata:
@@ -269,12 +288,7 @@ def parse_recording_probe(
     validate_expectation(expectation)
     data = _decode(probe_json)
     video, audio_tracks = _streams(data)
-    duration = _seconds(_object(data.get("format")).get("duration"))
-    if (
-        abs(duration - expectation.expected_duration_seconds)
-        > expectation.duration_tolerance_seconds
-    ):
-        raise RecordingCheckError("录制时长不符合声明的整局时长")
+    duration = _check_duration(_object(data.get("format")).get("duration"), expectation)
     frames = _frames(data, video)
     _video_spec(video, frames)
     _cadence(frames, _rational(video.get("time_base")), duration)

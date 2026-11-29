@@ -1,5 +1,6 @@
 import dataclasses
 import json
+import math
 from fractions import Fraction
 
 import pytest
@@ -281,3 +282,30 @@ def test_oversized_json_refused_before_decode(monkeypatch):
     monkeypatch.setattr(recording_check, "MAX_JSON_CHARACTERS", 10)
     with pytest.raises(RecordingCheckError, match="超出范围"):
         parse_recording_probe(" " * 11, RecordingExpectation(1, 0))
+
+
+def two_second_probe(duration="2.000000"):
+    data = probe()
+    data["format"]["duration"] = duration
+    data["streams"][0]["nb_read_frames"] = "60"
+    data["frames"] = [frame(index * 1000) for index in range(60)]
+    return data
+
+
+def test_decimal_boundary_accepts_original_two_point_two_and_point_two():
+    assert parse(two_second_probe(), expected=2.2, tolerance=0.2).duration_seconds == 2
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected", "tolerance"),
+    [
+        ("2.000000", math.nextafter(2.2, math.inf), 0.2),
+        ("2.000000", 2.2, math.nextafter(0.2, 0)),
+        ("1.9999999999999999", 2.2, 0.2),
+    ],
+)
+def test_decimal_boundary_just_outside_rejected_without_epsilon(
+    duration, expected, tolerance
+):
+    with pytest.raises(RecordingCheckError, match="整局时长"):
+        parse(two_second_probe(duration), expected, tolerance)
