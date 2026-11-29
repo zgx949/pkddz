@@ -51,6 +51,8 @@ PARAMS = (
 )
 PROVIDERS = ("openai", "anthropic", "gemini")
 BAD_FINITE_CAPS = (None, True, False, 1, 1.0, Decimal(0), Decimal(-1))
+BAD_CAPS = (*BAD_FINITE_CAPS, Decimal("NaN"), Decimal("Infinity"))
+SIMULATED_PRICE = TokenPrice(Decimal("1"), Decimal("2"), Decimal("0.5"))
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -102,10 +104,7 @@ def make_agent(agent_id, index):
 
 
 def prices_for(track):
-    return {
-        agent.model_id: TokenPrice(Decimal("1"), Decimal("2"), Decimal("0.5"))
-        for agent in track.agents
-    }
+    return dict.fromkeys((agent.model_id for agent in track.agents), SIMULATED_PRICE)
 
 
 class FakeBoundary:
@@ -126,7 +125,7 @@ class FakeBoundary:
         turn = state.turn.payload.turn_id
         attempt = f"simulated-{self.requests}"
         usage = Usage(100, 20, 10)
-        cost = TokenPrice(Decimal("1"), Decimal("2"), Decimal("0.5")).cost(usage)
+        cost = SIMULATED_PRICE.cost(usage)
         proof_usage, proof_cost = usage, cost
         if self.unknown and self.requests == 1:
             proof_usage, proof_cost = None, None
@@ -220,10 +219,7 @@ def reject_before_factory(track, prices):
     assert fake.requests == 0
 
 
-@pytest.mark.parametrize(
-    "cap",
-    (*BAD_FINITE_CAPS, Decimal("NaN"), Decimal("Infinity")),
-)
+@pytest.mark.parametrize("cap", BAD_CAPS)
 def test_bad_cap_before_requests(played, cap):
     track, _, _ = played
     changed = replace(
@@ -352,7 +348,8 @@ def test_unknown_missing_evidence_short_and_empty(played):
 
 
 @pytest.mark.parametrize(
-    "kind", ["duplicate", "foreign_track", "wrong_hash", "wrong_deal"]
+    "kind",
+    ("duplicate", "foreign_track", "wrong_hash", "wrong_deal", "wrong_turn"),
 )
 def test_reject_duplicate_or_polluted_games(played, kind):
     _, report, fake = played
@@ -363,13 +360,17 @@ def test_reject_duplicate_or_polluted_games(played, kind):
         games = (game, *report.games[1:])
     if kind in ("wrong_hash", "wrong_deal"):
         event = game.events[0]
-        field = "dealset_id"
-        if kind == "wrong_deal":
-            field = "deal_id"
+        field = {"wrong_hash": "dealset_id", "wrong_deal": "deal_id"}[kind]
         event = event.model_copy(
             update={"payload": event.payload.model_copy(update={field: "other"})}
         )
         games = (replace(game, events=(event, *game.events[1:])), *report.games[1:])
+    if kind == "wrong_turn":
+        call = game.calls[0]
+        turns = [event.payload for event in game.events if event.type == "TurnStarted"]
+        turn = next(turn for turn in turns if turn.seat != call.seat)
+        changed = call.model_copy(update={"turn_id": turn.turn_id})
+        games = (replace(game, calls=(changed, *game.calls[1:])), *report.games[1:])
     with pytest.raises((ConfigError, StatsError)):
         build_pilot_report(report.plan, games, report.run, fake.accounting)
 
@@ -383,6 +384,8 @@ def test_duplicate_attempt_not_billed_twice_and_retry_billed(played):
         update={"id": max(item.call_id for item in fake.accounting) + 1}
     )
     games = (replace(game, calls=(*game.calls, duplicate)), *report.games[1:])
+    with pytest.raises(ConfigError):
+        build_pilot_report(report.plan, games, report.run, fake.accounting)
     proof = replace(original, call_id=duplicate.id)
     same = build_pilot_report(report.plan, games, report.run, (*fake.accounting, proof))
     assert same.total == report.total
@@ -390,11 +393,7 @@ def test_duplicate_attempt_not_billed_twice_and_retry_billed(played):
         update={"request": {**call.request, "attempt_id": "retry"}}
     )
     retry_games = (replace(game, calls=(*game.calls, retry_call)), *report.games[1:])
-    retry = build_pilot_report(
-        report.plan,
-        retry_games,
-        report.run,
-        (*fake.accounting, replace(proof, attempt_id="retry")),
-    )
+    retry_evidence = (*fake.accounting, replace(proof, attempt_id="retry"))
+    retry = build_pilot_report(report.plan, retry_games, report.run, retry_evidence)
     assert retry.total.calls == report.total.calls + 1
     assert retry.total.cost_usd == report.total.cost_usd + original.cost_usd

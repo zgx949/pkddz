@@ -3,15 +3,15 @@
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from itertools import chain
 from typing import Never
 
 from pkddz.agents import TokenPrice, Usage, require_price
-from pkddz.engine import ActionPlayed, ActionRejected, Dealt, GameCreated
-from pkddz.stats import GameSnapshot, Scoreboard, build_scoreboard
+from pkddz.engine import ActionPlayed, ActionRejected
+from pkddz.stats import GameSnapshot, Scoreboard, StatsError, build_scoreboard
 from pkddz.store import LlmCall
 from pkddz.tournament._lifecycle import ScheduledGame, schedule
 from pkddz.tournament.config import AgentConfig, ConfigError, LoadedTrack
@@ -183,26 +183,27 @@ def _check_game(
     record = game.game
     if record.id not in expected or record.track_id != plan.track_id:
         raise ConfigError("报告含计划外局或跨赛道污染")
-    expected_record = expected[record.id].record
-    if (record.deal_id, record.perm_idx, record.seat_map) != (
-        expected_record.deal_id,
-        expected_record.perm_idx,
-        expected_record.seat_map,
-    ):
+    planned = expected[record.id].record
+    actual = (record.deal_id, record.perm_idx, record.seat_map)
+    if actual != (planned.deal_id, planned.perm_idx, planned.seat_map):
         raise ConfigError("报告局身份与 T15 计划不符")
     deal = expected[record.id].rotation.deal
     hands = (tuple(sorted((*deal.hands[0], *deal.bottom))), *deal.hands[1:])
     for event in game.events:
-        if (
-            isinstance(event, GameCreated)
-            and event.payload.dealset_id != plan.dealset_id
-        ):
+        if event.type == "GameCreated" and event.payload.dealset_id != plan.dealset_id:
             raise ConfigError("报告牌组哈希不符")
-        if isinstance(event, Dealt) and (event.payload.hands, event.payload.bottom) != (
+        if event.type == "Dealt" and (event.payload.hands, event.payload.bottom) != (
             hands,
             deal.bottom,
         ):
             raise ConfigError("报告发牌与计划不符")
+    turns = {
+        event.payload.turn_id: event.payload.seat
+        for event in game.events
+        if event.type == "TurnStarted"
+    }
+    if any(turns.get(call.turn_id) != call.seat for call in game.calls):
+        raise StatsError("调用回合与实际活动座位不符；选手归属仍由 stats 核验")
 
 
 def _ledger(
@@ -242,19 +243,19 @@ def _unique_calls(
     for call in calls:
         proof = ledger.get(call.id or 0)
         attempt: str | int = call.id or 0
-        if proof is not None:
-            attempt = proof.attempt_id
+        if isinstance(call.request, dict):
+            identifier = call.request.get("attempt_id")
+            if isinstance(identifier, str) and identifier.strip():
+                attempt = identifier
         key = (call.game_id, call.agent_id, attempt)
         previous = unique.get(key)
-        if previous is not None and proof is not None:
-            same_call = previous.model_dump(exclude={"id"}) == call.model_dump(
-                exclude={"id"}
-            )
-            old = ledger[previous.id or 0]
-            if not same_call or (old.usage, old.cost_usd) != (
-                proof.usage,
-                proof.cost_usd,
-            ):
+        if previous is not None:
+            old = ledger.get(previous.id or 0)
+            if old is None or proof is None:
+                raise ConfigError("重复持久 attempt 缺少逐行精确证据")
+            same_call = previous.model_copy(update={"id": call.id}) == call
+            same_proof = replace(old, call_id=proof.call_id) == proof
+            if not same_call or not same_proof:
                 raise ConfigError("相同 attempt 存在矛盾日志")
         unique[key] = call
     return tuple(unique.values())
