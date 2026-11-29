@@ -1,8 +1,18 @@
 import { expect, it, vi } from "vitest";
 import { evaluateShowmatch } from "../../timeline/showmatch-evaluate";
-import { fullTimeline } from "../../timeline/showmatch-test-support";
+import { bidTimeline, fullTimeline, initialTimeline }
+  from "../../timeline/showmatch-test-support";
+import type { ShowmatchTimeline } from "../../shared/types";
+import { showmatchAudioFrame } from "../../arena/showmatch/use-showmatch-audio";
+import type { ShowmatchPlaybackState } from "../../arena/showmatch/playback";
 import { createShowmatchAudio } from "./showmatch-audio";
 import { click, harness, settle } from "./test-support";
+function homepageFrame(timeline: ShowmatchTimeline, time: number,
+  patch: Partial<ShowmatchPlaybackState> = {}, audible = true) {
+  return showmatchAudioFrame({ timeline, state: evaluateShowmatch(timeline, time),
+    mode: "live", playing: true, rate: 1, time, camera: null,
+    seekCommandId: 0, presentationRate: 1, ...patch }, audible);
+}
 it("creates one context owner on a trusted click across bid and play", async () => {
   const h = harness();
   const factory = vi.fn(() => h.runtime);
@@ -71,3 +81,46 @@ it("mutes and reports a failed local bid preload", async () => {
   expect(audio.getSnapshot().issue).toContain("本地声音暂不可用");
   audio.dispose();
 });
+it("voices one endpoint append through the real homepage frame and owner", async () => {
+  const h = harness();
+  const audio = createShowmatchAudio({ available: () => true,
+    audioFactory: () => h.runtime, clock: () => 0 });
+  const initial = initialTimeline();
+  const end = initial.duration_ms;
+  const waiting = homepageFrame(initial, end);
+  expect(waiting.playing).toBe(true);
+  audio.update(waiting); await audio.enable(click); await settle();
+  audio.update(waiting); audio.update(waiting);
+  expect(h.runtime.voice).not.toHaveBeenCalled();
+  audio.update(homepageFrame(bidTimeline(), end)); await settle();
+  audio.update(homepageFrame(bidTimeline(), end));
+  audio.update(homepageFrame(bidTimeline(), end + 50)); await settle();
+  expect(h.runtime.voice).toHaveBeenCalledOnce();
+  expect(h.runtime.voice).toHaveBeenCalledWith(expect.objectContaining({ duration: 3 }),
+    expect.objectContaining({ offset: 0, duration: .6, rate: 1 }));
+  audio.dispose();
+});
+it.each(["pause", "seek", "game", "mute", "inaudible", "replay"])(
+  "keeps %s boundaries quiet through the homepage path", async (boundary) => {
+    const h = harness();
+    const audio = createShowmatchAudio({ available: () => true,
+      audioFactory: () => h.runtime, clock: () => 0 });
+    const initial = initialTimeline();
+    const end = initial.duration_ms;
+    const timeline = bidTimeline();
+    const patch: Partial<ShowmatchPlaybackState> = {};
+    if (boundary === "replay") patch.mode = "replay";
+    audio.update(homepageFrame(initial, end, patch));
+    await audio.enable(click); await settle();
+    if (boundary === "pause") patch.playing = false;
+    if (boundary === "seek") patch.seekCommandId = 1;
+    if (boundary === "game") timeline.game_id = "different-game";
+    if (boundary === "mute") audio.mute();
+    audio.update(homepageFrame(timeline, end, patch, boundary !== "inaudible"));
+    if (boundary === "mute") { await audio.enable(click); await settle(); }
+    patch.playing = true;
+    audio.update(homepageFrame(timeline, end + 50, patch)); await settle();
+    audio.update(homepageFrame(timeline, end + 60, patch)); await settle();
+    expect(h.runtime.voice).not.toHaveBeenCalled();
+    audio.dispose();
+  });

@@ -54,3 +54,31 @@ it.each([404, 409, 503])("reports HTTP %s without fallback", async (code) => {
     .rejects.toMatchObject({ code });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+it.each(["name", "provider", "revision"])(
+  "cross-binds the nested roster: %s", (damage) => {
+    const incoming = live();
+    if (damage === "provider") incoming.timeline!.roster[0].provider = "random_bot";
+    else incoming.timeline!.roster[0].display_name = "CHANGED";
+    if (damage === "revision") {
+      incoming.timeline!.rev!++;
+      incoming.cursor!.journal_seq++;
+    }
+    expect(() => decodeLive(incoming, incoming.game_id)).toThrow();
+  });
+it.each(["other-landlord", "same-landlord", "top-landlord", "historical-lock"])(
+  "cross-binds physical landlord and play mapping: %s", (damage) => {
+    const incoming = live();
+    const play = incoming.timeline!.segments[1];
+    if (play?.kind !== "play") throw new Error("Missing play");
+    if (damage === "other-landlord") play.engine_to_physical = [0, 1, 2];
+    if (damage === "same-landlord") play.engine_to_physical = [1, 0, 2];
+    if (damage === "top-landlord") incoming.landlord_physical_seat = 2;
+    if (damage === "historical-lock") {
+      const bid = incoming.timeline!.segments[0];
+      if (bid.kind !== "bid") throw new Error("Missing bid");
+      const lock = bid.clips.find((clip) => clip.track === "bid.overlay"
+        && clip.payload.landlord_physical_seat !== null)!;
+      if (lock.track === "bid.overlay") lock.payload.landlord_physical_seat = 2;
+    }
+    expect(() => decodeLive(incoming, incoming.game_id)).toThrow();
+  });

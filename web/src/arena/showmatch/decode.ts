@@ -47,6 +47,35 @@ function withinCursor(live: ShowmatchLive): boolean {
       clip.event_seq <= engine);
   });
 }
+function sameRoster(live: ShowmatchLive): boolean {
+  return live.timeline === null || live.timeline.roster.every((seat, index) =>
+    Object.entries(seat).every(([key, value]) =>
+      live.roster[index]![key as keyof typeof seat] === value));
+}
+function sameLandlord(live: ShowmatchLive): boolean {
+  const landlord = live.landlord_physical_seat;
+  const mapping = live.engine_to_physical;
+  if ((mapping === null) !== (landlord === null)) return false;
+  if (mapping && mapping[0] !== landlord) return false;
+  if (live.bid_view && live.bid_view.landlord_physical_seat !== landlord) return false;
+  return true;
+}
+function sameTimelineIdentity(live: ShowmatchLive): boolean {
+  if (!sameRoster(live) || !sameLandlord(live)) return false;
+  const timeline = live.timeline;
+  if (!timeline) return true;
+  const bid = timeline.segments[0];
+  if (bid?.kind !== "bid") return false;
+  const overlays = bid.clips.filter((clip) => clip.track === "bid.overlay");
+  const landlord = live.landlord_physical_seat;
+  if (overlays.at(-1)?.payload.landlord_physical_seat !== landlord
+    || overlays.some((clip) => clip.payload.landlord_physical_seat !== null
+      && clip.payload.landlord_physical_seat !== landlord)) return false;
+  const play = timeline.segments[1];
+  return play?.kind !== "play" || (live.engine_to_physical !== null
+    && play.engine_to_physical.every((seat, index) =>
+      seat === live.engine_to_physical![index]));
+}
 export function decodeLive(value: unknown, game: string): ShowmatchLive {
   if (!isFiniteJson(value) || !liveShape(value) || value.game_id !== game)
     throw new ShowmatchError("叫抢直播响应格式不正确");
@@ -63,6 +92,7 @@ export function decodeLive(value: unknown, game: string): ShowmatchLive {
   if (value.timeline && (!isShowmatchTimeline(value.timeline)
     || value.timeline.game_id !== game)) throw new ShowmatchError("双阶段时间轴无效");
   if (!withinCursor(value)) throw new ShowmatchError("时间轴来源超出已确认游标");
+  if (!sameTimelineIdentity(value)) throw new ShowmatchError("渲染身份与直播身份不一致");
   return value;
 }
 export function validCreate(value: unknown): value is ShowmatchCreate {

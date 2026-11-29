@@ -8,8 +8,11 @@ import { MUTED_AUDIO, type AudioOptions,
 import type { ShowmatchPlaybackState } from "./playback";
 export function showmatchAudioFrame(view: ShowmatchPlaybackState,
   audible: boolean): ShowmatchAudioFrame {
+  // A live prefix ending is an armed transport waiting for facts, not a pause.
+  const continuing = view.mode !== "replay"
+    || view.time < (view.timeline?.duration_ms ?? 0);
   return { state: view.state, playing: audible && view.playing
-    && view.time < (view.timeline?.duration_ms ?? 0),
+    && view.timeline !== null && continuing,
   rate: view.rate, seekId: view.seekCommandId };
 }
 export function useShowmatchAudio(view: ShowmatchPlaybackState, audible: boolean,
