@@ -1,6 +1,7 @@
 """S1 独立审计 sink 的完整脱敏、精确费用和 attempt 重试。"""
 
 from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 from threading import Event
 from traceback import format_exception
 
@@ -11,6 +12,7 @@ from pkddz.store import LlmCall, StoreError, showmatch, showmatch_audit
 
 
 def call(*, attempt="attempt-1", complete=True):
+    prices = {"input": "0.1", "output": "0.2", "cached_input": "0.01"}
     usage = {"input_tokens": 123, "output_tokens": 7, "cached_input_tokens": 11}
     cost, exact = 0.000123456789, "0.000123456789"
     if not complete:
@@ -36,11 +38,7 @@ def call(*, attempt="attempt-1", complete=True):
             "accounting": {
                 "complete": complete,
                 "exact_cost_usd": exact,
-                "usd_per_million": {
-                    "input": "0.1",
-                    "output": "0.2",
-                    "cached_input": "0.01",
-                },
+                "usd_per_million": prices,
             },
         },
         input_tokens=123,
@@ -53,8 +51,7 @@ def call(*, attempt="attempt-1", complete=True):
 
 
 def test_complete_redacted_attempt_replay_and_frozen_disk(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     original = call()
     seq = sink.append_call(original, ("explicit-secret",))
     assert seq == 1
@@ -86,8 +83,7 @@ def test_complete_redacted_attempt_replay_and_frozen_disk(tmp_path):
     ],
 )
 def test_attempt_conflicts_or_inconsistent_call_rejected(tmp_path, change):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(), ("explicit-secret",))
     before = owner.path.read_bytes()
     changed = LlmCall.model_validate(dict(call().model_dump(mode="json"), **change))
@@ -98,8 +94,7 @@ def test_attempt_conflicts_or_inconsistent_call_rejected(tmp_path, change):
 
 
 def test_unknown_usage_remains_explicit_not_free(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(complete=False), ("explicit-secret",))
     stored = sink.read_calls("store-s1")[0]
     assert stored.response["accounting"]["complete"] is False
@@ -110,8 +105,7 @@ def test_unknown_usage_remains_explicit_not_free(tmp_path):
 
 @pytest.mark.parametrize("exact", ["NaN", "Infinity", "-1", "not-amount", None])
 def test_exact_accounting_rejects_nonfinite_or_missing(tmp_path, exact):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     raw = call().model_dump(mode="json")
     raw["response"]["accounting"]["exact_cost_usd"] = exact
     with pytest.raises(ValueError):
@@ -121,8 +115,7 @@ def test_exact_accounting_rejects_nonfinite_or_missing(tmp_path, exact):
 
 
 def test_atomic_failure_does_not_claim_saved_or_retry_provider(tmp_path, monkeypatch):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     before = owner.path.read_bytes()
     original = showmatch.os.replace
     monkeypatch.setattr(showmatch.os, "replace", fail_io)
@@ -142,8 +135,7 @@ def fail_io(*_args, **_kwargs):
 
 @pytest.mark.parametrize("field", ["game_id", "agent_id"])
 def test_secret_identity_rejection_never_echoes_secret(tmp_path, field):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     raw = call().model_dump(mode="json")
     raw[field] = "explicit-secret"
     with pytest.raises(ValueError) as caught:
@@ -153,8 +145,7 @@ def test_secret_identity_rejection_never_echoes_secret(tmp_path, field):
 
 
 def test_audit_never_opens_sqlite_or_changes_schema(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(), ("explicit-secret",))
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "journal.json",
@@ -164,14 +155,11 @@ def test_audit_never_opens_sqlite_or_changes_schema(tmp_path):
 
 
 def test_restart_sink_has_readonly_capability_and_no_repair(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(), ("explicit-secret",))
     owner.close()
     before = owner.path.read_bytes()
-    restart = showmatch_audit.ShowmatchAuditSink(
-        showmatch.read_showmatch_journal(owner.path), lambda: 0
-    )
+    restart = readonly_sink(owner)
     assert len(restart.read_calls("store-s1")) == 1
     with pytest.raises(ValueError, match="history_readonly"):
         restart.append_call(call(), ("explicit-secret",))
@@ -183,8 +171,7 @@ def append_same_attempt(sink):
 
 
 def test_concurrent_same_attempt_is_one_durable_record(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     with ThreadPoolExecutor(max_workers=3) as executor:
         assert list(executor.map(append_same_attempt, (sink, sink, sink))) == [1, 1, 1]
     assert len(showmatch.read_showmatch_journal(owner.path).records) == 2
@@ -192,8 +179,7 @@ def test_concurrent_same_attempt_is_one_durable_record(tmp_path):
 
 
 def test_bad_structure_error_never_echoes_private_input(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     bad = call().model_copy(update={"request": "Bearer explicit-secret"})
     with pytest.raises(ValueError) as caught:
         sink.append_call(bad, ("explicit-secret",))
@@ -235,8 +221,7 @@ def test_audit_retry_requires_live_unchanged_disk(tmp_path, damage):
 
 
 def test_audit_retry_receipt_has_no_file_publication(tmp_path, monkeypatch):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     seq = sink.append_call(call(), ("explicit-secret",))
     before = file_receipt(owner.path)
     monkeypatch.setattr(showmatch.os, "replace", fail_io)
@@ -248,8 +233,7 @@ def test_audit_retry_receipt_has_no_file_publication(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("conflict", [False, True])
 def test_duplicate_audit_disk_history_and_retry_are_rejected(tmp_path, conflict):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(), ("explicit-secret",))
     raw = owner.journal.records[-1].model_dump(mode="json")
     raw["seq"] += 1
@@ -264,9 +248,7 @@ def test_duplicate_audit_disk_history_and_retry_are_rejected(tmp_path, conflict)
     with pytest.raises(StoreError):
         sink.read_calls("store-s1")
     owner.close()
-    reader = showmatch_audit.ShowmatchAuditSink(
-        showmatch.read_showmatch_journal(owner.path), lambda: 0
-    )
+    reader = readonly_sink(owner)
     with pytest.raises(StoreError):
         reader.read_calls("store-s1")
     assert owner.path.read_bytes() == before
@@ -334,9 +316,7 @@ def test_corrupt_audit_read_errors_hide_private_input_and_chain(tmp_path):
         sink.append_call(call(), ("explicit-secret",))
     assert private not in "".join(format_exception(caught.value))
     owner.close()
-    reader = showmatch_audit.ShowmatchAuditSink(
-        showmatch.read_showmatch_journal(owner.path), lambda: 0
-    )
+    reader = readonly_sink(owner)
     assert_safe_read(reader, private)
     assert owner.path.read_bytes() == before
 
@@ -361,8 +341,7 @@ def replay_after_close(sink, closed):
 
 
 def test_concurrent_close_cannot_grant_a_cached_receipt(tmp_path):
-    owner = journal(tmp_path)
-    sink = showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+    owner, sink = audit_sink(tmp_path)
     sink.append_call(call(), ("explicit-secret",))
     before = owner.path.read_bytes()
     closed = Event()
@@ -372,3 +351,50 @@ def test_concurrent_close_cannot_grant_a_cached_receipt(tmp_path):
         first.result()
         second.result()
     assert owner.path.read_bytes() == before
+
+
+def audit_sink(tmp_path):
+    owner = journal(tmp_path)
+    return owner, showmatch_audit.ShowmatchAuditSink(owner, lambda: 0)
+
+
+def readonly_sink(owner):
+    history = showmatch.read_showmatch_journal(owner.path)
+    return showmatch_audit.ShowmatchAuditSink(history, lambda: 0)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        *product(
+            ("decision_id", "physical_seat", "seat_space", "call"),
+            (True, False, 1.0, 0.0, "private-input", None, -1, ...),
+        ),
+        ("extra", "private-input"),
+        ("decision_id", 0),
+        ("physical_seat", 3),
+    ],
+)
+def test_strict_audit_envelope_readonly_and_retry(tmp_path, field, value):
+    owner, sink = audit_sink(tmp_path)
+    sink.append_call(call(), ("explicit-secret",))
+    assert len(sink.read_calls("store-s1")) == 1
+    raw = owner.journal.records[-1].model_dump(mode="json")
+    first = owner.journal.records[0]
+    owner.close()
+    raw["payload"][field] = value
+    if value is ...:
+        del raw["payload"][field]
+    bad = showmatch.create_showmatch_journal(tmp_path / "bad", first)
+    showmatch.append_showmatch_batch(bad, 0, (showmatch.Record.model_validate(raw),))
+    before = file_receipt(bad.path)
+    reader = showmatch_audit.ShowmatchAuditSink(bad, lambda: 0)
+    assert_safe_read(reader, "private-input")
+    with pytest.raises(StoreError, match="审计记录无效") as caught:
+        reader.append_call(call(), ("explicit-secret",))
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
+    assert "private-input" not in "".join(format_exception(caught.value))
+    bad.close()
+    restart = readonly_sink(bad)
+    assert_safe_read(restart, "private-input")
+    assert file_receipt(bad.path) == before

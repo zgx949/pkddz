@@ -2,8 +2,9 @@
 
 from collections.abc import Callable, Sequence
 from decimal import Decimal, InvalidOperation
+from typing import Annotated, Literal
 
-from pydantic import TypeAdapter
+from pydantic import Field, StrictInt, TypeAdapter
 
 from pkddz.store.models import JsonObject, LlmCall, StoreError
 from pkddz.store.redact import redact, validate_scalar_secrets
@@ -11,6 +12,7 @@ from pkddz.store.showmatch import (
     Journal,
     JournalOwner,
     Record,
+    ShowModel,
     append_showmatch_batch,
     canonical_json,
     thaw_json,
@@ -18,6 +20,15 @@ from pkddz.store.showmatch import (
 
 __all__ = ["ShowmatchAuditSink", "validate_audit_call"]
 _OBJECT = TypeAdapter(JsonObject)
+
+
+class _AuditedPayload(ShowModel):
+    """审计叶自有的四字段严格信封，不承担 engine 状态归约。"""
+
+    decision_id: Annotated[StrictInt, Field(ge=1)]
+    physical_seat: Annotated[StrictInt, Field(ge=0, le=2)]
+    seat_space: Literal["physical"]
+    call: LlmCall
 
 
 def _object(value: object) -> JsonObject:
@@ -132,12 +143,12 @@ def _call(record: Record) -> LlmCall:
 
 
 def _parse_call(record: Record) -> LlmCall:
-    payload = _object(thaw_json(record.payload))
-    call = LlmCall.model_validate(payload.get("call"))
+    payload = _AuditedPayload.model_validate(thaw_json(record.payload))
+    call = payload.call
     if (
-        payload.get("decision_id"),
-        payload.get("physical_seat"),
-        payload.get("seat_space"),
+        payload.decision_id,
+        payload.physical_seat,
+        payload.seat_space,
         record.game_id,
     ) != (call.turn_id, call.seat, "physical", call.game_id):
         raise StoreError("审计物理身份不一致")
@@ -228,6 +239,7 @@ class ShowmatchAuditSink:
                 "call": safe.model_dump(mode="json"),
             },
         )
+        _call(record)
         append_showmatch_batch(owner, record.seq - 1, (record,))
         return record.seq
 
