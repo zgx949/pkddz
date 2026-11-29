@@ -147,19 +147,26 @@ class GameRuntime:
     async def suspend_manual(self) -> GameState:
         """暂停空闲/外部回合，冻结预算后写事实；只认本控制器的暂停序号。"""
         async with self.control_lock, self.tools.acquire_lock():
-            self.tools.validate()
-            state = self.engine.state
-            if state.status == GameStatus.SUSPENDED:
-                self._require_manual_owner()
+            previous = self.engine.state
+            state = await self.suspend_manual_locked()
+            if state is previous:
                 return state
-            runtime = self.turn_runtime()
-            runtime.budget.suspend()
-            try:
-                state = await self.engine.suspend(runtime.turn_id, "manual", "manual")
-            finally:
-                self._settle_manual_suspend(runtime)
         await self.engine.drain_notifications()
         return state
+
+    async def suspend_manual_locked(self) -> GameState:
+        """调用方已持 control 与工具锁；复用原冻结预算→持久事实→登记顺序。"""
+        self.tools.validate()
+        state = self.engine.state
+        if state.status == GameStatus.SUSPENDED:
+            self._require_manual_owner()
+            return state
+        runtime = self.turn_runtime()
+        runtime.budget.suspend()
+        try:
+            return await self.engine.suspend(runtime.turn_id, "manual", "manual")
+        finally:
+            self._settle_manual_suspend(runtime)
 
     def _settle_manual_suspend(self, runtime: TurnRuntime) -> None:
         if self.engine.state.status == GameStatus.SUSPENDED:
@@ -174,19 +181,27 @@ class GameRuntime:
     async def resume_manual(self) -> GameState:
         """校验暂停末尾事实的归属，先恢复引擎再恢复同一预算账户。"""
         async with self.control_lock, self.tools.acquire_lock():
-            self.tools.validate()
-            runtime = self.turn_runtime()
-            state = self.engine.state
-            if (
-                state.status == GameStatus.PLAYING
+            is_idempotent = (
+                self.engine.state.status == GameStatus.PLAYING
                 and self.manual_suspension_seq is None
-            ):
+            )
+            state = await self.resume_manual_locked()
+            if is_idempotent:
                 return state
-            self._require_manual_owner()
-            state = await self.engine.resume(runtime.turn_id)
-            runtime.budget.resume()
-            self.manual_suspension_seq = None
         await self.engine.drain_notifications()
+        return state
+
+    async def resume_manual_locked(self) -> GameState:
+        """调用方已持 control 与工具锁；原 seq 核验及同账户恢复保持不变。"""
+        self.tools.validate()
+        runtime = self.turn_runtime()
+        state = self.engine.state
+        if state.status == GameStatus.PLAYING and self.manual_suspension_seq is None:
+            return state
+        self._require_manual_owner()
+        state = await self.engine.resume(runtime.turn_id)
+        runtime.budget.resume()
+        self.manual_suspension_seq = None
         return state
 
 
