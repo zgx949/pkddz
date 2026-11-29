@@ -38,6 +38,8 @@ from pkddz.engine import (
     Seat,
 )
 from pkddz.server.app import AppExtensions, ServerConfig, create_app
+from pkddz.server.arena_api import create_arena_router
+from pkddz.server.arena_session import ArenaSession
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.player_api import create_player_router
 from pkddz.server.referee_models import (
@@ -118,6 +120,7 @@ class ServeBundle:
         self.database: BoundDatabase | None = None
         self.registry: RuntimeRegistry | None = None
         self.controller: RuntimeController | None = None
+        self.arena: ArenaSession | None = None
         self.mcp: mcp_server.McpServer | None = None
         self.lifecycle: ServeLifespan | None = None
         self.inner: FastAPI | None = None
@@ -154,15 +157,26 @@ class ServeBundle:
             self.database, self.dependencies.clock, self._runtime_utc
         )
         policy = self.dependencies.policy
+        factory = self.dependencies.agent_factory
+        arena = self.manifest.arena
+        if arena is not None and arena.enabled:
+            self.arena = ArenaSession(
+                arena, self.registry, self._runtime_utc, self.manifest.overrides_dir
+            )
+            self.arena.fallback = factory
+            factory = self.arena.agent
+            policy = DriverPolicy(RetryPolicy(max_attempts=1), _wait)
         if policy is None:
             policy = DriverPolicy(RetryPolicy(), _wait)
         self.controller = RuntimeController(
             self.registry,
-            self.dependencies.agent_factory,
+            factory,
             policy,
             stop_timeout_s=self.manifest.stop_timeout_s,
             wait_stop=self.dependencies.wait_stop,
         )
+        if self.arena is not None:
+            self.arena.bind(self.controller)
 
     def _runtime_utc(self) -> str:
         return self.dependencies.utc().isoformat()
@@ -191,7 +205,11 @@ class ServeBundle:
         )
         self.mcp = mcp_server.McpServer(access, schema=_schema, security=_security())
         self.lifecycle = ServeLifespan(
-            self.app, self.mcp, controller, self.manifest.shutdown_drain_timeout_s
+            self.app,
+            self.mcp,
+            controller,
+            self.manifest.shutdown_drain_timeout_s,
+            self._arena_close,
         )
         app = create_app(
             self._config(source, media),
@@ -203,6 +221,9 @@ class ServeBundle:
             ),
         )
         app.include_router(create_static_router(self.manifest.web_dist))
+        if self.arena is not None:
+            self.arena.attach(media, self.dependencies.tts, self.auth.token)
+            app.include_router(create_arena_router(self.arena, self.manifest.port))
         return app
 
     def _config(self, source: ShowTimelineSource, media: MediaRegistry) -> ServerConfig:
@@ -252,12 +273,18 @@ class ServeBundle:
         """保留失败关闭的资源归属；注入 Provider 始终由调用方拥有。"""
         if self.lifecycle is not None:
             await self.lifecycle.close()
-        elif self.controller is not None:
+            return
+        if self.controller is not None:
             await self.controller.close()
         elif self.registry is not None:
             await self.registry.close()
         elif self.database is not None:
             self.database.close()
+        await self._arena_close()
+
+    async def _arena_close(self) -> None:
+        if self.arena is not None:
+            await self.arena.aclose()
 
 
 def _schema(definition: ToolDefinition) -> JsonObject:

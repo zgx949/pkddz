@@ -1,0 +1,230 @@
+"""Arena 同席 Provider 组装；本地 Bot 和受硬预算保护的官方 DeepSeek。"""
+
+import asyncio
+from collections.abc import Callable
+from decimal import Decimal
+from typing import Protocol
+
+from pydantic import TypeAdapter
+
+from pkddz.agents import (
+    AgentIdentity,
+    AuditConfig,
+    BaseAgent,
+    ModelSettings,
+    Observation,
+    PlayerBoundary,
+    Provider,
+    ProviderRequest,
+    ProviderResponse,
+    TokenPrice,
+    ToolInvocation,
+    Usage,
+    export_openai_tools,
+    greedy_bot,
+    prompts,
+    random_bot,
+    sdk,
+)
+from pkddz.core import RulesConfig, classify, legal_moves, parse
+from pkddz.engine import Seat, build_observation
+from pkddz.server.arena_config import ArenaConfig, Players
+from pkddz.server.arena_cost import ArenaBudgetError, ArenaLedger
+from pkddz.server.runtime_registry import GameRuntime
+from pkddz.store import JsonObject
+
+_JSON = TypeAdapter(JsonObject)
+
+
+class _OwnedProvider(Protocol):
+    async def complete(self, request: ProviderRequest) -> ProviderResponse: ...
+    async def aclose(self) -> None: ...
+
+
+class BotProvider:
+    """只消费本玩家公开 Observation；不接收 runtime、引擎或全知状态。"""
+
+    def __init__(self, kind: str, rules: RulesConfig) -> None:
+        """策略及公开规则由可信本地装配指定。"""
+        self.kind = kind
+        self.rules = rules
+
+    async def complete(self, request: ProviderRequest) -> ProviderResponse:
+        """返回原生 submit_action 工具调用，由原 BaseAgent/窄桥执行及审计。"""
+        await asyncio.sleep(0)
+        observation = _observation(request)
+        previous = None
+        if not observation.must_lead and observation.last_move is not None:
+            previous = classify(parse(observation.last_move.text), self.rules)
+        moves = tuple(legal_moves(parse(observation.my_hand), previous, self.rules))
+        decision = greedy_bot(moves)
+        if self.kind == "random_bot":
+            decision = random_bot(moves)
+        return ProviderResponse(
+            calls=(
+                ToolInvocation(
+                    request.attempt_id,
+                    "submit_action",
+                    {
+                        "cards": decision.text,
+                        "taunt": "本地策略出牌",
+                    },
+                ),
+            ),
+            usage=Usage(0, 0),
+            raw={"provider": self.kind},
+        )
+
+
+class BudgetedProvider:
+    """包裹单次 SDK 尝试，三席与所有显式重试共用同一持久化 ledger。"""
+
+    def __init__(
+        self,
+        provider: _OwnedProvider,
+        ledger: ArenaLedger,
+        game_id: str,
+        price: TokenPrice,
+    ) -> None:
+        """只有可信组装可以注入单局身份与最高费率。"""
+        self.provider = provider
+        self.ledger = ledger
+        self.game_id = game_id
+        self.price = price
+
+    async def complete(self, request: ProviderRequest) -> ProviderResponse:
+        """预留先落盘才允许网络；错误/取消/坏 usage 全部保留预留并封闭。"""
+        self.ledger.reserve(self.game_id, request.attempt_id)
+        try:
+            response = await self.provider.complete(request)
+            if response.usage is None:
+                self.ledger.uncertain()
+                return response
+            self._require_bounds(response.usage)
+            self.ledger.settle(
+                self.game_id, request.attempt_id, self.price.cost(response.usage)
+            )
+            return response
+        except BaseException:
+            self.ledger.uncertain()
+            raise
+
+    def _require_bounds(self, usage: Usage) -> None:
+        config = self.ledger.config
+        if (
+            usage.input_tokens > config.context_tokens
+            or usage.output_tokens > config.max_tokens
+        ):
+            raise ArenaBudgetError("Arena usage exceeds trusted model bounds")
+
+
+class ConfiguredProviders:
+    """显式 Arena owner；不关闭注入的任意外部 Provider 或借用 transport。"""
+
+    def __init__(
+        self,
+        config: ArenaConfig,
+        ledger: ArenaLedger,
+        utc: Callable[[], str],
+        key: str | None,
+    ) -> None:
+        """启动只保存可信资源；首个真实模型席才创建 SDK HTTP。"""
+        self.config = config
+        self.ledger = ledger
+        self.utc = utc
+        self.key = key
+        self.games: dict[str, Players] = {}
+        self.owned: list[_OwnedProvider] = []
+        self.closed = False
+
+    def configure(self, game_id: str, players: Players) -> None:
+        """新局配置一次后禁止换席；缺 key 时只允许显式纯 Bot。"""
+        if self.closed or game_id in self.games:
+            raise ValueError("Arena provider ownership conflict")
+        if "deepseek" in players and self.key is None:
+            raise ValueError("DeepSeek unavailable")
+        self.games[game_id] = players
+
+    def agent(
+        self, runtime: GameRuntime, seat: Seat, boundary: PlayerBoundary
+    ) -> BaseAgent:
+        """固定同局同席及原始连接/窄桥，原 RuntimeController 唯一驱动。"""
+        game_id = runtime.engine.game_id
+        kind = self.games[game_id][int(seat)]
+        model_id: str = kind
+        if kind == "deepseek":
+            model_id = self.config.model_id
+        identity = AgentIdentity(game_id, seat, f"arena-{int(seat)}-{kind}", model_id)
+        rules = RulesConfig(
+            **runtime.engine.state.created.payload.rules_config.model_dump()
+        )
+        price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
+        provider: Provider = BotProvider(kind, rules)
+        if kind == "deepseek":
+            price = _price(self.config)
+            provider = self._deepseek(identity, price)
+        audit = AuditConfig(
+            runtime.database.connection, identity, price, self.utc, self._secrets()
+        )
+        return BaseAgent(
+            provider, boundary, audit, self._settings(runtime, seat, rules)
+        )
+
+    def _deepseek(self, identity: AgentIdentity, price: TokenPrice) -> Provider:
+        config = sdk.SDKConfig(
+            identity,
+            {"max_output_tokens": self.config.max_tokens},
+            self.config.api_key_env,
+            self.config.game_cap_usd,
+            price,
+            1000,
+        )
+        provider = sdk.create_deepseek_provider(config)
+        self.owned.append(provider)
+        return BudgetedProvider(provider, self.ledger, identity.game_id, price)
+
+    def _settings(
+        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig
+    ) -> ModelSettings:
+        turn = runtime.turn_runtime()
+        budget = turn.budget.snapshot()
+        observation = build_observation(runtime.engine.state, seat, budget=budget)
+        rendered = prompts.load_prompts().render(
+            observation,
+            context=prompts.PromptContext(
+                runtime.engine.game_id, turn.turn_id, seat, rules, budget
+            ),
+        )
+        return ModelSettings(
+            {"max_output_tokens": self.config.max_tokens},
+            tuple(export_openai_tools()),
+            ({"role": "system", "content": rendered.system},),
+        )
+
+    def _secrets(self) -> tuple[str, ...]:
+        if self.key is None:
+            return ()
+        return (self.key,)
+
+    async def aclose(self) -> None:
+        """controller 已终止全部任务后关闭自有 SDK；取消可重试。"""
+        self.closed = True
+        for provider in self.owned:
+            await provider.aclose()
+
+
+def _observation(request: ProviderRequest) -> Observation:
+    for message in reversed(request.messages):
+        if "observation" in message:
+            return Observation.model_validate(
+                _JSON.validate_python(message["observation"])
+            )
+    raise ValueError("Arena bot requires public observation")
+
+
+def _price(config: ArenaConfig) -> TokenPrice:
+    return TokenPrice(
+        config.input_price_per_m_usd,
+        config.output_price_per_m_usd,
+        config.input_price_per_m_usd,
+    )

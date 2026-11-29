@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from types import FrameType
 
@@ -96,12 +96,14 @@ class ServeLifespan:
         mcp: mcp_server.McpServer,
         controller: RuntimeController,
         timeout: float,
+        after_close: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """显式绑定门、公开 MCP scope 和唯一 controller。"""
         self._gate = gate
         self._mcp = mcp
         self._controller = controller
         self._timeout = timeout
+        self._after_close = after_close
         self._ready = asyncio.Event()
         self._stop = asyncio.Event()
         self._mcp_task: asyncio.Task[None] | None = None
@@ -143,6 +145,8 @@ class ServeLifespan:
                 raise ServeShutdownError("Serve external requests still active")
             self._stop.set()
             await self._finish_mcp()
+            if self._after_close is not None:
+                await self._after_close()
             self._closed = True
 
     async def _finish_mcp(self) -> None:

@@ -9,17 +9,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = (
+    "SDKHTTP",
     "SDKConfig",
     "SDKError",
     "create_anthropic_provider",
+    "create_deepseek_provider",
     "create_gemini_provider",
     "create_openai_provider",
 )
 SOURCES = (
+    ("SDKHTTP", "sdk_http"),
     ("SDKConfig", "sdk_config"),
     ("SDKError", "sdk_json"),
     ("create_openai_provider", "openai_agent"),
     ("create_anthropic_provider", "anthropic_agent"),
+    ("create_deepseek_provider", "deepseek_agent"),
     ("create_gemini_provider", "gemini_agent"),
 )
 
@@ -39,7 +43,7 @@ def test_provider_classes_and_internal_leaves_not_exposed():
         "OpenAIProvider",
         "AnthropicProvider",
         "GeminiProvider",
-        "SDKHTTP",
+        "DeepSeekProvider",
         "sdk_capture",
         "sdk_transport",
         "sdk_request_guard",

@@ -1,0 +1,190 @@
+"""显式 Arena 可信配置与单变量凭证输入；普通 serve 不读取任何模型环境。"""
+
+import importlib
+import os
+import stat
+from collections.abc import Callable
+from decimal import Decimal
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, Self, cast
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+
+from pkddz.agents import BaseAgent, PlayerBoundary
+from pkddz.engine import Seat
+from pkddz.server.runtime_registry import GameRuntime
+from pkddz.tts import SpeechAudio, TTSProvider
+
+if TYPE_CHECKING:
+    from pkddz.server.arena_cost import ArenaLedger
+
+type SeatKind = Literal["deepseek", "greedy_bot", "random_bot"]
+type Players = tuple[SeatKind, SeatKind, SeatKind]
+type Money = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
+
+GAME_LIMIT = Decimal("0.50")
+TOTAL_LIMIT = Decimal("2.00")
+DEFAULT_PLAYERS: Players = ("deepseek", "greedy_bot", "greedy_bot")
+_QUOTE_PAIR_LENGTH = 2
+
+
+class ArenaConfig(BaseModel):
+    """仅显式开启后生效；费率为最高费率，未知模型须同时显式核准资源。"""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+    enabled: StrictBool = True
+    env_file: Path | None = None
+    api_key_env: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$")] = (
+        "DEEPSEEK_API_KEY"
+    )
+    model_id: Annotated[str, Field(min_length=1)] = "deepseek-flash"
+    max_tokens: Annotated[StrictInt, Field(gt=0)] = 2048
+    context_tokens: Annotated[StrictInt, Field(gt=0)] = 1_000_000
+    input_price_per_m_usd: Money = Decimal("0.30")
+    output_price_per_m_usd: Money = Decimal("1.20")
+    game_cap_usd: Money = GAME_LIMIT
+    total_cap_usd: Money = TOTAL_LIMIT
+    ledger_path: Path
+
+    @field_validator("env_file", "ledger_path")
+    @classmethod
+    def relative(cls, value: Path | None, info: ValidationInfo) -> Path | None:
+        """相对路径仅依显式清单基目录解释，不搜索 cwd 或主仓库。"""
+        if value is None or value.is_absolute():
+            return value
+        if not isinstance(info.context, dict):
+            raise ValueError("Arena manifest path context required")
+        base = info.context.get("base")
+        if not isinstance(base, Path):
+            raise ValueError("Arena manifest path context required")
+        return base / value
+
+    @model_validator(mode="after")
+    def limits(self) -> Self:
+        """客户端及可信清单均不能抬高本次授权的单局/全测试封顶。"""
+        if not self.game_cap_usd <= self.total_cap_usd <= TOTAL_LIMIT:
+            raise ValueError("Invalid Arena total cap")
+        if self.game_cap_usd > GAME_LIMIT or self.max_tokens > self.context_tokens:
+            raise ValueError("Invalid Arena game resources")
+        if not self.model_id.strip():
+            raise ValueError("Explicit Arena model required")
+        return self
+
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_model_resources(cls, value: object) -> object:
+        """覆盖型号必须同时显式声明已核准上界，避免沿用另一型号价格。"""
+        if (
+            isinstance(value, dict)
+            and value.get("model_id", "deepseek-flash") != "deepseek-flash"
+        ):
+            required = {
+                "context_tokens",
+                "input_price_per_m_usd",
+                "output_price_per_m_usd",
+            }
+            if not required <= value.keys():
+                raise ValueError("Explicit verified model resources required")
+        return value
+
+
+class ArenaProviders(Protocol):
+    """可信装配得到的同席 BaseAgent 工厂及自有网络资源生命周期。"""
+
+    def configure(self, game_id: str, players: Players) -> None:
+        """在 launch 前固定新局三席，不允许中途替换。"""
+        ...
+
+    def agent(
+        self, runtime: GameRuntime, seat: Seat, boundary: PlayerBoundary
+    ) -> BaseAgent:
+        """与原 runtime 同库、同席、同窄桥绑定。"""
+        ...
+
+    async def aclose(self) -> None:
+        """controller 确认结束后才关闭本工厂拥有的 SDK。"""
+        ...
+
+
+def regular_file(path: Path, flags: int) -> int:
+    """NOFOLLOW 打开常规单链接文件；错误不包含文件内容。"""
+    descriptor = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    metadata = os.fstat(descriptor)
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+        os.close(descriptor)
+        raise ValueError("Arena requires a regular single-link file")
+    return descriptor
+
+
+def read_credential(config: ArenaConfig) -> str | None:
+    """只取指定变量；env_file 缺失不回落 ambient，绝不执行 dotenv 内容。"""
+    if config.env_file is None:
+        return os.environ.get(config.api_key_env) or None
+    try:
+        descriptor = regular_file(config.env_file, os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(descriptor, encoding="utf-8") as source:
+        if os.fstat(source.fileno()).st_mode & 0o077:
+            raise ValueError("Arena credential file permissions must be private")
+        values = [_credential_line(line, config.api_key_env) for line in source]
+    selected = [value for value in values if value is not None]
+    if len(selected) > 1:
+        raise ValueError("Duplicate Arena credential")
+    if not selected or not selected[0].strip():
+        return None
+    # SDKConfig 既有契约只读这一个环境变量；仅显式 Arena 组装才发布所选值。
+    os.environ[config.api_key_env] = selected[0]
+    return selected[0]
+
+
+def _credential_line(line: str, name: str) -> str | None:
+    key, separator, value = line.strip().partition("=")
+    if not separator or key.strip() != name:
+        return None
+    value = value.strip()
+    if (
+        len(value) >= _QUOTE_PAIR_LENGTH
+        and value[0] == value[-1]
+        and value[0] in ("'", '"')
+    ):
+        value = value[1:-1]
+    if not value or any(character.isspace() for character in value):
+        raise ValueError("Invalid Arena credential")
+    return value
+
+
+type ProviderFactory = Callable[
+    [ArenaConfig, ArenaLedger, Callable[[], str], str | None], ArenaProviders
+]
+
+
+def provider_factory() -> ProviderFactory:
+    """只有显式 Arena 启动调用此入口，普通 serve 不冷导入可选 SDK。"""
+    module = importlib.import_module("pkddz.server.arena_provider")
+    return cast("ProviderFactory", module.ConfiguredProviders)
+
+
+class CachedSpeech:
+    """同台词/音色只合成一次；Show 全量重编译不重复触发本地 IO。"""
+
+    def __init__(self, provider: TTSProvider) -> None:
+        """保存显式本地提供方与实例隔离缓存。"""
+        self.provider = provider
+        self.cache: dict[tuple[str, str], SpeechAudio] = {}
+
+    async def synthesize(self, text: str, voice_id: str) -> SpeechAudio:
+        """复用已成功合成的相同台词与音色；失败不伪造音频。"""
+        key = (text, voice_id)
+        if key not in self.cache:
+            self.cache[key] = await self.provider.synthesize(text, voice_id)
+        return self.cache[key]

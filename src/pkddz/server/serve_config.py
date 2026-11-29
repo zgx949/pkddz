@@ -21,6 +21,7 @@ from pydantic import (
 )
 from yaml.nodes import MappingNode
 
+from pkddz.server.arena_config import ArenaConfig
 from pkddz.server.referee_models import ResourceId
 from pkddz.server.serve_static import validate_dist
 from pkddz.show import SeatPresentation
@@ -141,6 +142,7 @@ class ServeManifest(_Input):
     start_dealt_games: tuple[ResourceId, ...] = ()
     shutdown_drain_timeout_s: Timeout = 5.0
     stop_timeout_s: Timeout = 5.0
+    arena: ArenaConfig | None = None
 
     @field_validator("database", "web_dist", "overrides_dir", "audio_dir")
     @classmethod

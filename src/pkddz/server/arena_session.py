@@ -1,0 +1,390 @@
+"""Arena 建局与直播装配；复用唯一 registry/controller，不实现第二比赛引擎。"""
+
+import asyncio
+from collections.abc import Callable, Sequence
+from copy import deepcopy
+from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import TypeAdapter
+
+from pkddz.agents import BaseAgent, PlayerBoundary
+from pkddz.core import RulesConfig
+from pkddz.engine import (
+    Dealt,
+    GameCreated,
+    GameState,
+    GameStatus,
+    Seat,
+    build_referee_view,
+    fold,
+)
+from pkddz.server.arena_config import (
+    DEFAULT_PLAYERS,
+    ArenaConfig,
+    CachedSpeech,
+    Players,
+    provider_factory,
+    read_credential,
+)
+from pkddz.server.arena_cost import ArenaLedger
+from pkddz.server.media_registry import MediaRegistry
+from pkddz.server.referee_backups import BackupAuthority
+from pkddz.server.referee_models import Overrides, RefereeError
+from pkddz.server.referee_timeline import RefereeTimeline
+from pkddz.server.runtime_control import RuntimeController
+from pkddz.server.runtime_driver import AgentFactory
+from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
+from pkddz.server.show_source import ShowTimelineSource
+from pkddz.show import SeatPresentation
+from pkddz.store import (
+    GameCache,
+    GameRecord,
+    JsonObject,
+    append_events,
+    create_game,
+    transaction,
+    update_game_cache,
+)
+from pkddz.tournament import Deal, create_dealset, dealset_id
+from pkddz.tts import MacOSSayProvider, TTSProvider
+
+_JSON = TypeAdapter(JsonObject)
+_TERMINAL = (GameStatus.FINISHED, GameStatus.FORFEITED)
+_LABELS = {
+    "deepseek": "DeepSeek",
+    "greedy_bot": "Greedy Bot",
+    "random_bot": "Random Bot",
+}
+
+
+@dataclass
+class _Game:
+    # 可变进度只属于 Arena owner；真正事实始终来自 registry 中原 engine。
+    players: Players
+    task: asyncio.Task[GameState]
+    stopped: bool = False
+    error: str | None = None
+    live_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class _CachedTimeline:
+    def __init__(self, source: ShowTimelineSource, registry: RuntimeRegistry) -> None:
+        self.source = source
+        self.registry = registry
+        self.cache: dict[tuple[str, int, str], JsonObject] = {}
+
+    async def read(self, game_id: str, overrides: Overrides | None) -> JsonObject:
+        state = self.registry.game(game_id).engine.state
+        revision = "base"
+        if overrides is not None:
+            revision = overrides.model_dump_json()
+        key = (game_id, state.events[-1].seq, revision)
+        if key not in self.cache:
+            result = await self.source.read(game_id, overrides)
+            self.cache = {
+                entry: value
+                for entry, value in self.cache.items()
+                if entry[0] != game_id
+            }
+            self.cache[key] = result
+        return deepcopy(self.cache[key])
+
+
+class ArenaSession:
+    """同一服务的 Arena owner；外部门排干且 controller 关闭后释放自有资源。"""
+
+    def __init__(
+        self,
+        config: ArenaConfig,
+        registry: RuntimeRegistry,
+        utc: Callable[[], str],
+        overrides: Path,
+    ) -> None:
+        """显式启动才打开账本及指定凭据；失败立即释放已取得的锁。"""
+        self.config = config
+        self.registry = registry
+        self.utc = utc
+        self.overrides = overrides
+        self.controller: RuntimeController | None = None
+        self.fallback: AgentFactory | None = None
+        self.timeline: RefereeTimeline | None = None
+        self.games: dict[str, _Game] = {}
+        self.current: str | None = None
+        self.lock = asyncio.Lock()
+        self.closing = False
+        self.ledger = ArenaLedger(config)
+        try:
+            key = read_credential(config)
+            self.configured = key is not None
+            factory = provider_factory()
+            self.providers = factory(config, self.ledger, utc, key)
+        except BaseException:
+            self.ledger.close()
+            raise
+
+    def bind(self, controller: RuntimeController) -> None:
+        """只绑定本服务唯一 controller，重复同对象幂等。"""
+        if self.controller is not None and self.controller is not controller:
+            raise ValueError("Arena controller ownership conflict")
+        self.controller = controller
+
+    def attach(self, media: MediaRegistry, tts: TTSProvider | None, token: str) -> None:
+        """同媒体能力库登记本地新语音；原 wav_import 映射不改动。"""
+        if tts is None:
+            tts = MacOSSayProvider(media.audio_dir)
+        source = ShowTimelineSource(
+            self.registry.database.path, self.presentations, CachedSpeech(tts), media
+        )
+        self.timeline = RefereeTimeline(
+            _CachedTimeline(source, self.registry),
+            self.overrides,
+            authority=BackupAuthority(token),
+        )
+
+    def agent(
+        self, runtime: GameRuntime, seat: Seat, boundary: PlayerBoundary
+    ) -> BaseAgent | None:
+        """仅供原 RuntimeController 的固定同席工厂。"""
+        if runtime.engine.game_id in self.games:
+            return self.providers.agent(runtime, seat, boundary)
+        if self.fallback is not None:
+            return self.fallback(runtime, seat, boundary)
+        return None
+
+    def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
+        """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
+        players = self.games[state.created.game_id].players
+        return tuple(_presentation(seat, players[int(seat)]) for seat in Seat)
+
+    def _controller(self) -> RuntimeController:
+        if self.closing or self.controller is None:
+            raise RefereeError(503, "Arena unavailable")
+        return self.controller
+
+    async def create(self, players: Players, seed: int, cap: Decimal) -> JsonObject:
+        """串行准入，一次只活跃一局；完整首事实与费用身份落盘后才 launch。"""
+        async with self.lock:
+            controller = self._controller()
+            if self.current is not None and self._status(self.current) in (
+                "running",
+                "paused",
+                "error",
+            ):
+                raise RefereeError(409, "Arena game active")
+            if "deepseek" in players and not self.configured:
+                raise RefereeError(503, "DeepSeek unavailable")
+            if "deepseek" in players and self.ledger.data.blocked:
+                raise RefereeError(503, "Arena spending unavailable")
+            game_id = "arena-" + uuid4().hex
+            self.ledger.create(game_id, cap)
+            self.providers.configure(game_id, players)
+            self._create_facts(game_id, players, seed)
+            task = controller.launch(game_id)
+            self.games[game_id] = _Game(players, task)
+            self.current = game_id
+            task.add_done_callback(lambda settled: self._settled(game_id, settled))
+            return self.status()
+
+    def _create_facts(self, game_id: str, players: Players, seed: int) -> None:
+        dealset = create_dealset(str(seed), 1)
+        identity = dealset_id(dealset)
+        seats = {
+            str(index): f"arena-{index}-{kind}" for index, kind in enumerate(players)
+        }
+        created = _created(game_id, seats, identity, self.utc())
+        dealt = _dealt(created, dealset.deals[0])
+        fold((created, dealt))
+        connection = self.registry.database.connection
+        with transaction(connection):
+            create_game(
+                connection,
+                GameRecord(
+                    id=game_id,
+                    track_id="arena",
+                    deal_id=identity + ":0",
+                    perm_idx=0,
+                    seat_map=seats,
+                ),
+            )
+            append_events(
+                connection,
+                game_id,
+                [created.model_dump(mode="json"), dealt.model_dump(mode="json")],
+            )
+            update_game_cache(
+                connection, game_id, GameCache(status="DEALT", started_at=created.ts)
+            )
+
+    def _settled(self, game_id: str, task: asyncio.Task[GameState]) -> None:
+        if not task.cancelled() and task.exception() is not None:
+            self.games[
+                game_id
+            ].error = "Arena execution paused; explicit control required"
+
+    def _game(self, game_id: str) -> _Game:
+        self._controller()
+        if game_id not in self.games:
+            raise RefereeError(404, "Arena game missing")
+        return self.games[game_id]
+
+    def _status(self, game_id: str) -> str:
+        game = self.games[game_id]
+        state = self.registry.game(game_id).engine.state
+        if state.status in _TERMINAL:
+            return "finished"
+        if game.stopped:
+            return "stopped"
+        if state.status == GameStatus.SUSPENDED:
+            return "paused"
+        status = "running"
+        if game.error is not None:
+            status = "error"
+        return status
+
+    def status(self, game_id: str | None = None) -> JsonObject:
+        """诚实报告真实模型调用与共享费用；未知支出返回 null。"""
+        self._controller()
+        if game_id is None:
+            game_id = self.current
+        cost: Decimal | None = Decimal(0)
+        calls, cap = 0, self.config.game_cap_usd
+        players, status, error = DEFAULT_PLAYERS, "idle", None
+        if game_id is not None:
+            game = self._game(game_id)
+            calls, cost, _reserved, cap = self.ledger.game(game_id)
+            players, status, error = game.players, self._status(game_id), game.error
+            if cost is None:
+                error = "Arena spending paused; trusted reconciliation required"
+        return {
+            "enabled": True,
+            "deepseek_configured": self.configured,
+            "model_id": self.config.model_id,
+            "active_game_id": game_id,
+            "status": status,
+            "players": list(players),
+            "calls": calls,
+            "cost_usd": _money(cost),
+            "reserved_usd": str(self.ledger.reserved),
+            "game_cap_usd": str(cap),
+            "total_cap_usd": str(self.config.total_cap_usd),
+            "spent_usd": _money(self.ledger.spent),
+            "error": error,
+        }
+
+    async def control(
+        self, game_id: str, action: Literal["pause", "resume", "stop"]
+    ) -> JsonObject:
+        """手停只保留真实 TurnSuspended 前缀并释放下一局，不伪造比赛胜负。"""
+        async with self.lock:
+            game = self._game(game_id)
+            if self._status(game_id) in ("finished", "stopped"):
+                raise RefereeError(409, "Arena game ended")
+            controller = self._controller()
+            if action == "resume":
+                if self._status(game_id) != "paused" or (
+                    "deepseek" in game.players and self.ledger.data.blocked
+                ):
+                    raise RefereeError(409, "Arena game cannot resume")
+                await controller.resume(game_id)
+                game.error = None
+            else:
+                await controller.suspend(game_id)
+                game.stopped = action == "stop"
+            return self.status(game_id)
+
+    async def live(self, game_id: str) -> JsonObject:
+        """seq 是最后已提交事实；同 seq 成本/状态可更新，timeline 不编造增长。"""
+        game = self._game(game_id)
+        async with game.live_lock:
+            state = self.registry.game(game_id).engine.state
+            snapshot = build_referee_view(
+                state,
+                budget=self.registry.active_budget(game_id),
+                agents={},
+                allow_unknown_budget=True,
+            )
+            if self.timeline is None:
+                raise RefereeError(503, "Arena timeline unavailable")
+            timeline = await self.timeline.read(game_id)
+            status = self.status(game_id)
+            thinking = None
+            if status["status"] == "running" and state.turn_open:
+                thinking = int(state.next_seat)
+            return {
+                "game_id": game_id,
+                "status": status["status"],
+                "state": _JSON.validate_python(snapshot),
+                "timeline": timeline,
+                "seq": state.events[-1].seq,
+                "calls": status["calls"],
+                "cost_usd": status["cost_usd"],
+                "error": status["error"],
+                "thinking_seat": thinking,
+            }
+
+    async def aclose(self) -> None:
+        """调用方已封门/排干并关闭 controller；失败不提前释放 ledger 所有权。"""
+        self.closing = True
+        await self.providers.aclose()
+        self.ledger.close()
+
+
+def _money(value: Decimal | None) -> str | None:
+    if value is None:
+        return None
+    return str(value)
+
+
+def _presentation(seat: Seat, kind: str) -> SeatPresentation:
+    return SeatPresentation(
+        seat=seat,
+        agent_id=f"arena-{int(seat)}-{kind}",
+        display_name=_LABELS[kind],
+        character="local",
+        voice="",
+    )
+
+
+def _created(
+    game_id: str, seats: dict[str, str], identity: str, ts: str
+) -> GameCreated:
+    return GameCreated.model_validate(
+        {
+            "game_id": game_id,
+            "seq": 0,
+            "ts": ts,
+            "game_clock_ms": 0,
+            "payload": {
+                "deal_id": identity + ":0",
+                "dealset_id": identity,
+                "perm_idx": 0,
+                "seat_map": seats,
+                "rules_version": "r1",
+                "rules_config": asdict(RulesConfig()),
+                "prompt_version": "v1",
+            },
+        }
+    )
+
+
+def _dealt(created: GameCreated, deal: Deal) -> Dealt:
+    return Dealt.model_validate(
+        {
+            "game_id": created.game_id,
+            "seq": 1,
+            "ts": created.ts,
+            "game_clock_ms": 0,
+            "payload": {
+                "hands": (
+                    tuple(sorted((*deal.hands[0], *deal.bottom))),
+                    *deal.hands[1:],
+                ),
+                "bottom": deal.bottom,
+                "landlord_seat": 0,
+            },
+        }
+    )

@@ -73,7 +73,7 @@ def check_facade():
         stack.enter_context(mock.patch.object(socket, "getaddrinfo", network))
         sys.addaudithook(audit)
         sdk = importlib.import_module("pkddz.agents.sdk")
-        assert len(sdk.__all__) == 5
+        assert len(sdk.__all__) == 7
     return counts
 
 
