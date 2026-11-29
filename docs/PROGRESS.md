@@ -72,3 +72,4 @@
 - 事项77：完成 Claude/Gemini/Bot 三位正式 AI 精绘立绘零代码热替换（全员 5 位正式立绘齐备），外置生产包待刷新 8427 预览。
 - 事项76 S2 已合入：叫抢地主双阶段离线驱动、DeepSeek bid-v1 接线、共享账本准入与 typed show compiler 落地，待 S3 前端 UI 与实盘联调
 - 事项73已合入：Director HTTP 支持动态及重启后持久化 Arena 对局读取、时间轴与覆盖编辑
+- 事项83已合入：DeepSeek 精确整型零 safety_tokens 兼容、共享锁内保守全额核销 API 与前端安全锁提示入口落地
