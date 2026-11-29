@@ -47,7 +47,8 @@ function Heading() {
 }
 function ArenaHome({ api }: { api?: ArenaApi }) {
   const { snapshot, controller } = useArena(api);
-  const { view, playback } = usePlayback(snapshot.live?.timeline ?? null);
+  const { view, playback } = usePlayback(snapshot.live?.timeline ?? null,
+    controller.createdGameId);
   const connected = snapshot.connection === "ready" && !snapshot.error;
   const hud = useHud(view, snapshot.live, { connected });
   const audible = connected && !snapshot.live?.error

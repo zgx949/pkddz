@@ -3,12 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Timeline } from "../shared/types";
 import { ArenaPlayback } from "./playback";
 
-export function usePlayback(timeline: Timeline | null) {
+export function usePlayback(
+  timeline: Timeline | null, createdGameId: string | null = null,
+) {
   const [playback] = useState(() => new ArenaPlayback());
   const view = useSyncExternalStore(playback.subscribe, playback.getSnapshot);
   useEffect(() => {
-    playback.accept(timeline);
-  }, [playback, timeline]);
+    playback.accept(timeline, { fromStart: timeline?.game_id === createdGameId });
+  }, [playback, timeline, createdGameId]);
   useEffect(() => {
     let handle = 0;
     function frame() {

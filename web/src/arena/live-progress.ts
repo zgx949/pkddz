@@ -29,23 +29,42 @@ function latestStart(timeline: Timeline): number {
       .map((clip) => clip.start_ms),
   );
 }
+function openingEnd(timeline: Timeline): number {
+  const deal = timeline.clips.find((clip) => clip.track === "overlay"
+    && clip.payload.status === "DEALT" && clip.start_ms === 0
+    && clip.duration_ms > 0);
+  return deal?.duration_ms ?? 0;
+}
 export class LiveProgress {
   private seen = new Set<string>();
   private floor = -1;
   private active: number | null = null;
   private time = 0;
-  reset(timeline: Timeline | null): void {
+  private openingEnd = 0;
+  reset(timeline: Timeline | null, options: { fromStart?: boolean } = {}): void {
     this.seen.clear();
     this.active = null;
     this.time = 0;
     this.floor = -1;
+    this.openingEnd = 0;
     if (!timeline) return;
+    if (options.fromStart) {
+      this.openingEnd = openingEnd(timeline);
+      return;
+    }
     const actions = cues(timeline);
     // Initial attachment shows the latest action rather than replaying past games.
     this.floor = Math.max(...timeline.clips.map((clip) => clip.event_seq));
     if (actions.length)
       this.floor = Math.max(...actions.map((clip) => clip.event_seq)) - 1;
   }
+  /** Revisions may shorten a real opening, never extend or reopen it. */
+  opening(timeline: Timeline): number {
+    this.openingEnd = Math.min(this.openingEnd, openingEnd(timeline));
+    if (this.time >= this.openingEnd) this.openingEnd = 0;
+    return this.openingEnd;
+  }
+  clearOpening(): void { this.openingEnd = 0; }
   private pending(timeline: Timeline): Clip[] {
     return cues(timeline).filter(
       (clip) => clip.event_seq > this.floor && !this.seen.has(cueKey(clip)),
@@ -74,6 +93,7 @@ export class LiveProgress {
   }
   position(timeline: Timeline): number {
     const time = Math.min(this.time, timeline.duration_ms);
+    if (time < this.opening(timeline)) return time;
     const next = this.pending(timeline)[0];
     if (!next) return Math.max(time, latestStart(timeline));
     const current = cues(timeline).filter((clip) => clip.event_seq === this.active);
@@ -87,6 +107,8 @@ export class LiveProgress {
   }
   /** A frame may speed through dead time but cannot jump over an unseen cue. */
   advance(timeline: Timeline, from: number, target: number): number {
+    const end = this.opening(timeline);
+    if (from < end) return Math.min(target, end);
     const next = this.pending(timeline).find(
       (clip) => clip.start_ms > from && clip.start_ms <= target,
     );

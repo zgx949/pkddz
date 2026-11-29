@@ -29,6 +29,7 @@ export class ArenaPlayback {
     seekCommandId: 0,
   };
   private synchronizedAudio = false;
+  private enteredGames = new Set<string>();
   private listeners = new Set<() => void>();
   private updatedAt = 0;
   constructor(private now: () => number = () => performance.now()) {}
@@ -49,25 +50,30 @@ export class ArenaPlayback {
     this.snapshot = next;
     this.listeners.forEach((listener) => listener());
   }
-  accept = (timeline: Timeline | null): void => {
+  accept = (timeline: Timeline | null, options: { fromStart?: boolean } = {}): void => {
     const current = this.snapshot;
     if (timeline === current.timeline) return;
     if (timeline === null || timeline.game_id !== current.timeline?.game_id) {
-      this.progress.reset(timeline);
+      const fromStart = options.fromStart === true && timeline !== null
+        && !this.enteredGames.has(timeline.game_id);
+      if (timeline) this.enteredGames.add(timeline.game_id);
+      this.progress.reset(timeline, { fromStart });
       this.draw({ timeline, state: null, time: 0, mode: "live", playing: true });
-      if (timeline) this.followPosition();
+      if (timeline && !fromStart) this.followPosition();
       return;
     }
     let time = Math.min(current.time, timeline.duration_ms);
     if (current.mode === "live" && !this.synchronizedAudio)
       time = this.progress.position(timeline);
     // A read must not discard the fraction since the last audible frame.
-    const preserveClock = this.synchronizedAudio && current.playing
+    const fixedRate = this.synchronizedAudio || this.progress.opening(timeline) > 0;
+    const preserveClock = fixedRate && current.playing
       && time === current.time && time < (current.timeline?.duration_ms ?? 0)
       && timeline.rev === current.timeline?.rev;
     this.draw({ timeline, time }, { preserveClock });
   };
   follow = (): void => {
+    this.progress.clearOpening();
     this.followPosition(this.snapshot.seekCommandId + 1);
   };
   private followPosition(seekCommandId = this.snapshot.seekCommandId): void {
@@ -78,6 +84,7 @@ export class ArenaPlayback {
   }
   seek = (time: number): void => {
     if (!Number.isFinite(time)) return;
+    this.progress.clearOpening();
     const duration = this.snapshot.timeline?.duration_ms ?? 0;
     this.progress.dismiss(this.snapshot.timeline);
     this.draw({
@@ -87,7 +94,10 @@ export class ArenaPlayback {
       seekCommandId: this.snapshot.seekCommandId + 1,
     });
   };
-  toggle = (): void => this.draw({ mode: "replay", playing: !this.snapshot.playing });
+  toggle = (): void => {
+    this.progress.clearOpening();
+    this.draw({ mode: "replay", playing: !this.snapshot.playing });
+  };
   speed = (rate: number): void => {
     if ([0.5, 1, 2, 4].includes(rate)) this.draw({ rate });
   };
@@ -98,7 +108,8 @@ export class ArenaPlayback {
     this.draw({});
   };
   private effectiveRate(state: ArenaPlaybackState): number {
-    if (state.mode === "live" && state.timeline && !this.synchronizedAudio)
+    if (state.mode === "live" && state.timeline && !this.synchronizedAudio
+      && this.progress.opening(state.timeline) === 0)
       return this.progress.speed(state.timeline, state.rate);
     return state.rate;
   }

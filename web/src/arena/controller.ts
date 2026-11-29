@@ -50,11 +50,13 @@ export class ArenaController {
   private failures = 0;
   private uncertain: UncertainWrite | null = null;
   private rejectedNotice = "";
+  private createdGame: string | null = null;
   constructor(
     private api: ArenaApi,
     private clock = browserPollClock,
   ) {}
   getSnapshot = (): ArenaSnapshot => this.snapshot;
+  get createdGameId(): string | null { return this.createdGame; }
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
@@ -79,6 +81,7 @@ export class ArenaController {
   };
   stop = (): void => {
     this.active = false;
+    this.createdGame = null;
     this.cancel();
   };
   reconnect = (): void => {
@@ -91,6 +94,7 @@ export class ArenaController {
   /** Watching another session requires an explicit action, never an implicit jump. */
   watch = (): void => {
     if (this.snapshot.busy) return;
+    this.createdGame = null;
     this.cancel();
     this.patch({ game: this.snapshot.status?.active_game_id ?? null, live: null });
     if (this.active) void this.poll(this.generation);
@@ -172,6 +176,7 @@ export class ArenaController {
     action: Control | "create",
   ): Promise<void> {
     if (!this.active || this.snapshot.busy) return;
+    if (action === "create" || action === "stop") this.createdGame = null;
     this.cancel();
     const generation = this.generation;
     const pending = new AbortController();
@@ -218,6 +223,7 @@ export class ArenaController {
       throw new ArenaError("新局结果尚未确认，请核对服务");
     const update: Partial<ArenaSnapshot> = { status, connection: "ready" };
     if (action === "create") {
+      this.createdGame = status.active_game_id;
       update.game = status.active_game_id;
       update.live = null;
     } else if (this.snapshot.live)
