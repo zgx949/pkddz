@@ -73,3 +73,4 @@
 - 事项76 S2 已合入：叫抢地主双阶段离线驱动、DeepSeek bid-v1 接线、共享账本准入与 typed show compiler 落地，待 S3 前端 UI 与实盘联调
 - 事项73已合入：Director HTTP 支持动态及重启后持久化 Arena 对局读取、时间轴与覆盖编辑
 - 事项83已合入：DeepSeek 精确整型零 safety_tokens 兼容、共享锁内保守全额核销 API 与前端安全锁提示入口落地
+- 事项86 S3 已合入：欢乐叫抢地主前端 UI、双阶段时间轴/物理席投影、四短语本地语音与 Wire/Schema 增量落地（/?mode=happy-call-rob）
