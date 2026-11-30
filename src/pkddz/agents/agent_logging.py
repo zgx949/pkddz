@@ -41,6 +41,7 @@ class AuditConfig:
     timestamp: Callable[[], str]
     secrets: tuple[str, ...] = ()
     sink: AuditSink | None = None
+    on_failure: Callable[[], None] | None = None
 
     def __post_init__(self) -> None:
         """缺少已确认价格时在任何供应商调用前拒绝启动。"""
@@ -87,6 +88,14 @@ class CallAudit:
 
     def append(self, turn_id: int, record: AttemptRecord) -> None:
         """先保留待审计事实，再查证/写入；写入后异常可核验恢复且不二计。"""
+        try:
+            self._append(turn_id, record)
+        except BaseException:
+            if self.config.on_failure is not None:
+                self.config.on_failure()
+            raise
+
+    def _append(self, turn_id: int, record: AttemptRecord) -> None:
         attempt = record.request.attempt_id
         if attempt in self._completed:
             return

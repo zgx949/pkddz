@@ -225,7 +225,12 @@ class ConfiguredProviders:
             price = _price(self.config)
             provider = self._deepseek(identity, price)
         audit = AuditConfig(
-            runtime.database.connection, identity, price, self.utc, self._secrets()
+            runtime.database.connection,
+            identity,
+            price,
+            self.utc,
+            self._secrets(),
+            on_failure=self.ledger.uncertain,
         )
         return BaseAgent(
             provider, boundary, audit, self._settings(runtime, seat, rules)

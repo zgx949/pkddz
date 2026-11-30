@@ -23,7 +23,8 @@ export function ShowmatchInfo({ snapshot, controller }: {
   const blocked = config?.spending_blocked || live?.spending_blocked
     || config?.spent_usd === null || live?.spent_usd === null;
   let message = snapshot.error;
-  if (snapshot.connection === "failed") message = "叫抢服务连接失败，请点击重新核对连接";
+  if (snapshot.controlError) message = snapshot.controlError;
+  else if (snapshot.connection === "failed") message = "叫抢服务连接失败，请点击重新核对连接";
   else if (blocked) message = "共享账本待核销，请点击下方按钮停止挂起对局并解封，然后开始新一局";
   else if (message.includes("Showmatch"))
     message = "本场已异常中止，请停止本场后开始新一局；若连接中断可重新核对连接";

@@ -242,9 +242,19 @@ export class ArenaController {
   reconcile = (): Promise<void> =>
     this.write((signal) => this.api.reconcile(signal), "reconcile");
   saveBudget = async (input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus> => {
-    const status = await this.api.budget(input, signal);
-    if (this.active) this.patch({ status });
-    return status;
+    if (this.snapshot.busy) throw new Error("当前操作尚未完成，请稍后保存预算");
+    this.cancel();
+    const generation = this.generation;
+    this.patch({ busy: true });
+    try {
+      const status = await this.api.budget(input, signal);
+      if (this.current(generation)) this.patch({ status });
+      return status;
+    } finally {
+      if (this.current(generation)) {
+        this.patch({ busy: false }); void this.poll(generation);
+      }
+    }
   };
   control = (action: Control): Promise<void> => {
     const game = this.snapshot.game;

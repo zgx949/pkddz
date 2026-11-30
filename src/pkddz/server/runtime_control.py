@@ -106,6 +106,10 @@ class RuntimeController:
         driver = self._drivers.get(game_id)
         if driver is None or driver.is_active():
             return False
+        if driver.task is None or driver.task.cancelled():
+            return False
+        if driver.task.exception() is not None:
+            return False
         agent = driver.suspension_owner()
         return agent is not None and agent.suspension_error is not None
 

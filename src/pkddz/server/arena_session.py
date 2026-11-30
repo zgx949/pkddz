@@ -30,7 +30,7 @@ from pkddz.server.arena_config import (
     provider_factory,
     read_credential,
 )
-from pkddz.server.arena_cost import ArenaLedger
+from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
 from pkddz.server.arena_show import arena_presentations
@@ -196,13 +196,13 @@ class ArenaSession:
             self.controller.provider_exhausted(game_id)
         )
         if not self.ledger.data.blocked and (
-            exhausted or (failed and bool(self.ledger.conservative(game_id)))
+            exhausted
+            or (failed and isinstance(task.exception(), ArenaBudgetExhaustedError))
         ):
             game.stopped = True
             game.error = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
         elif failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
             game.error = "Arena execution paused; explicit control required"
-        # 初次 start 失败没有开放回合，不能伪造暂停；保留真实历史并撤销未获 201 的准入。
         if (
             state.status == GameStatus.DEALT
             and self.current == game_id

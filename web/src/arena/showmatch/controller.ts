@@ -15,6 +15,7 @@ export interface ShowmatchSnapshot {
   busy: boolean;
   uncertain: boolean;
   error: string;
+  controlError?: string;
 }
 const CLOCK: PollClock = {
   later: (callback, delay) => setTimeout(callback, delay),
@@ -74,13 +75,16 @@ export class ShowmatchController {
     this.patch({ service, game, uncertain });
     const config = await this.api.config(signal);
     if (!this.current(generation)) return;
-    this.patch({ config });
+    let controlError = "";
+    if (config.spending_blocked || config.spent_usd === null)
+      controlError = this.snapshot.controlError ?? "";
+    this.patch({ config, controlError });
     if (game) {
       const incoming = await this.api.live(game, signal);
       if (!this.current(generation)) return;
       this.patch({ live: this.facts.accept(incoming, this.snapshot.live) });
     }
-    let error = this.snapshot.live?.error ?? "";
+    let error = controlError || this.snapshot.live?.error || "";
     if (uncertain) error = "操作结果待核对，请勿重复开始";
     this.patch({ connection: "ready", error });
   }
@@ -89,8 +93,9 @@ export class ShowmatchController {
     if (this.uncertainAction === "create")
       return status.game_id !== this.uncertainGame;
     const expected = { pause: "paused", resume: "running", stop: "stopped" };
-    return status.game_id === this.uncertainGame
-      && status.status === expected[this.uncertainAction];
+    if (status.game_id !== this.uncertainGame) return false;
+    return status.status === expected[this.uncertainAction]
+      || ["running", "paused", "error", "finished", "stopped"].includes(status.status);
   }
   private async poll(): Promise<void> {
     if (!this.active) return;
@@ -120,7 +125,7 @@ export class ShowmatchController {
     const generation = this.generation;
     const pending = new AbortController();
     this.pending = pending;
-    this.patch({ busy: true, error: "" });
+    this.patch({ busy: true, error: "", controlError: "" });
     try {
       const result = await this.deadline(operation, pending);
       if (this.current(generation)) this.written(result, action);
@@ -159,9 +164,19 @@ export class ShowmatchController {
   create = (input: ShowmatchCreate) =>
     this.write((signal) => this.api.create(input, signal), "create");
   saveBudget = async (input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus> => {
-    const config = await this.api.budget(input, signal);
-    if (this.active) this.patch({ config });
-    return config;
+    if (this.snapshot.busy) throw new Error("当前操作尚未完成，请稍后保存预算");
+    this.cancel();
+    const generation = this.generation;
+    this.patch({ busy: true });
+    try {
+      const config = await this.api.budget(input, signal);
+      if (this.current(generation)) this.patch({ config });
+      return config;
+    } finally {
+      if (this.current(generation)) {
+        this.patch({ busy: false }); void this.poll();
+      }
+    }
   };
   reconcile = async (): Promise<void> => {
     if (!this.active || this.snapshot.busy || this.snapshot.uncertain) return;
@@ -170,7 +185,8 @@ export class ShowmatchController {
     const request = new AbortController();
     this.pending = request;
     const timer = this.clock.later(() => request.abort(), 10000);
-    this.patch({ busy: true, error: "" });
+    let phase = "stop";
+    this.patch({ busy: true, error: "", controlError: "" });
     try {
       const active = this.snapshot.service?.active;
       if (active && ["running", "paused", "error"].includes(active.status)) {
@@ -178,12 +194,11 @@ export class ShowmatchController {
         if (!this.current(generation)) return;
         this.patch({ service: { enabled: true, active: stopped } });
       }
+      phase = "reconcile";
       const config = await this.api.reconcile(request.signal);
       if (this.current(generation)) this.patch({ config, error: "" });
     } catch {
-      if (this.current(generation)) this.patch({
-        error: "解封尚未完成，请核对连接并重试；当前请求须停止后才能核销",
-      });
+      if (this.current(generation)) this.recoveryFailed(phase);
     } finally {
       this.clock.clear(timer);
       if (this.current(generation)) {
@@ -191,6 +206,11 @@ export class ShowmatchController {
       }
     }
   };
+  private recoveryFailed(phase: string): void {
+    let error = "解封尚未完成：停止本场失败，请核对连接并重试停止";
+    if (phase === "reconcile") error = "解封尚未完成：账本核销失败，请核对连接后重试解封";
+    this.patch({ error, controlError: error });
+  }
   control = (action: Control) => {
     const game = this.snapshot.game;
     if (!game || this.snapshot.live?.status === "history_readonly")

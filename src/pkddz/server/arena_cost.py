@@ -24,6 +24,10 @@ class ArenaBudgetError(RuntimeError):
     """费用不足、账本不完整或持久化失败；绝不可自动重发付费请求。"""
 
 
+class ArenaBudgetExhaustedError(ArenaBudgetError):
+    """已有发送预留后的额度不足；不包含账本身份、持久化或审计故障。"""
+
+
 class _Game(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     cap: Amount
@@ -211,7 +215,9 @@ class ArenaLedger:
             _sum((_committed(game), amount)) > game.cap
             or _sum((self.committed, amount)) > self.config.total_cap_usd
         ):
-            raise ArenaBudgetError("Arena budget exhausted before request")
+            if game.calls == 0:
+                raise ArenaBudgetError("Arena budget exhausted before request")
+            raise ArenaBudgetExhaustedError("Arena budget exhausted before request")
         game.reservations[attempt] = amount
         game.calls += 1
         self._save()
