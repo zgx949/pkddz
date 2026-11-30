@@ -181,8 +181,6 @@ class ArenaLedger:
 
     def uncertain(self) -> None:
         """未知、取消、超时、HTTP失败保留原预留并持久化全局阻断。"""
-        if not self.limit_enabled:
-            return
         self.data.blocked = True
         self._save()
 
