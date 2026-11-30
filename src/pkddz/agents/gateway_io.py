@@ -9,7 +9,6 @@ from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import SDKError
 
 CLOSE_SECONDS = 1.0
-_SIGNAL_DEPTH = 32
 
 
 @dataclass
@@ -27,7 +26,8 @@ def system_signal(error: Exception) -> BaseException | None:
     """普通 finally 故障不能吞掉其正在传播的取消或系统退出信号。"""
     current: BaseException | None = error
     seen: set[int] = set()
-    while current is not None and len(seen) < _SIGNAL_DEPTH:
+    # 有限链必须完整保留信号；只在节点重复时终止，不能按深度静默丢信号。
+    while current is not None:
         if id(current) in seen:
             break
         seen.add(id(current))

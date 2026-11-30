@@ -326,3 +326,27 @@ google-genai 未知 MediaModality 的合成测试警告，无凭据。前端旧 
 
 提交后的完整 SHA/tree/clean 收据由同目录 `delivery.json` 和交付消息给出；修复仍待
 原独审定向复核，不申请或占用 main/8427 租约。
+
+## f932 定向复核后 F1-N1 最小追加（task_46e45d6466ed）
+
+本轮从 clean `f932de0fc98a58015bcfa5cc2695a1ede75ba6bf` /
+tree `8fb3dd32a4169b3e6adea7031ed81277924072d4` 普通追加，不 reset/amend。
+先以原审脚本字节一致副本复现：31 层三协议六绿、32 层三协议六红；直接调用
+1/8/31 层六绿、40 层两红，共 12 绿 / 8 红。这是深信号链残留，不是原 F1-F3 回退。
+
+产品唯一改动为 `gateway_io.py`：删除 32 节点阈值，保留既有节点身份集合检测。
+有限 `__context__` 链完整遍历，遇信号仍返回原信号；遇重复节点即终止。
+公开错误脱敏、异常链清除、真实取消、关闭上界及绑定隔离逻辑均未改。
+新增 34 个表驱动回归追加到既有新网关边界测试文件，覆盖 32/4096 层信号、
+CancelledError、带信号循环、无信号深链/循环，以及三协议响应 hook 失败不执行工具。
+
+修后原审三协议及全部邻界 **83 绿**，包括原 20 个信号输入；原三脚本 **123 绿**；
+既有 70 边界加新 34 项为 **104 绿**；代码规则/分层 **42 绿**。
+ruff check、format --check（593 文件）、mypy src（214 源文件）通过。
+本轮不重跑无关全仓、前端或浏览器，不新增真实调用，不读真凭据或生产账本。
+
+相对 f932 精确净差仅本报告追加、`src/pkddz/agents/gateway_io.py` 和
+`tests/agents/test_gateway_response_boundary.py`，全部仍在 dc→f932 原八路径内；
+其余已放行 F1-F3 blob、此前报告及测试前缀、原审脚本/探针/日志/hash 均保留不改。
+本轮仓外完整报告、前红后绿日志/命令/hash、逐路径保护及完整 SHA/tree/clean 收据在
+`/tmp/pkddz-item96-signal-46e45d64/report.md` 和 `delivery.json`，待原审极小定向复核。

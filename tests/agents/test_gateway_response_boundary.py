@@ -209,3 +209,83 @@ async def test_cancel_during_fault_cleanup_drops_the_original_secret_context(pro
         assert stream.closes == 1 and len(adapter.requests) == 1
     finally:
         await adapter.provider.aclose()
+
+
+def _context_chain(leaf, depth):
+    current = leaf
+    for _index in range(depth):
+        outer = RuntimeError("masked " + KEY)
+        outer.__context__ = current
+        current = outer
+    return current
+
+
+@pytest.mark.parametrize(
+    "signal", [KeyboardInterrupt, SystemExit, asyncio.CancelledError]
+)
+@pytest.mark.parametrize("depth", [32, 4096])
+@pytest.mark.parametrize("cycle", [False, True])
+async def test_deep_context_preserves_exact_signal_even_with_cycle(
+    signal, depth, cycle
+):
+    leaf = signal("system signal")
+    root = _context_chain(leaf, depth)
+    if cycle:
+        leaf.__context__ = root
+
+    async def operation():
+        raise root
+
+    with pytest.raises(signal) as caught:
+        await gateway_io.public_boundary(operation())
+    assert caught.value is leaf
+    assert_private(caught.value)
+
+
+@pytest.mark.parametrize("depth", [1, 4096])
+@pytest.mark.parametrize("cycle", [False, True])
+async def test_deep_ordinary_context_is_fixed_private_error_and_cycle_terminates(
+    depth, cycle
+):
+    leaf = RuntimeError("private " + KEY)
+    root = _context_chain(leaf, depth)
+    if cycle:
+        leaf.__context__ = root
+
+    async def operation():
+        raise root
+
+    with pytest.raises(SDKError) as caught:
+        await gateway_io.public_boundary(operation())
+    assert_private(caught.value)
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+@pytest.mark.parametrize("signal", [None, KeyboardInterrupt, SystemExit])
+@pytest.mark.parametrize("cycle", [False, True])
+async def test_native_response_hook_deep_or_cyclic_failure_never_completes_tools(
+    protocol, signal, cycle
+):
+    adapter = GatewayAdapter(protocol)
+    stream = BoundaryStream(native_bytes(protocol))
+    bind_stream(adapter, stream)
+    leaf = RuntimeError("private " + KEY)
+    expected = SDKError
+    if signal is not None:
+        leaf = signal("system signal")
+        expected = signal
+    root = _context_chain(leaf, 4096)
+    if cycle:
+        leaf.__context__ = root
+
+    async def poison(_response):
+        raise root
+
+    adapter.http.client.event_hooks["response"].append(poison)
+    try:
+        with pytest.raises(expected) as caught:
+            await adapter.provider.complete(adapter.request())
+        assert_private(caught.value)
+        assert len(adapter.requests) == 1 and stream.closes == 1
+    finally:
+        await adapter.provider.aclose()
