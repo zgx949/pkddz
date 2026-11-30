@@ -1,8 +1,8 @@
 /** Only four build-bound local WAVs may enter the additional byte loader. */
-import call from "./assets/bid-call.wav?url";
-import noCall from "./assets/bid-no-call.wav?url";
-import rob from "./assets/bid-rob.wav?url";
-import noRob from "./assets/bid-no-rob.wav?url";
+import call from "./assets/bid-call.wav?inline";
+import noCall from "./assets/bid-no-call.wav?inline";
+import rob from "./assets/bid-rob.wav?inline";
+import noRob from "./assets/bid-no-rob.wav?inline";
 import { readLocalAudio } from "./media";
 const ASSETS: Readonly<Record<string, string>> = Object.freeze({
   "bid:call": call, "bid:no_call": noCall, "bid:rob": rob, "bid:no_rob": noRob,
@@ -36,42 +36,22 @@ export function validBidWave(bytes: ArrayBuffer): boolean {
   return format && offset === bytes.byteLength && data > 0
     && data % 2 === 0 && data / 48000 <= .58;
 }
-async function boundedBytes(response: Response, signal: AbortSignal) {
-  if (!response.ok || response.redirected || !response.body)
-    throw new Error("Bid audio unavailable");
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const cancel = () => { void reader.cancel(); };
-  signal.addEventListener("abort", cancel, { once: true });
-  try {
-    while (true) {
-      const item = await reader.read();
-      if (signal.aborted) throw new Error("Bid audio cancelled");
-      if (item.done) break;
-      size += item.value.byteLength;
-      if (size > MAX_BYTES) throw new Error("Bid audio oversized");
-      chunks.push(item.value);
-    }
-  } finally {
-    await reader.cancel(); reader.releaseLock();
-    signal.removeEventListener("abort", cancel);
-  }
-  const output = new Uint8Array(size);
-  let offset = 0;
-  chunks.forEach((chunk) => { output.set(chunk, offset); offset += chunk.byteLength; });
-  return output.buffer;
+function inlineBytes(binding: string): ArrayBuffer {
+  const prefix = /^data:audio\/(?:wav|x-wav|wave);base64,/.exec(binding);
+  if (!prefix) throw new Error("Bid asset binding rejected");
+  const encoded = binding.slice(prefix[0].length);
+  if (encoded.length > Math.ceil(MAX_BYTES / 3) * 4)
+    throw new Error("Bid audio oversized");
+  const binary = atob(encoded);
+  if (binary.length > MAX_BYTES) throw new Error("Bid audio oversized");
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0)).buffer;
 }
 export async function readShowmatchAudio(path: string,
   signal: AbortSignal): Promise<ArrayBuffer> {
   if (!Object.hasOwn(ASSETS, path)) return readLocalAudio(path, signal);
   if (signal.aborted) throw new Error("Bid audio cancelled");
-  const url = new URL(ASSETS[path]!, location.origin);
-  if (url.origin !== location.origin || url.search || url.hash || url.username)
-    throw new Error("Bid asset binding rejected");
-  const response = await fetch(url.pathname, { signal, mode: "same-origin",
-    credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
-  const bytes = await boundedBytes(response, signal);
+  const bytes = inlineBytes(ASSETS[path]!);
+  if (signal.aborted) throw new Error("Bid audio cancelled");
   if (!validBidWave(bytes)) throw new Error("Bid WAV rejected");
   return bytes;
 }
