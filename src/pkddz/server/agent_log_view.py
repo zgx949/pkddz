@@ -5,7 +5,15 @@ from datetime import UTC, datetime
 
 from pydantic import JsonValue, TypeAdapter
 
-from pkddz.store import REDACTED, JsonObject, LlmCall, redact, redact_dialogue
+from pkddz.store import (
+    REDACTED,
+    JsonObject,
+    LlmCall,
+    StoreError,
+    redact,
+    redact_dialogue,
+    showmatch_audit,
+)
 
 _JSON = TypeAdapter(JsonValue)
 _VIEW_LIMIT = 262144
@@ -55,17 +63,25 @@ def call_entry(call: LlmCall, identifier: int, seq: int, phase: str) -> JsonObje
     }
     if _unknown_usage(call, response, accounting):
         entry.update(input_tokens=None, output_tokens=None, cost_usd=None)
-    if accounting.get("reason") == "unpriced_gateway" and isinstance(
-        response.get("usage"), dict
-    ):
-        entry.update(
-            input_tokens=call.input_tokens,
-            output_tokens=call.output_tokens,
-            cost_usd=None,
-        )
+    if accounting.get("reason") == "unpriced_gateway":
+        _unpriced_counts(entry, call, response)
     if phase == "bid":
         entry.update(physical_seat=call.seat, decision_id=call.turn_id)
     return entry
+
+
+def _unpriced_counts(entry: JsonObject, call: LlmCall, response: JsonObject) -> None:
+    entry.update(input_tokens=None, output_tokens=None, cost_usd=None)
+    if not isinstance(response.get("usage"), dict):
+        return
+    # 与持久审计共用 canonical 校验；SQL 分配的 id 不是新审计输入的一部分。
+    candidate = call.model_copy(update={"id": None})
+    try:
+        checked = showmatch_audit.validate_audit_call(candidate)
+    except StoreError:
+        return
+    if checked == candidate:
+        entry.update(input_tokens=call.input_tokens, output_tokens=call.output_tokens)
 
 
 def _unknown_usage(call: LlmCall, response: JsonObject, accounting: JsonObject) -> bool:

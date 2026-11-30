@@ -224,3 +224,105 @@ main/8427 写窗口。
 - `web/src/shared/contract-samples.ts`
 - `web/src/shared/contracts.schema.json`
 - `web/src/shared/types.ts`
+
+## dc772250 独审后的最小追加修复（task_a55d5b857127）
+
+修复父提交为 `dc7722501bcb639fba64fc7dfa55831bf163bb76`，其 tree 为
+`2cbb4d63a6acdffc9987c66f0b0fcea6647033fa`；开始时原作者分支 clean。
+本轮普通追加提交，不 reset/amend，不吸收浮动 main。本报告此前内容保留为原前缀。
+
+原独审材料在 `/tmp/pkddz-item96-review-task036405e7`，报告、receipt、三份
+脚本及日志未改。先以原脚本的字节一致副本，在原精确提交复现：协议矩阵
+94 绿 / 9 红，导演坏 usage 3 红；追加 17 个对照全部通过。
+自身复现与后续脱敏证据放在 `/tmp/pkddz-item96-fix-a55d5b`，不包含凭据文件。
+该目录的 `original-hashes.json` 保存全部原材料 SHA-256，最终保护收据再核对。
+
+### F1：普通异常和真实取消
+
+- 新增网关专属 `gateway_io.py`，普通本地异常进入固定公开错误边界；离开
+  except 后再抛出，并清除 cause/context，底层异常正文不进入公开错误或日志。
+  保持两段发送门拒绝、可信实际网络故障、固定 HTTP 状态分类；不新增重试。
+- 原始响应迭代在可取消的独立等待中执行。真实 task.cancel 后，即使流 finally
+  或 close 抛 RuntimeError/ReadTimeout，调用仍以 CancelledError 结束；清理失败
+  不返回可执行工具。被 finally 覆盖的取消、KeyboardInterrupt/SystemExit 也不吞掉。
+- 每次显式关闭最多等待 1 秒，取消排干再最多 1 秒；关闭幂等。原始迭代取消
+  排干最多 1 秒，迭代器和原流分别有上述关闭上界。若操作仍未排干，此绑定隔离，
+  后续 complete 在任何新 HTTP 前拒绝；迟到异常由有限观察者取走，不向事件循环
+  日志回显。不会自动重试、重建绑定或把清理失败解释为工具成功。
+- `gateway_io.py` 唯一 BLE001 行内例外用于执行本次明确要求的“所有本地普通
+  异常”脱密边界；没有放宽共享 SDK 或其它异常处理。系统信号不被当普通错误吞掉。
+
+### F2：捕获与 JSON 前的真实流限额
+
+- 新增网关专属 `gateway_stream.py`，只在显式网关 protect 时包装已有 transport
+  的 inner，仍处于原两段发送门之内。共享 `sdk_capture.py`、`sdk_transport.py`、
+  官方默认适配器和默认 HTTP 行为保持原 blob。
+- 固定每个响应 **1,048,576 字节（1 MiB）**上限，覆盖短工具调用及签名/usage
+  信封所需空间。累计实际 chunk 字节，超过上限的 chunk 不交付任意 response
+  hook、无界 capture.aread 或 JSON；不信任 Content-Length。达到上限仍可成功。
+- 仅网关请求协商 `Accept-Encoding: identity`，拒绝未协商压缩，避免解压扩大绕过
+  字节限额。对测试/自定义 transport 已缓冲的响应另行做同一上限检查；真实流仍
+  在读取过程中执行限额，不是只在缓冲之后检查。
+- 超限/压缩拒绝返回无工具、无 usage 的无效响应；异常流或关闭失败则固定安全
+  错误，均不执行工具。普通关闭与取消也覆盖超限路径。
+
+### F3：导演仅恢复可靠 token
+
+- 仅精确 `reason=unpriced_gateway` 分支清空兼容 SQL 费用标量并谨慎恢复计数。
+  复用公开 canonical `showmatch_audit.validate_audit_call`，忽略数据库分配的 id，
+  要求完整未定价见证、严格非 bool 整数 usage、缓存范围及 SQL 列一致，且验证
+  副本与原记录一致，才显示真实 input/output token。
+- 空/缺失/bool/浮点/负数/矛盾/cache 越界或伪 priced 数据一律 token=null、
+  cost=null；合法 SQL 持久 id、bid/play 和正常 usage 仍显示真实 token、未知费用。
+  旧 priced 和原 unknown 投影保持原行为，存储/预算 A/费用契约未改。
+
+### 追加路径、验证和保护
+
+本轮相对 dc772250 的净路径仅以下八项：
+
+- `src/pkddz/agents/gateway_http.py`
+- `src/pkddz/agents/gateway_io.py`（新增网关叶）
+- `src/pkddz/agents/gateway_stream.py`（新增网关叶）
+- `src/pkddz/server/agent_log_view.py`
+- `tests/agents/gateway_boundary_support.py`（新增合成 fixture）
+- `tests/agents/test_gateway_response_boundary.py`（新增回归）
+- `tests/server/test_gateway_director_usage.py`（新增回归）
+- `docs/reports/item96-sub2api.md`（仅追加本节）
+
+原同输入修后 123 绿（103 协议矩阵 + 3 导演坏 usage + 17 追加对照）。新增
+70 项回归覆盖三协议请求/响应 hook、读取/finally/关闭故障的合成 Key 脱敏，
+真实 task.cancel（含读取错误后关闭期间取消），可信读取超时，chunked/无长度/
+谎长度、精确限额、预缓冲超限、
+未协商压缩、顽固清理隔离与迟到异常，以及导演正常和坏 usage。无额外真实请求。
+所有 Python 运行采用独占 fixture/临时目录及原审计 socket guard，禁止上游和 8427。
+
+原候选 67 路径中，除上述两处产品源文件及本报告外，其余 64 个 blob 保持不变；
+其它全部既有 tracked 文件也与 dc772250 相同。冻结 wire/工具/竞叫事实事件、
+DeepSeek、预算 A、观众 OS 隔离、95 导演原始资料、音画/BGM2MP3/12 内联 WAV/
+Seed3 均未改。本轮不读真凭据、不访问上游/8427/生产账本、不改 main/PROGRESS、
+不部署、不另起 worker；真实兼容探针总额仍为原来的 6/6，未新增整局实盘验证。
+
+分层验证：agents/store **2377 绿、3 个 live 默认跳过**；server 全量扩展批次
+**1001 绿**，最终代码另经预算/选席/导演定向 server **37 绿**；新增边界 **70 绿**；
+代码规则及分层 **42 绿**；全仓 ruff check、
+format --check、mypy（214 源文件）和 git diff --check 通过。agents 仅有既有
+google-genai 未知 MediaModality 的合成测试警告，无凭据。前端旧 showmatch 协议
+兼容及导演 **11 绿**，gen:types --check 确认三个生成物未变；本轮没有前端产品修改。
+
+可追溯原例前后日志（以下路径均相对本机证据目录）：
+
+- `before-independent.log`：94 绿 / 12 红，SHA-256
+  `109d60ccd3ffc3b43c77837560a34052224585b139cb3c5ad1f75ab559e08498`。
+- `before-additional.log`：17 绿，SHA-256
+  `23a40ef4dffedc1ee5d2dd079a8b759788b5a804721b8cec90a5e971276d4465`。
+- `final-independent.log`：123 绿，SHA-256
+  `ef8087cb7554bc42813ad703482ff7d9c1a2cfae05bd205142e6a3a63aedbe24`。
+- `delivered-boundaries.log`：70 绿，SHA-256
+  `07f6373f15556f7f382a094516bc04022757cc9e739d25366324d2fc3dcd1cab`。
+- 每项运行的同名 `.json` 保存命令、退出状态、时长及日志 hash；
+  `freeze-receipt.json` 保存原材料未变和 64 个受保护 blob 的逐路径证据。
+  原材料全量 hash 清单 `original-hashes.json` 的 SHA-256 为
+  `6ed391dbf713fe97c87f09c5b2f7c9e8916dffa8205a05698a1393f0c3106a09`。
+
+提交后的完整 SHA/tree/clean 收据由同目录 `delivery.json` 和交付消息给出；修复仍待
+原独审定向复核，不申请或占用 main/8427 租约。
