@@ -1,7 +1,7 @@
 import struct
 
 import pytest
-from conftest import pcm_wav
+from tests.tts.seed3_support import pcm_wav
 
 from pkddz.tts.audio import read_audio
 from pkddz.tts.base import InvalidAudioError

@@ -13,6 +13,7 @@ function canCreate(snapshot: ShowmatchSnapshot, players: ShowmatchPlayers): bool
   if (active && ["running", "paused", "error"].includes(active.status)) return false;
   if (players.includes("deepseek") && !snapshot.config?.deepseek_configured)
     return false;
+  if (players.includes("deepseek") && snapshot.config?.spending_blocked) return false;
   return true;
 }
 export function ShowmatchControls({ snapshot, controller }: {

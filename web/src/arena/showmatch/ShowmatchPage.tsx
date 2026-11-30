@@ -5,7 +5,7 @@ import { ShowmatchControls } from "./ShowmatchControls";
 import { ShowmatchTransport } from "./ShowmatchTransport";
 import { ShowmatchInfo } from "./ShowmatchInfo";
 import { useShowmatch, useShowmatchPlayback } from "./use-showmatch";
-import { useShowmatchAudio } from "./use-showmatch-audio";
+import { showmatchAudioAllowed, useShowmatchAudio } from "./use-showmatch-audio";
 import type { ShowmatchApi } from "./api";
 import "../arena.css";
 import "../transport.css";
@@ -13,12 +13,11 @@ import "./showmatch.css";
 function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
   const { snapshot, controller } = useShowmatch(api);
   const connected = snapshot.connection === "ready" && !snapshot.error;
-  const running = snapshot.live?.status === "running";
   const { view, playback } = useShowmatchPlayback(snapshot.live?.timeline ?? null,
     { createdGame: controller.createdGameId,
       connected: connected && snapshot.live?.status !== "paused" });
   const audio = useShowmatchAudio(view,
-    connected && (running || view.mode === "replay"));
+    showmatchAudioAllowed(connected, snapshot.live?.status, view));
   const href = `/?mode=happy-call-rob&arena=stage&game=${snapshot.game ?? ""}`;
   return <main className="arena-shell showmatch-shell">
     <header className="arena-header"><a className="arena-logo" href="/">PKDDZ
@@ -33,7 +32,7 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
       <ShowmatchTransport view={view} playback={playback} audio={audio} />
     </section><aside className="arena-controls">
       <ShowmatchControls snapshot={snapshot} controller={controller} />
-      <ShowmatchInfo snapshot={snapshot} />
+      <ShowmatchInfo snapshot={snapshot} controller={controller} />
       {snapshot.game !== snapshot.service?.active?.game_id && snapshot.service?.active
         && <button onClick={controller.watch}>观看当前服务对局</button>}
     </aside></div>

@@ -18,9 +18,9 @@ from pkddz.server.serve_config import load_manifest
 
 
 @asynccontextmanager
-async def running(tmp_path, *, lifespan=True):
+async def running(tmp_path, *, lifespan=True, dependencies=None):
     path, _ = fixture_manifest(tmp_path)
-    bundle = create_serve_app(load_manifest(path), REFEREE)
+    bundle = create_serve_app(load_manifest(path), REFEREE, dependencies=dependencies)
     await bundle.start()
     try:
         context = nullcontext()
@@ -97,7 +97,9 @@ async def test_public_budget_only_attached_open_account_and_no_consumption(tmp_p
 
 async def test_http_mcp_share_original_budget_and_lock_with_real_protocol(tmp_path):
     async with (
-        running(tmp_path, lifespan=False) as bundle,
+        running(
+            tmp_path, lifespan=False, dependencies=ServeDependencies(clock=Clock())
+        ) as bundle,
         loopback(bundle) as url,
         httpx2.AsyncClient(
             base_url=url, headers=bearer(PLAYER), trust_env=False

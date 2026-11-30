@@ -8,6 +8,8 @@ import { Thinking, usd } from "./SessionInfo";
 import { STATUS_NAMES, type ArenaApi } from "./types";
 import { usePlayback } from "./use-playback";
 import { useHud } from "./use-hud";
+import { useArenaAudio } from "./use-arena-audio";
+import { StageAudioControl } from "../stage/audio/StageAudioControl";
 import "./hud-integration.css";
 
 export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi }) {
@@ -17,7 +19,9 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
     [api, game],
   );
   const snapshot = useSyncExternalStore(reader.subscribe, reader.getSnapshot);
-  const { view } = usePlayback(snapshot.live?.timeline ?? null);
+  const { view, playback } = usePlayback(snapshot.live?.timeline ?? null);
+  const audio = useArenaAudio(view, playback,
+    !snapshot.error && snapshot.live?.status !== "paused");
   const hud = useHud(view, snapshot.live, {
     connected: !snapshot.checking && !snapshot.error,
   });
@@ -35,6 +39,7 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
     <main className="arena-screen" aria-label="Arena 只读大屏">
       <ArenaTable view={view} hud={hud} emptyNote="尚未获取到本局画面" />
       <div className="arena-screen-status" aria-live="polite">
+        <StageAudioControl audio={audio} />
         <p>{note}</p>
         <Thinking live={thinking} />
         {snapshot.live && (

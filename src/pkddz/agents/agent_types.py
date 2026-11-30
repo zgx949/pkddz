@@ -187,6 +187,7 @@ class RetryPolicy:
     max_attempts: int = 5
     backoff_base_ms: int = 2000
     backoff_max_ms: int = 60000
+    respect_deadline: bool = False
 
     def __post_init__(self) -> None:
         """拒绝无限重试、负延迟和 bool。"""

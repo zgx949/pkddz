@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { evaluateShowmatch } from "../../timeline/showmatch-evaluate";
-import { bidTimeline, initialTimeline } from "../../timeline/showmatch-test-support";
+import { bidTimeline, fullTimeline, initialTimeline } from "../../timeline/showmatch-test-support";
 import { BidAudio } from "./bid-audio";
 import { harness, settle, deferred } from "./test-support";
 function frame(time: number, seekId = 0) {
@@ -51,4 +51,21 @@ it("plays a newly appended action at an observed endpoint once", async () => {
   audio.update(frame(1100), true); await settle();
   expect(runtime.voice).toHaveBeenCalledOnce();
   audio.dispose();
+});
+
+it("lets the last bid voice finish across the normal bid-to-play boundary", async () => {
+  const { runtime, handles } = harness();
+  const audio = new BidAudio(() => 0);
+  audio.attach(runtime, () => {}); await settle();
+  const timeline = fullTimeline();
+  const update = (time: number) => audio.update({
+    state: evaluateShowmatch(timeline, time), playing: true, rate: 1, seekId: 0,
+  }, true);
+  update(1000); update(1150); await settle();
+  const handle = handles[0]!;
+  const play = timeline.segments[1]!;
+  if (play.kind !== "play") throw new Error("Missing play segment");
+  update(play.start_ms);
+  expect(handle.stop).not.toHaveBeenCalled();
+  audio.dispose(); expect(handle.stop).toHaveBeenCalledOnce();
 });

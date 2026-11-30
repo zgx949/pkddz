@@ -1,7 +1,7 @@
 """Arena 建局与直播装配；复用唯一 registry/controller，不实现第二比赛引擎。"""
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -30,7 +30,7 @@ from pkddz.server.arena_config import (
     provider_factory,
     read_credential,
 )
-from pkddz.server.arena_cost import ArenaLedger
+from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
 from pkddz.server.arena_show import arena_presentations
@@ -43,9 +43,7 @@ from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.show import SeatPresentation
-from pkddz.store import (
-    JsonObject,
-)
+from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
@@ -69,7 +67,6 @@ class ArenaSession:
         admission: SessionAdmission | None = None,
     ) -> None:
         """显式启动才打开账本及指定凭据；失败立即释放已取得的锁。"""
-        self.config = config
         self.registry = registry
         self.utc = utc
         self.overrides = overrides
@@ -93,20 +90,36 @@ class ArenaSession:
             self.ledger.close()
             raise
 
+    @property
+    def config(self) -> ArenaConfig:
+        """运行中读取共享账本的最新预算配置。"""
+        return self.ledger.config
+
     def bind(self, controller: RuntimeController) -> None:
         """只绑定本服务唯一 controller，重复同对象幂等。"""
         if self.controller is not None and self.controller is not controller:
             raise ValueError("Arena controller ownership conflict")
         self.controller = controller
 
-    def attach(self, media: MediaRegistry, tts: TTSProvider | None, token: str) -> None:
+    def attach(
+        self,
+        media: MediaRegistry,
+        tts: TTSProvider | None,
+        token: str,
+        seat_voices: Mapping[int, str] | None = None,
+    ) -> None:
         """同媒体能力库登记本地新语音；原 wav_import 映射不改动。"""
         if tts is None:
             tts = MacOSSayProvider(media.audio_dir)
         if not isinstance(tts, CachedSpeech):
             tts = CachedSpeech(tts)
+        self.seat_voices = seat_voices
         source = ShowTimelineSource(
-            self.registry.database.path, self.presentations, tts, media
+            self.registry.database.path,
+            self.presentations,
+            tts,
+            media,
+            best_effort_tts=True,
         )
         self.timeline = RefereeTimeline(
             _CachedTimeline(source, self.registry),
@@ -131,7 +144,9 @@ class ArenaSession:
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
         seats = arena_presentations(
-            state.created.game_id, state.created.payload.seat_map
+            state.created.game_id,
+            state.created.payload.seat_map,
+            getattr(self, "seat_voices", None),
         )
         if seats is None:
             raise ValueError("Invalid Arena seat identity")
@@ -177,9 +192,17 @@ class ArenaSession:
         game.started.set()
         state = self.registry.game(game_id).engine.state
         failed = not task.cancelled() and task.exception() is not None
-        if failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
+        exhausted = self.controller is not None and (
+            self.controller.provider_exhausted(game_id)
+        )
+        if not self.ledger.data.blocked and (
+            exhausted
+            or (failed and isinstance(task.exception(), ArenaBudgetExhaustedError))
+        ):
+            game.stopped = True
+            game.error = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
+        elif failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
             game.error = "Arena execution paused; explicit control required"
-        # 初次 start 失败没有开放回合，不能伪造暂停；保留真实历史并撤销未获 201 的准入。
         if (
             state.status == GameStatus.DEALT
             and self.current == game_id

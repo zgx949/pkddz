@@ -4,6 +4,7 @@ import { collectCues } from "./cues";
 import { createBrowserAudio } from "./native";
 import { readShowmatchAudio } from "./bid-media";
 import { BidAudio, type ShowmatchAudioFrame } from "./bid-audio";
+import { upcomingAudio } from "./prefetch";
 import { AUDIO_FAILURE, audioVolume, type AudioFrame, type AudioOptions,
   type AudioRuntime,
   type SoundHandle, type StageAudio } from "./types";
@@ -13,7 +14,10 @@ export interface ShowmatchAudio extends Omit<StageAudio, "update"> {
 function playFrame(frame: ShowmatchAudioFrame): AudioFrame {
   let state = null;
   if (frame.state?.kind === "play") state = frame.state.state;
+  const play = frame.state?.timeline.segments.find((segment) => segment.kind === "play");
+  const time = (frame.state?.timeMs ?? 0) - (play?.start_ms ?? 0);
   return { state, playing: frame.playing, rate: frame.rate,
+    prefetch: upcomingAudio(play?.timeline.clips ?? [], time),
     identity: { gameId: frame.state?.timeline.game_id ?? "",
       revision: frame.state?.timeline.rev ?? 1 },
     seekId: `${frame.seekId}:${frame.state?.kind ?? "empty"}` };
@@ -49,8 +53,9 @@ class ShowmatchAudioOwner implements ShowmatchAudio {
   private handles = new Set<SoundHandle>();
   private issue = false;
   private notice = false;
+  private listeners = new Set<() => void>();
   constructor(private options: AudioOptions) {
-    this.bid = new BidAudio(options.clock);
+    this.bid = new BidAudio(options.clock, options.voiceVolume ?? .9);
     this.owner = createStageAudio({ ...options, audioFactory: () => this.open() });
   }
   private open(): AudioRuntime {
@@ -59,7 +64,10 @@ class ShowmatchAudioOwner implements ShowmatchAudio {
     const runtime = factory();
     this.issue = false;
     this.runtime = runtime;
-    this.bid.attach(runtime, () => { this.issue = true; this.notice = true; });
+    this.bid.attach(runtime, () => {
+      this.issue = true; this.notice = true;
+      this.listeners.forEach((listener) => listener());
+    });
     return runtime;
   }
   getSnapshot = () => {
@@ -67,7 +75,11 @@ class ShowmatchAudioOwner implements ShowmatchAudio {
     if (this.notice) return Object.freeze({ ...snapshot, issue: AUDIO_FAILURE });
     return snapshot;
   };
-  subscribe = (listener: () => void) => this.owner.subscribe(listener);
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    const unsubscribe = this.owner.subscribe(listener);
+    return () => { this.listeners.delete(listener); unsubscribe(); };
+  };
   enable = (event: Pick<Event, "isTrusted" | "type">) => {
     if (!event.isTrusted || event.type !== "click") return Promise.resolve();
     if (!this.options.audioFactory && (!(event instanceof Event)
@@ -76,7 +88,7 @@ class ShowmatchAudioOwner implements ShowmatchAudio {
     return this.owner.enable(event);
   };
   update(frame: ShowmatchAudioFrame): void {
-    if (this.issue) { this.mute(); this.issue = false; }
+    if (this.issue) this.issue = false;
     const previous = this.frame;
     const changed = reset(previous, frame);
     if (changed || !frame.playing) this.clear();
@@ -107,6 +119,7 @@ class ShowmatchAudioOwner implements ShowmatchAudio {
   dispose = () => {
     this.clear(); this.bid.dispose(); this.owner.dispose(); this.runtime = null;
     this.frame = null;
+    this.listeners.clear();
   };
 }
 export function createShowmatchAudio(options: AudioOptions = {}): ShowmatchAudio {

@@ -4,6 +4,7 @@ import type { StageState } from "../timeline/state";
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { SEAT_NAMES, type ArenaLive } from "./types";
 import { SpendingLock } from "./SpendingLock";
+import { BudgetSettings } from "./BudgetSettings";
 
 export function usd(value: string | null | undefined): string {
   if (value == null) return "未知";
@@ -127,6 +128,8 @@ export function SessionInfo({ snapshot, controller, state }: SessionProps) {
         </p>
       )}
       <Metering snapshot={snapshot} />
+      <BudgetSettings status={snapshot.status} save={controller.saveBudget}
+        disabled={snapshot.busy || snapshot.connection !== "ready"} />
       {!error && (
         <>
           <Thinking live={thinking} />

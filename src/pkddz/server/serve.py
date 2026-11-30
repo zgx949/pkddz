@@ -4,29 +4,24 @@ import argparse
 import asyncio
 import logging
 import math
-import os
 import sqlite3
 import time
 import wave
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 
 import typer
 import uvicorn
 import yaml
 from fastapi import FastAPI
-from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import JsonValue, TypeAdapter
+from pydantic import JsonValue
 from starlette.types import Receive, Scope, Send
 
 from pkddz.agents import (
     BaseAgent,
     DriverPolicy,
     PlayerBoundary,
-    ToolDefinition,
-    export_mcp_tools,
     mcp_server,
 )
 from pkddz.engine import (
@@ -38,6 +33,7 @@ from pkddz.engine import (
 )
 from pkddz.server.app import AppExtensions, ServerConfig, create_app
 from pkddz.server.arena_session import ArenaSession
+from pkddz.server.arena_show import TimelineSpeech
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.player_api import create_player_router
 from pkddz.server.referee_models import (
@@ -51,6 +47,8 @@ from pkddz.server.referee_models import (
 from pkddz.server.runtime_control import RuntimeController, StopWait
 from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
+from pkddz.server.serve_args import arguments as _arguments
+from pkddz.server.serve_args import token as _token
 from pkddz.server.serve_config import ServeManifest, load_manifest, validate_resources
 from pkddz.server.serve_lifespan import (
     ServeLifespan,
@@ -58,6 +56,8 @@ from pkddz.server.serve_lifespan import (
     ServeShutdownGate,
     ServeUvicornServer,
 )
+from pkddz.server.serve_player import schema as _schema
+from pkddz.server.serve_player import security as _security
 from pkddz.server.serve_static import create_static_router
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.server.showmatch_assembly import (
@@ -67,12 +67,10 @@ from pkddz.server.showmatch_assembly import (
     open_runtime,
 )
 from pkddz.show import SeatPresentation
-from pkddz.store import JsonObject
 from pkddz.tournament import BoundDatabase
-from pkddz.tts import TTSProvider
+from pkddz.tts import TTSProvider, VolcengineSeed3Provider
 
 _LOGGER = logging.getLogger(__name__)
-_JSON_OBJECT = TypeAdapter(JsonObject)
 _MILLISECONDS = 1000
 
 
@@ -130,6 +128,7 @@ class ServeBundle:
         self.lifecycle: ServeLifespan | None = None
         self.inner: FastAPI | None = None
         self._start_lock = asyncio.Lock()
+        self._owned_tts: VolcengineSeed3Provider | None = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """外层门已计数；lifespan 前装配一次并透传给正式 app。"""
@@ -179,19 +178,14 @@ class ServeBundle:
     def _application(self) -> FastAPI:
         registry, controller = self._require_runtime()
         media = MediaRegistry(self.manifest.audio_dir, self.manifest.audio_hashes)
-        speech = self.manifest.speech(self.dependencies.tts)
+        speech = self._speech()
         source = ShowTimelineSource(
-            self.manifest.database, self.presentations, speech.select, media
+            self.manifest.database,
+            self.presentations,
+            speech.select,
+            media,
         )
-        access = mcp_server.PlayerAccess(
-            mcp_server.PlayerAccessConfig(
-                registry.database.connection,
-                registry.session,
-                self.dependencies.utc,
-                (self.auth.token,),
-            )
-        )
-        self.mcp = mcp_server.McpServer(access, schema=_schema, security=_security())
+        self.mcp = self._player_access(registry)
         self.lifecycle = ServeLifespan(
             self.app,
             self.mcp,
@@ -210,8 +204,34 @@ class ServeBundle:
         )
         app.include_router(create_static_router(self.manifest.web_dist))
         if self.showmatch is not None:
-            self.showmatch.attach(app, self.auth, speech.manifest, media, speech.arena)
+            self.showmatch.attach(
+                app,
+                self.auth,
+                speech.manifest,
+                media,
+                speech.arena,
+                self.manifest.voice_map(),
+            )
         return app
+
+    def _player_access(self, registry: RuntimeRegistry) -> mcp_server.McpServer:
+        access = mcp_server.PlayerAccess(
+            mcp_server.PlayerAccessConfig(
+                registry.database.connection,
+                registry.session,
+                self.dependencies.utc,
+                (self.auth.token,),
+            )
+        )
+        return mcp_server.McpServer(access, schema=_schema, security=_security())
+
+    def _speech(self) -> TimelineSpeech:
+        speech = self.manifest.speech(self.dependencies.tts)
+        if self.dependencies.tts is None and isinstance(
+            speech.manifest, VolcengineSeed3Provider
+        ):
+            self._owned_tts = speech.manifest
+        return speech
 
     def _config(self, source: ShowTimelineSource, media: MediaRegistry) -> ServerConfig:
         _, controller = self._require_runtime()
@@ -237,9 +257,16 @@ class ServeBundle:
             seats = self.showmatch.presentations(state)
             if seats is not None:
                 return seats
-        return self.manifest.seats.for_game(
+        seats = self.manifest.seats.for_game(
             state.created.game_id, state.created.payload.seat_map
         )
+        voices = self.manifest.voice_map()
+        if voices is not None:
+            return tuple(
+                item.model_copy(update={"voice": voices[int(item.seat)]})
+                for item in seats
+            )
+        return seats
 
     def snapshot(self, state: GameState) -> RefereeSnapshot:
         """只查公开 active_budget；历史只读不会创建运行时或消耗预算。"""
@@ -282,25 +309,8 @@ class ServeBundle:
             await self.showmatch.aclose()
         if self.arena is not None:
             await self.arena.aclose()
-
-
-def _schema(definition: ToolDefinition) -> JsonObject:
-    schemas = {str(tool["name"]): tool["inputSchema"] for tool in export_mcp_tools()}
-    return _JSON_OBJECT.validate_python(schemas[definition.name])
-
-
-def _security() -> TransportSecuritySettings:
-    return TransportSecuritySettings(
-        allowed_hosts=[
-            "127.0.0.1:*",
-            "localhost:*",
-            "[::1]:*",
-            "127.0.0.1",
-            "localhost",
-            "[::1]",
-        ],
-        allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
-    )
+        if self._owned_tts is not None:
+            await self._owned_tts.aclose()
 
 
 def create_serve_app(
@@ -316,25 +326,6 @@ def create_serve_app(
     if dependencies is None:
         dependencies = ServeDependencies()
     return ServeBundle(manifest, auth, dependencies)
-
-
-def _arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="显式本机服务")
-    parser.add_argument("manifest", type=Path)
-    tokens = parser.add_mutually_exclusive_group(required=True)
-    tokens.add_argument("--referee-token-file", type=Path)
-    tokens.add_argument("--referee-token-env")
-    parser.add_argument("--port", type=int)
-    parser.add_argument("--start-games", action="store_true")
-    return parser.parse_args()
-
-
-def _token(arguments: argparse.Namespace) -> str:
-    if arguments.referee_token_file is not None:
-        value = arguments.referee_token_file.read_text(encoding="utf-8").strip()
-    else:
-        value = os.environ.get(arguments.referee_token_env, "").strip()
-    return RefereeAuth(value).token
 
 
 async def _run(arguments: argparse.Namespace) -> int:

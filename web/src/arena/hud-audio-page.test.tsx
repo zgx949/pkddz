@@ -34,13 +34,13 @@ it("mounts one silent control and the real current-turn clock at home", async ()
   expect(screen.getByRole("img", { name: "行动剩余 -- 秒" })).toBeDefined();
   expect(api.control).not.toHaveBeenCalled();
 });
-it("uses read-only connectivity for HUD without audio controls", async () => {
+it("uses read-only connectivity and an explicit silent audio entry", async () => {
   const context = vi.fn(); vi.stubGlobal("AudioContext", context);
   const api = playingApi();
   window.history.replaceState(null, "", "/?arena=stage&game=t30_bot_public");
   const page = render(<ArenaPage api={api} />); await ready();
   expect(screen.getByRole("img", { name: /行动剩余 12 秒/ })).toBeDefined();
-  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(0);
+  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(1);
   vi.mocked(api.live).mockRejectedValue(new Error("synthetic offline"));
   await act(() => vi.advanceTimersByTimeAsync(500));
   expect(page.container.querySelector(".hud-clock")?.getAttribute("data-frozen"))

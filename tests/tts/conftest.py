@@ -1,11 +1,14 @@
 """TTS 测试仅在 /tmp 生成短 PCM WAV，不依赖音色或外部工具。"""
 
 import io
+import sys
 import wave
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
 @pytest.fixture

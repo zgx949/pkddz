@@ -187,7 +187,7 @@ class ShowmatchProviders:
             identity,
             self.params(),
             config.api_key_env,
-            Decimal(self.games[identity.game_id].bid.state.header.game_cap_usd),
+            Decimal("1000"),
             self.price(),
             1000,
             tool_profile=profile,

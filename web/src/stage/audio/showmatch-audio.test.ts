@@ -70,14 +70,14 @@ it("plays an appended canonical effect at an observed endpoint once", async () =
   expect(h.runtime.cue).toHaveBeenCalledWith("bomb", .5, 1);
   audio.dispose();
 });
-it("mutes and reports a failed local bid preload", async () => {
+it("reports a failed local bid preload while keeping later voices enabled", async () => {
   const h = harness();
   vi.mocked(h.runtime.load).mockRejectedValue(new Error("local unavailable"));
   const audio = createShowmatchAudio({ available: () => true,
     audioFactory: () => h.runtime });
   await audio.enable(click); await settle();
   audio.update({ state: null, playing: false, rate: 1, seekId: 0 });
-  expect(audio.getSnapshot().mode).toBe("muted");
+  expect(audio.getSnapshot().mode).toBe("enabled");
   expect(audio.getSnapshot().issue).toContain("本地声音暂不可用");
   audio.dispose();
 });
@@ -97,7 +97,7 @@ it("voices one endpoint append through the real homepage frame and owner", async
   audio.update(homepageFrame(bidTimeline(), end + 50)); await settle();
   expect(h.runtime.voice).toHaveBeenCalledOnce();
   expect(h.runtime.voice).toHaveBeenCalledWith(expect.objectContaining({ duration: 3 }),
-    expect.objectContaining({ offset: 0, duration: .6, rate: 1 }));
+    expect.objectContaining({ offset: 0, duration: 3, rate: 1 }));
   audio.dispose();
 });
 it.each(["pause", "seek", "game", "mute", "inaudible", "replay"])(

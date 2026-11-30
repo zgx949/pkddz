@@ -23,6 +23,8 @@ export function api(): ShowmatchApi {
   return {
     status: vi.fn(async () => ({ enabled: true as const, active: null })),
     config: vi.fn(async () => status()),
+    budget: vi.fn(async (input) => status(input)),
+    reconcile: vi.fn(async () => status()),
     live: vi.fn(async () => live()),
     create: vi.fn(async () => receipt()),
     control: vi.fn(async () => receipt({ status: "paused" })),

@@ -6,6 +6,9 @@ import type { ShowmatchAudioFrame } from "../../stage/audio/bid-audio";
 import { MUTED_AUDIO, type AudioOptions,
   type AudioSnapshot } from "../../stage/audio/types";
 import type { ShowmatchPlaybackState } from "./playback";
+
+export { showmatchAudioAllowed } from "./audio-policy";
+
 export function showmatchAudioFrame(view: ShowmatchPlaybackState,
   audible: boolean): ShowmatchAudioFrame {
   // A live prefix ending is an armed transport waiting for facts, not a pause.

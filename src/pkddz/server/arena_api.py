@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
 from starlette.responses import JSONResponse
 
+from pkddz.server.arena_budget import ArenaBudget
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
 from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession, _SpendingUnavailableError
@@ -84,6 +85,20 @@ class ArenaApi:
         except ArenaBudgetError:
             raise RefereeError(503, "Arena spending unavailable") from None
 
+    async def budget(self, request: Request) -> JSONResponse:
+        """同源显式写入共享预算；非法金额与低于已承诺费用均返回422。"""
+        try:
+            budget = ArenaBudget.model_validate(await _document(request))
+            async with self.session.lock:
+                self.session.status()
+                self.session.ledger.update_budget(budget)
+                return JSONResponse(self.session.status())
+        except ValueError:
+            message = "预算无效：请检查金额、上下限及已支出预留"
+            raise RefereeError(422, message) from None
+        except ArenaBudgetError:
+            raise RefereeError(503, "Arena spending unavailable") from None
+
 
 def create_arena_router(session: ArenaSession, port: int) -> APIRouter:
     """创建实例隔离的 Arena 路由；普通 serve 不调用此工厂。"""
@@ -92,6 +107,7 @@ def create_arena_router(session: ArenaSession, port: int) -> APIRouter:
     router.add_api_route("/status", api.status, methods=["GET"])
     router.add_api_route("/games", api.create, methods=["POST"])
     router.add_api_route("/reconcile", api.reconcile, methods=["POST"])
+    router.add_api_route("/budget", api.budget, methods=["POST"])
     router.add_api_route("/games/{game_id}/{action}", api.control, methods=["POST"])
     router.add_api_route("/games/{game_id}/live", api.live, methods=["GET"])
     return router

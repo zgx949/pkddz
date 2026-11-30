@@ -301,3 +301,11 @@
   white-space: normal;
   line-height: 1.6;
 }
+.arena-budget-settings { margin-top: 12px; }
+.arena-budget-settings form { display: grid; gap: 10px; margin-top: 10px;
+  padding: 14px; border: 1px solid #aaa5; border-radius: 12px; background: #ffffff08; }
+.arena-budget-settings label { display: grid; gap: 4px; }
+.arena-budget-settings input { width: 100%; box-sizing: border-box; padding: 9px;
+  color: inherit; background: #ffffff10; border: 1px solid #aaa7; border-radius: 7px; }
+.arena-budget-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.arena-budget-settings small { line-height: 1.5; opacity: .75; }

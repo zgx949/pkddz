@@ -1,6 +1,9 @@
 /** Real-time service metadata is labelled separately from the selected picture. */
 import type { ShowmatchLive } from "../../shared/types";
 import type { ShowmatchSnapshot } from "./controller";
+import type { ShowmatchController } from "./controller";
+import { BudgetSettings } from "../BudgetSettings";
+import { SpendingLockNotice } from "../SpendingLock";
 export const SHOW_STATUS = {
   running: "对局进行中", paused: "对局已暂停", finished: "本局已结束",
   stopped: "本场已停止", error: "服务异常", history_readonly: "历史只读",
@@ -10,18 +13,33 @@ export function ShowmatchThinking({ live }: { live: ShowmatchLive | null }) {
   if (seat === null || seat === undefined || live?.status !== "running") return null;
   return <p>{live.roster[seat].display_name} · 等待选手行动</p>;
 }
-export function ShowmatchInfo({ snapshot }: { snapshot: ShowmatchSnapshot }) {
+export function ShowmatchInfo({ snapshot, controller }: {
+  snapshot: ShowmatchSnapshot; controller?: ShowmatchController;
+}) {
   const live = snapshot.live;
   const config = snapshot.config;
   let status = "尚未开局";
   if (snapshot.service?.active) status = SHOW_STATUS[snapshot.service.active.status];
+  const blocked = config?.spending_blocked || live?.spending_blocked
+    || config?.spent_usd === null || live?.spent_usd === null;
+  let message = snapshot.error;
+  if (snapshot.controlError) message = snapshot.controlError;
+  else if (snapshot.connection === "failed") message = "叫抢服务连接失败，请点击重新核对连接";
+  else if (blocked) message = "共享账本待核销，请点击下方按钮停止挂起对局并解封，然后开始新一局";
+  else if (message.includes("Showmatch"))
+    message = "本场已异常中止，请停止本场后开始新一局；若连接中断可重新核对连接";
   return <section className="showmatch-info" aria-label="实时服务信息">
     <h2>实时服务 · {status}</h2>
-    <p role="status">{snapshot.error}</p>
+    <p role="status">{message}</p>
     <ShowmatchThinking live={live} />
     {live && <p>模型调用 {live.calls} 次 · 本局费用 ${live.cost_usd ?? "待核对"}
       <br />共享预留 ${live.reserved_usd} · 已支出 ${live.spent_usd ?? "待核对"}</p>}
     {config && <p>服务模型 {config.model_id}<br />每局上限 ${config.game_cap_usd}
       · 总上限 ${config.total_cap_usd}</p>}
+    {controller && <BudgetSettings status={config} save={controller.saveBudget}
+      disabled={snapshot.busy || snapshot.connection !== "ready"} />}
+    {blocked && controller && config && <SpendingLockNotice status={config}
+      available={snapshot.connection === "ready" && !snapshot.busy && !snapshot.uncertain}
+      recover={controller.reconcile} label="保守核销并解封" automaticStop />}
   </section>;
 }

@@ -3,7 +3,17 @@
 from dataclasses import dataclass
 
 from pkddz.engine import ActionPlayed
-from pkddz.tts import SpeechAudio, TTSError, TTSProvider, speech_text
+from pkddz.show._speech_plan import plan_speech, voice_profile
+from pkddz.tts import (
+    SpeechAudio,
+    SpeechRequest,
+    TTSError,
+    TTSProvider,
+    VoiceProfile,
+    speech_text,
+    supports_expression,
+    synthesize_speech,
+)
 
 
 @dataclass(frozen=True)
@@ -25,18 +35,53 @@ class SpeechCue:
 
 
 async def resolve_speech(
-    event: ActionPlayed, provider: TTSProvider, voice_id: str
-) -> SpeechCue:
+    event: ActionPlayed,
+    provider: TTSProvider,
+    voice_id: str,
+    *,
+    request: SpeechRequest | None = None,
+    best_effort_tts: bool = False,
+) -> SpeechCue | None:
     """按 T26 契约生成台词/系统报牌，原样传播提供方的 TTSError。
 
     provider 负责文件存在性及 PCM/包络校验；show 不做磁盘 IO。
     对自定义提供方返回的不合法媒体标识或时长显式报错，不伪造静音。
     """
+    if request is None:
+        request = speech_request(event, provider, voice_id)
+    try:
+        audio = await synthesize_speech(provider, request)
+        _validate_binding(audio)
+        return SpeechCue(request.text, audio)
+    except TTSError:
+        if not best_effort_tts:
+            raise
+        return None
+
+
+def speech_request(  # noqa: PLR0913 -- explicit optional performance context
+    event: ActionPlayed,
+    provider: TTSProvider,
+    voice_id: str,
+    *,
+    prev_hand_count: int | None = None,
+    next_hand_count: int | None = None,
+    expressive: bool = False,
+    profile: VoiceProfile | None = None,
+) -> SpeechRequest:
+    """Legacy providers retain byte-identical text unless explicitly opted in."""
+    if expressive or profile is not None or supports_expression(provider):
+        if profile is None:
+            profile = voice_profile(voice_id, int(event.payload.seat))
+        return plan_speech(
+            event,
+            profile,
+            prev_hand_count=prev_hand_count,
+            next_hand_count=next_hand_count,
+        )
     move = event.payload.move
     text = speech_text(event.payload.taunt, kind=move.kind, text=move.text)
-    audio = await provider.synthesize(text, voice_id)
-    _validate_binding(audio)
-    return SpeechCue(text, audio)
+    return SpeechRequest(text, voice_id)
 
 
 def _validate_binding(audio: SpeechAudio) -> None:

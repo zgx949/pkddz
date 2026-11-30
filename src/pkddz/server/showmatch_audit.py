@@ -55,6 +55,8 @@ class BidAuditSink:
     def append_call(self, call: LlmCall, secrets: Sequence[str] = ()) -> int:
         """领域验证先于发布；cap拒无Started不能补造已执行审计。"""
         attempt = _attempt(call)
+        if attempt not in self.reserved:
+            raise ValueError("未发送的请求没有Started，不写执行审计")
         self.pending.add(attempt)
         try:
             with self.game.owner.mutex:

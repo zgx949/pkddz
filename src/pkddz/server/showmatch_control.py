@@ -29,8 +29,8 @@ class ShowmatchControl:
         task.cancel()
         await asyncio.wait({task}, timeout=self.timeout)
         if not task.done():
-            game.error = "Showmatch control unavailable"
-            raise RefereeError(503, "Showmatch control unavailable")
+            game.error = "对局请求仍在收尾，请稍后重试停止；确认停止后可核销解封"
+            raise RefereeError(503, game.error)
 
     def failed_opening(self, opening: ShowmatchOpening, error: BaseException) -> None:
         """保留初始化原失败；阻断落盘失败另存，不掩盖原异常。"""
@@ -132,7 +132,7 @@ class ShowmatchControl:
                     raise
                 await controller.suspend(game.game_id)
         if game.play_task is not None and not game.play_task.done():
-            raise RefereeError(503, "Showmatch control unavailable")
+            raise RefereeError(503, "出牌请求仍在收尾，请稍后重试停止")
         self.driver.publish_play(game, runtime.engine.state, cause="manual")
 
     async def _resume(self, game: ShowmatchGame) -> None:

@@ -6,6 +6,7 @@ export type Players = [SeatKind, SeatKind, SeatKind];
 export type GameStatus =
   "idle" | "running" | "paused" | "finished" | "stopped" | "error";
 export type Control = "pause" | "resume" | "stop";
+export interface BudgetInput { game_cap_usd: string; total_cap_usd: string }
 export interface ArenaStatus {
   enabled: boolean;
   deepseek_configured: boolean;
@@ -39,6 +40,7 @@ export interface ArenaApi {
   create(players: Players, signal: AbortSignal): Promise<ArenaStatus>;
   control(game: string, action: Control, signal: AbortSignal): Promise<ArenaStatus>;
   reconcile(signal: AbortSignal): Promise<ArenaStatus>;
+  budget(input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus>;
 }
 export const SPENDING_BLOCKED =
   "存在中断未结预留，付费模型已自动安全锁定（未超出总预算）";

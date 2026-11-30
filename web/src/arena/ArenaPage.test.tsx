@@ -21,6 +21,20 @@ async function ready() {
 }
 
 describe("minimal Chinese Arena homepage", () => {
+  it("applies shared budget settings beside the classic metering", async () => {
+    const api = fakeApi();
+    render(<ArenaPage api={api} />);
+    await ready();
+    fireEvent.click(screen.getByText("调预算"));
+    fireEvent.click(screen.getByText("$10 / $100"));
+    fireEvent.click(screen.getByText("保存生效"));
+    await ready();
+    expect(api.budget).toHaveBeenCalledExactlyOnceWith(
+      { game_cap_usd: "10", total_cap_usd: "100" }, expect.any(AbortSignal),
+    );
+    expect(screen.getByText("单局 $10")).toBeTruthy();
+    expect(screen.getByText("总计 $100")).toBeTruthy();
+  });
   it("shows undealt seats, defaults and professional navigation", async () => {
     const api = fakeApi();
     const view = render(<ArenaPage api={api} />);

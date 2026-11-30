@@ -101,6 +101,18 @@ class RuntimeController:
             return None
         return driver.task
 
+    def provider_exhausted(self, game_id: str) -> bool:
+        """只读已完成代理的平台重试终态，区别显式暂停和账本故障。"""
+        driver = self._drivers.get(game_id)
+        if driver is None or driver.is_active():
+            return False
+        if driver.task is None or driver.task.cancelled():
+            return False
+        if driver.task.exception() is not None:
+            return False
+        agent = driver.suspension_owner()
+        return agent is not None and agent.suspension_error is not None
+
     async def _stop(self, driver: GameDriver) -> None:
         if not driver.is_active():
             return

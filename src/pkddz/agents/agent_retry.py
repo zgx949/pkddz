@@ -1,9 +1,10 @@
 """agents 层有限平台重试；暂停回合并保留原平台异常链。"""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Literal
 
-from pkddz.agents.agent_clock import TurnRuntime
+from pkddz.agents.agent_clock import TurnRuntime, provider_deadline
 from pkddz.agents.agent_types import (
     PlayerBoundary,
     ProviderSuspended,
@@ -31,6 +32,27 @@ class RetryRunner:
         self.is_suspended = False
 
     async def run[T](self, operation: Callable[[], Awaitable[T]]) -> T:
+        """Arena可选按当前剩余时间包住整条重试链，退避也计入截止时间。"""
+        if not self.policy.respect_deadline:
+            return await self._run(operation)
+        remaining = self.runtime.budget.snapshot().time_left_ms
+        with provider_deadline(remaining) as deadline:
+            return await self._deadline(operation, deadline)
+
+    async def _deadline[T](
+        self, operation: Callable[[], Awaitable[T]], deadline: float
+    ) -> T:
+        guard = asyncio.timeout_at(deadline)
+        try:
+            async with guard:
+                return await self._run(operation)
+        except TimeoutError as error:
+            if not guard.expired():
+                raise
+            await self.pause("provider_retry_deadline")
+            raise ProviderSuspended("供应商重试达到本回合时限，请开始新局") from error
+
+    async def _run[T](self, operation: Callable[[], Awaitable[T]]) -> T:
         """仅已分类平台错误重试；max_attempts 之后保持暂停并携带原错误。"""
         for attempt in range(1, self.policy.max_attempts + 1):
             try:

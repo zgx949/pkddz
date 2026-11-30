@@ -39,6 +39,8 @@ async function httpError(response: Response, creating: boolean): Promise<never> 
   if (response.status === 409)
     throw new ArenaError("对局状态已变化，正在重新核对", 409);
   if (response.status === 503) throw new ArenaError("对局服务暂不可用", 503);
+  if (response.status === 422)
+    throw new ArenaError("预算或请求无效，请检查金额范围、总上限及已支出预留", 422);
   throw new ArenaError(`对局请求未完成（${response.status}）`, response.status);
 }
 async function request(
@@ -88,6 +90,8 @@ export function createArenaApi(
     create,
     reconcile: async (signal) =>
       decodeStatus(await request(fetcher, "/reconcile", signal, {})),
+    budget: async (input, signal) =>
+      decodeStatus(await request(fetcher, "/budget", signal, input)),
     control: async (game, action, signal) =>
       decodeStatus(await request(fetcher, `${gamePath(game)}/${action}`, signal, {})),
   };

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ShowmatchController } from "./controller";
 import { ShowmatchError } from "./decode";
-import { api, deferred, receipt, settled } from "./test-support";
+import { api, deferred, live, receipt, settled } from "./test-support";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 it("polls serially and reads configuration without writes", async () => {
@@ -62,3 +62,20 @@ it("ignores a late status read after stop", async () => {
   expect(controller.getSnapshot().service).toBeNull();
   expect(service.live).not.toHaveBeenCalled();
 });
+it.each(["running", "paused", "error"] as const)(
+  "unlocks a known control retry after confirming the same game is %s", async (phase) => {
+    const service = api();
+    vi.mocked(service.status).mockResolvedValue({ enabled: true, active: receipt({ status: phase }) });
+    vi.mocked(service.live).mockResolvedValue(live({ status: phase }));
+    vi.mocked(service.control).mockRejectedValueOnce(new ShowmatchError("stop pending", 503));
+    const controller = new ShowmatchController(service);
+    controller.start(); await settled();
+    await controller.control("stop"); await settled();
+    expect(controller.getSnapshot().connection).toBe("ready");
+    expect(controller.getSnapshot().uncertain).toBe(false);
+    await controller.control("stop");
+    expect(service.control).toHaveBeenCalledTimes(2);
+    expect(service.create).not.toHaveBeenCalled();
+    controller.stop();
+  },
+);

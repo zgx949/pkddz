@@ -9,13 +9,14 @@ from pkddz.show.timeline import CompileRequest, compile_request
 from pkddz.tts import TTSProvider
 
 
-async def apply_overrides(
+async def apply_overrides(  # noqa: PLR0913 -- compatible opt-in live failure policy
     events: Sequence[Event],
     seats: Sequence[SeatPresentation],
     provider: TTSProvider,
     overrides: Overrides,
     *,
     expected_base_rev: int = 1,
+    best_effort_tts: bool = False,
 ) -> Timeline:
     """从原事件和完整覆盖重编译，返回 rev=base_rev+1 的独立结果。
 
@@ -30,7 +31,9 @@ async def apply_overrides(
         raise TimelineError("覆盖的 base_rev 与 expected_base_rev 不符")
     _validate_targets(events, overrides)
     plans = event_plans(overrides.edits)
-    request = CompileRequest(events, seats, provider, plans, overrides.base_rev + 1)
+    request = CompileRequest(
+        events, seats, provider, plans, overrides.base_rev + 1, best_effort_tts
+    )
     return await compile_request(request)
 
 

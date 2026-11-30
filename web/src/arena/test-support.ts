@@ -56,6 +56,7 @@ export function fakeApi(initial = status()): ArenaApi {
   let current = initial;
   return {
     status: vi.fn(async () => current),
+    budget: vi.fn(async (input) => { current = { ...current, ...input }; return current; }),
     live: vi.fn(async () => live()),
     create: vi.fn(async () => {
       current = status({ active_game_id: "t30_bot_public", status: "running" });

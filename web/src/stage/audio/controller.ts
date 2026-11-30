@@ -59,8 +59,11 @@ class Controller implements StageAudio {
     this.frame = frame; this.observed = this.clock();
     if (this.snapshot.mode !== "enabled") return;
     if (this.runtime?.state !== "running") { this.interrupted(); return; }
-    if (!frame.playing || !frame.state) { this.clear(); return; }
-    this.voices?.sync(frame.state.audio);
+    this.voices?.prefetch(frame.prefetch ?? []);
+    if (!frame.playing || !frame.state) { this.clear(false); return; }
+    const previousTime = !reset && previous?.playing
+      ? previous.state?.timeMs : undefined;
+    this.voices?.sync(frame.state.audio, previousTime);
     if (previous && !reset) this.playCues(previous, frame);
   }
 
@@ -76,6 +79,7 @@ class Controller implements StageAudio {
       if (generation !== this.generation || this.runtime !== runtime) return;
       if (runtime.state !== "running") throw new Error("Audio remains suspended");
       this.set({ mode: "enabled", issue: null });
+      this.voices?.prefetch(this.frame?.prefetch ?? []);
       if (this.frame?.playing) this.voices?.sync(this.frame.state?.audio ?? []);
     } catch {
       if (generation === this.generation) {
@@ -152,8 +156,8 @@ class Controller implements StageAudio {
     this.clear(); this.set({ mode: "muted", issue: AUDIO_FAILURE });
   }
 
-  private clear(): void {
-    this.voices?.clear();
+  private clear(cancelPending = true): void {
+    this.voices?.clear(cancelPending);
     this.cues.forEach((cue) => { cue.stop(); }); this.cues.clear();
   }
 

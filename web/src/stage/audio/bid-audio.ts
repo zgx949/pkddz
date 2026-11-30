@@ -13,10 +13,10 @@ export class BidAudio {
   private frame: ShowmatchAudioFrame | null = null;
   private voices: BidVoices | null = null;
   private observed = 0;
-  constructor(private now = () => performance.now()) {}
+  constructor(private now = () => performance.now(), private volume = .9) {}
   attach(runtime: AudioRuntime, fail: () => void): void {
     this.dispose();
-    this.voices = new BidVoices(runtime, () => this.position(), fail);
+    this.voices = new BidVoices(runtime, () => this.position(), fail, this.volume);
     this.voices.prepare();
   }
   private position() {
@@ -29,7 +29,6 @@ export class BidAudio {
     const previous = this.frame;
     const reset = !previous || previous.seekId !== frame.seekId
       || previous.rate !== frame.rate || previous.playing !== frame.playing
-      || previous.state?.kind !== frame.state?.kind
       || previous.state?.timeline.game_id !== frame.state?.timeline.game_id
       || (frame.state?.timeMs ?? 0) < (previous.state?.timeMs ?? 0);
     if (reset || !enabled || !frame.playing) this.voices?.clear();

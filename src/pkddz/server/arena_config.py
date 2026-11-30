@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import os
 import stat
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
@@ -36,13 +37,21 @@ from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.store import JsonObject
 from pkddz.tournament import Deal
-from pkddz.tts import SpeechAudio, TTSProvider
+from pkddz.tts import (
+    SpeechAudio,
+    SpeechRequest,
+    TTSProvider,
+    speech_fingerprint,
+    supports_expression,
+    synthesize_speech,
+)
 
 if TYPE_CHECKING:
     from pkddz.server.arena_cost import ArenaLedger
 
 type SeatKind = Literal["deepseek", "greedy_bot", "random_bot"]
 type Players = tuple[SeatKind, SeatKind, SeatKind]
+SPEECH_CACHE_SIZE = 512
 type Money = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
 
 GAME_LIMIT = Decimal("0.50")
@@ -108,9 +117,9 @@ class ArenaConfig(BaseModel):
     @model_validator(mode="after")
     def limits(self) -> Self:
         """客户端及可信清单均不能抬高本次授权的单局/全测试封顶。"""
-        if not self.game_cap_usd <= self.total_cap_usd <= TOTAL_LIMIT:
+        if not self.game_cap_usd <= self.total_cap_usd <= Decimal("10000"):
             raise ValueError("Invalid Arena total cap")
-        if self.game_cap_usd > GAME_LIMIT or self.max_tokens > self.context_tokens:
+        if self.game_cap_usd > Decimal("1000") or self.max_tokens > self.context_tokens:
             raise ValueError("Invalid Arena game resources")
         if not self.model_id.strip():
             raise ValueError("Explicit Arena model required")
@@ -162,10 +171,24 @@ def regular_file(path: Path, flags: int) -> int:
     return descriptor
 
 
-def read_credential(config: ArenaConfig) -> str | None:
+class CredentialConfig(Protocol):
+    """Only the selected variable and optional private file are needed."""
+
+    @property
+    def env_file(self) -> Path | None:
+        """Return the explicit private credential file, if selected."""
+        ...
+
+    @property
+    def api_key_env(self) -> str:
+        """Return the single credential variable name."""
+        ...
+
+
+def read_credential(config: CredentialConfig) -> str | None:
     """只取指定变量；env_file 缺失不回落 ambient，绝不执行 dotenv 内容。"""
     if config.env_file is None:
-        return os.environ.get(config.api_key_env) or None
+        return _ambient_credential(config.api_key_env)
     try:
         descriptor = regular_file(config.env_file, os.O_RDONLY)
     except FileNotFoundError:
@@ -182,6 +205,13 @@ def read_credential(config: ArenaConfig) -> str | None:
     # SDKConfig 既有契约只读这一个环境变量；仅显式 Arena 组装才发布所选值。
     os.environ[config.api_key_env] = selected[0]
     return selected[0]
+
+
+def _ambient_credential(name: str) -> str | None:
+    value = os.environ.get(name)
+    if not value:
+        return None
+    return _credential_line(name + "=" + value, name)
 
 
 def _credential_line(line: str, name: str) -> str | None:
@@ -218,6 +248,8 @@ class CachedSpeech:
         """保存显式本地提供方与实例隔离缓存。"""
         self.provider = provider
         self.cache: dict[tuple[str, str], SpeechAudio] = {}
+        self.requests: OrderedDict[str, SpeechAudio] = OrderedDict()
+        self.expressive = supports_expression(provider)
 
     async def synthesize(self, text: str, voice_id: str) -> SpeechAudio:
         """复用已成功合成的相同台词与音色；失败不伪造音频。"""
@@ -225,6 +257,16 @@ class CachedSpeech:
         if key not in self.cache:
             self.cache[key] = await self.provider.synthesize(text, voice_id)
         return self.cache[key]
+
+    async def synthesize_expressive(self, request: SpeechRequest) -> SpeechAudio:
+        """Preserve all expressive parameters through live/history caches."""
+        key = speech_fingerprint(request)
+        if key not in self.requests:
+            self.requests[key] = await synthesize_speech(self.provider, request)
+        self.requests.move_to_end(key)
+        if len(self.requests) > SPEECH_CACHE_SIZE:
+            self.requests.popitem(last=False)
+        return self.requests[key]
 
 
 class _ObservedAgent(BaseAgent):

@@ -30,6 +30,7 @@ from pkddz.server.showmatch_config import ShowmatchConfig
 from pkddz.server.showmatch_history import (
     validate_presentations as showmatch_presentations,
 )
+from pkddz.server.tts_config import TTSConfig
 from pkddz.show import SeatPresentation
 from pkddz.store import SCHEMA_VERSION, list_games
 from pkddz.tts import MacOSSayProvider, TTSProvider, WavImportProvider
@@ -149,7 +150,7 @@ class ServeManifest(_Input):
     audio_dir: Path
     tracks: Annotated[tuple[ServeTrack, ...], Field(min_length=1)]
     seats: SeatConfig
-    tts: Annotated[WavImport | MacOSSay, Field(discriminator="mode")]
+    tts: Annotated[WavImport | MacOSSay | TTSConfig, Field(discriminator="mode")]
     audio_hashes: tuple[AudioHash, ...] = ()
     start_dealt_games: tuple[ResourceId, ...] = ()
     shutdown_drain_timeout_s: Timeout = 5.0
@@ -178,6 +179,8 @@ class ServeManifest(_Input):
 
     def provider(self) -> TTSProvider:
         """创建公开本地提供方，不发起合成或读取任何模型凭据。"""
+        if isinstance(self.tts, TTSConfig):
+            return self.tts.provider(self.audio_dir)
         if isinstance(self.tts, WavImport):
             recordings = {
                 (row.text, row.voice): row.wav_path for row in self.tts.recordings
@@ -190,8 +193,16 @@ class ServeManifest(_Input):
         provider = local
         if provider is None:
             provider = self.provider()
+        if isinstance(self.tts, TTSConfig):
+            local = provider
         static = tuple(game.game_id for game in self.seats.games)
         return TimelineSpeech(provider, local, self.audio_dir, static)
+
+    def voice_map(self) -> Mapping[int, str] | None:
+        """Cloud voices belong to physical seats across both game modes."""
+        if isinstance(self.tts, TTSConfig):
+            return self.tts.voices()
+        return None
 
 
 def _unique(values: tuple[object, ...]) -> None:
