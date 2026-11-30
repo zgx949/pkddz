@@ -16,6 +16,8 @@ export interface MusicSnapshot {
   readonly issue: string | null;
 }
 export interface MusicRuntime {
+  /** Local automation failures; unsubscribing removes this runtime's observer. */
+  onFailure?(listener: () => void): () => void;
   load(track: MusicTrack, signal: AbortSignal): Promise<DecodedAudio>;
   loop(data: DecodedAudio, offset: number, rate: number): SoundHandle;
   volume(value: number): void;

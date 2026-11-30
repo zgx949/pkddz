@@ -13,6 +13,8 @@ export class MusicTransport {
   private snapshot = DEFAULT_MUSIC;
   private listeners = new Set<() => void>();
   private runtime: MusicRuntime | null = null;
+  private binding = 0;
+  private unsubscribeFailure: (() => void) | null = null;
   private frame: MusicFrame | null = null;
   private observed = 0;
   private generation = 0;
@@ -45,6 +47,11 @@ export class MusicTransport {
   }
   attach(runtime: MusicRuntime | undefined) {
     this.detach(); this.runtime = runtime ?? null;
+    const binding = this.binding;
+    this.unsubscribeFailure = runtime?.onFailure?.(() => {
+      if (binding !== this.binding || runtime !== this.runtime) return;
+      this.stop(); this.set({ issue: MUSIC_FAILURE });
+    }) ?? null;
     this.set({ issue: null }); this.applyVolume();
     this.start();
   }
@@ -98,6 +105,8 @@ export class MusicTransport {
     catch { this.set({ issue: MUSIC_FAILURE }); }
   }
   detach() {
+    ++this.binding;
+    this.unsubscribeFailure?.(); this.unsubscribeFailure = null;
     this.stop(); this.runtime = null; this.buffers.clear();
   }
   dispose() {

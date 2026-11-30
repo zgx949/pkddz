@@ -129,7 +129,6 @@ function sourceHandle(
 
 function startVoice(
   context: AudioContext, data: DecodedAudio, request: VoiceRequest,
-  speech: (handle: SoundHandle) => void,
 ): SoundHandle {
   if (!data.buffer) throw new Error("Missing decoded audio");
   const source = context.createBufferSource();
@@ -141,7 +140,14 @@ function startVoice(
   const handle = sourceHandle(source, gain, () => { source.buffer = null; });
   try { source.start(context.currentTime, request.offset, request.duration); }
   catch (error) { handle.stop(); throw error; }
-  speech(handle);
+  return handle;
+}
+
+/** Ownership is registered before the optional music observer runs. */
+function observeVoice(handle: SoundHandle,
+  background: ReturnType<typeof createNativeMusic>): SoundHandle {
+  try { background.speech(handle); }
+  catch { background.fail(); }
   return handle;
 }
 
@@ -194,7 +200,7 @@ export function createBrowserAudio(
       return { buffer, duration: buffer.duration };
     },
     voice: (data, request) =>
-      track(startVoice(context, data, request, background.speech)),
+      observeVoice(track(startVoice(context, data, request)), background),
     cue(name: CueName, volume: number, rate: number) {
       const notes = cueNotes(name).map((note) =>
         track(startNote(context, note, volume, rate)));
