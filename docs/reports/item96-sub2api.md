@@ -434,3 +434,37 @@ Seed3/音画/观众OS隔离及 PROGRESS。仓外 dist 保留2 MP3、0 emitted WA
 原用户页、历史记录、原生产配置/预算状态/账本仍保留；仅正常失败复现追加自己的
 现服测试局，没有删历史、清库、重启或部署。候选待原审聚焦此次真实根因后由
 Gemini协调者串行合入与部署，不能将隔离验收写成8427已上线。
+
+## 真实超时复核 F1-live-N1 最小追加（task_e7842ac41b75）
+
+本轮从 clean `ab5da8fd7612a56511810ba5565c6902963c5e23` /
+tree `16825341482c19a30037645ba82b4b296fb7139f` 普通追加。原审报告、receipt、
+脚本与首红均保留原件及 hash；原30项脚本字节一致副本先复现24绿/6红：真实
+AnyIO内部超时转ReadTimeout，再被read-finally/aclose的RuntimeError包裹，
+三协议均在caller.cancelling()==0时误恢复CancelledError，12项真实取消对照仍绿。
+
+产品唯一改动是 `gateway_io.system_signal` 的异常链分类叶：恢复取消标记从true
+开始，沿 `__context__` 遇到TransportError后关闭，不能只检查最外层异常类型。
+因此普通清理包装不再掩盖内部传输边界；在该边界之前遇到raw取消仍保留原信号，
+不是搜索到任意TransportError就吞掉所有取消。KeyboardInterrupt/SystemExit始终
+独立保留，有限链完整遍历和节点身份循环终止不改；真实Task取消仍由原独立事实/
+checkpoint优先交付，脱敏错误、清理上界和绑定隔离没有改动。
+
+修后原30项同输入全绿。新增 `tests/agents/test_gateway_timeout_chain.py` 的22项
+回归覆盖三协议×两清理位置、raw/transport/普通包装顺序、取消先于更深传输错误、
+1/4096层系统信号及循环、内部取消循环终止。结合原98边界、15守卫及42规则/分层
+共177绿，包含真实取消/close竞态、1MiB实际读取、关闭上界、原深信号负例；
+ruff check、format --check与mypy src（214源文件）通过。
+新增对照首轮有两项fixture把原样保留的取消信号正文也写成合成Key，却断言该正文
+被重写；这超出链分类及原信号身份契约。仅将该信号正文改为中性值，普通包装仍含
+合成Key并继续断言公开错误/上下文脱敏，保留175绿/2红首轮日志，没有改产品来
+重写系统信号，也未删减原30输入或任何旧负例。
+
+相对ab5da8fd净差仅上述分类叶、新回归及本报告追加；其余1003个已有tracked blob
+逐路径保持，包括60/10秒timeout、前端、价格/预算A、协议/工具、音画及PROGRESS。
+本轮全部离线、空API/代理环境并用原socket guard禁上游及8427，不读真凭据/
+生产manifest或账本，不开局，不重测三家、不构建前端、不改main或部署。
+已核可信的115次及三家各自完整局证据仅复用，仓外配置副本与18496只读档案保留。
+仓外前红后绿、命令/hash、逐路径冻结、完整SHA/tree/clean收据在
+`/tmp/pkddz-item96-timeout-chain-e7842ac4/report.md` 和 `receipt.json`，待原审仅复核
+此异常链分支，未变化范围不重新开放。
