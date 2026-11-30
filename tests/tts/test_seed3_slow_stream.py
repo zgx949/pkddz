@@ -3,14 +3,17 @@
 import asyncio
 import threading
 import time
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import BaseRequestHandler, ThreadingTCPServer
+from types import SimpleNamespace
 
 import pytest
-from tests.tts.seed3_support import FINAL, READY, audio_line
+from tests.tts.seed3_support import FINAL, PCM, READY, audio_line
 
 from pkddz.tts import SpeechRequest, TTSError, VolcengineSeed3Provider
 from pkddz.tts.seed3_http import Seed3HTTP
+from pkddz.tts.seed3_transport import RequestControl, _Response
 
 
 class SlowServer(ThreadingHTTPServer):
@@ -188,6 +191,8 @@ async def test_close_interrupts_tls_handshake(tmp_path):
 class ReplyHandler(BaseHTTPRequestHandler):
     """Successful JSONL and redirect responses for the production transport."""
 
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, *_args):
         """Never log synthetic request credentials."""
 
@@ -196,8 +201,11 @@ class ReplyHandler(BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.paths.append(self.path)
         self.send_response(self.server.reply_status)
-        body = READY + audio_line() + FINAL
+        body = READY + audio_line(self.server.pcm) + FINAL
+        if self.server.no_final_newline:
+            body = body.rstrip(b"\n")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
         self.send_header("Location", "/must-not-follow")
         self.end_headers()
         self.wfile.write(body)
@@ -208,6 +216,7 @@ def reply_server():
     server = ThreadingHTTPServer(("127.0.0.1", 0), ReplyHandler)
     server.daemon_threads = True
     server.reply_status, server.paths = 200, []
+    server.pcm, server.no_final_newline = PCM, False
     thread = threading.Thread(
         target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
     )
@@ -230,6 +239,47 @@ async def test_real_http_success_still_publishes_verified_audio(tmp_path, reply_
         ]
     finally:
         await provider.aclose()
+
+
+@pytest.mark.parametrize("no_final_newline", [False, True])
+async def test_exact_length_closed_response_preserves_pcm_and_wav(
+    tmp_path, reply_server, no_final_newline
+):
+    peak = round(32767 * 0.85)
+    samples = peak.to_bytes(2, "little", signed=True)
+    samples += (-peak).to_bytes(2, "little", signed=True)
+    pcm = samples * 240
+    reply_server.pcm, reply_server.no_final_newline = pcm, no_final_newline
+    client = Seed3HTTP(
+        base_url=f"http://127.0.0.1:{reply_server.server_port}", timeout_s=1
+    )
+    decoded = await asyncio.to_thread(
+        client.synthesize, SpeechRequest("三", "test"), "synthetic-eof-only"
+    )
+    assert decoded == pcm
+    provider = provider_at(tmp_path, reply_server, timeout_s=1)
+    try:
+        audio = await provider.synthesize("三", "test")
+        with wave.open(str(audio.wav_path), "rb") as stream:
+            assert (stream.getnchannels(), stream.getsampwidth()) == (1, 2)
+            assert stream.getframerate() == 24000
+            assert stream.getnframes() == len(pcm) // 2
+            assert stream.readframes(stream.getnframes()) == pcm
+    finally:
+        await provider.aclose()
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_closed_response_still_rejects_cancellation_or_expiry(cancelled):
+    control = RequestControl(time.monotonic() - 1)
+    if cancelled:
+        control = RequestControl(time.monotonic() + 10)
+        control.cancel()
+    reply = _Response(
+        SimpleNamespace(status=200, isclosed=lambda: True), None, control, None
+    )
+    with pytest.raises(TTSError):
+        reply.read()
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])

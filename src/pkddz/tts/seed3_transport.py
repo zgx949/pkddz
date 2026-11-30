@@ -170,7 +170,10 @@ class _Response:
         self._control, self._socket = control, stream
 
     def read(self, size: int = -1) -> bytes:
-        self._socket.settimeout(self._control.remaining())
+        remaining = self._control.remaining()
+        if self._response.isclosed():
+            return b""
+        self._socket.settimeout(remaining)
         chunk = self._response.read1(size)
         self._control.remaining()
         return chunk
