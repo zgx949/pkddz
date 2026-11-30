@@ -4,6 +4,8 @@ import asyncio
 from collections.abc import Awaitable
 from dataclasses import dataclass
 
+import httpx2
+
 from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.agents.sdk_json import SDKError
@@ -26,12 +28,17 @@ def system_signal(error: Exception) -> BaseException | None:
     """普通 finally 故障不能吞掉其正在传播的取消或系统退出信号。"""
     current: BaseException | None = error
     seen: set[int] = set()
+    # HTTPX/AnyIO 的超时先内部取消再转 TransportError；那不是玩家 Task 取消。
+    # 真正 Task.cancel 仍由发送门的独立取消事实/checkpoint 优先交付。
+    can_restore_cancel = not isinstance(error, httpx2.TransportError)
     # 有限链必须完整保留信号；只在节点重复时终止，不能按深度静默丢信号。
     while current is not None:
         if id(current) in seen:
             break
         seen.add(id(current))
-        if isinstance(current, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
+        if isinstance(current, (KeyboardInterrupt, SystemExit)):
+            return current
+        if can_restore_cancel and isinstance(current, asyncio.CancelledError):
             return current
         current = current.__context__
     return None

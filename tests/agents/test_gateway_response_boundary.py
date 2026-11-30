@@ -2,6 +2,7 @@
 
 import asyncio
 
+import anyio
 import httpx2
 import pytest
 from tests.agents.gateway_boundary_support import (
@@ -289,3 +290,85 @@ async def test_native_response_hook_deep_or_cyclic_failure_never_completes_tools
         assert len(adapter.requests) == 1 and stream.closes == 1
     finally:
         await adapter.provider.aclose()
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+async def test_anyio_read_timeout_context_is_network_failure_not_player_cancel(
+    protocol,
+):
+    adapter = GatewayAdapter(protocol)
+    baseline = asyncio.current_task().cancelling()
+
+    async def timeout(_request):
+        try:
+            with anyio.fail_after(0):
+                await asyncio.Event().wait()
+        except TimeoutError as caught:
+            assert asyncio.current_task().cancelling() == baseline
+            raise httpx2.ReadTimeout("timeout " + KEY) from caught
+
+    adapter.script.append(timeout)
+    try:
+        with pytest.raises(RetryableProviderError) as caught:
+            await adapter.provider.complete(adapter.request())
+        assert caught.value.kind.value == "network"
+        assert_private(caught.value)
+        assert len(adapter.requests) == 1
+    finally:
+        await adapter.provider.aclose()
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+async def test_gateway_http_wait_is_explicit_finite_and_not_default_five_seconds(
+    protocol,
+):
+    adapter = GatewayAdapter(protocol)
+    stream = BoundaryStream(native_bytes(protocol))
+    bind_stream(adapter, stream)
+    try:
+        result = await adapter.provider.complete(adapter.request())
+        assert result.calls
+        assert adapter.requests[0].extensions["timeout"] == {
+            "connect": 10.0,
+            "read": 60.0,
+            "write": 10.0,
+            "pool": 10.0,
+        }
+    finally:
+        await adapter.provider.aclose()
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+async def test_real_cancel_during_header_read_wins_over_timeout_cleanup(protocol):
+    adapter = GatewayAdapter(protocol)
+    entered = asyncio.Event()
+
+    async def reading(_request):
+        try:
+            entered.set()
+            with anyio.fail_after(60):
+                await asyncio.Event().wait()
+        finally:
+            raise httpx2.ReadTimeout("cleanup " + KEY)
+
+    adapter.script.append(reading)
+    task = asyncio.create_task(adapter.provider.complete(adapter.request()))
+    try:
+        await entered.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError) as caught:
+            await task
+        assert_private(caught.value)
+        assert task.cancelled() and len(adapter.requests) == 1
+    finally:
+        await adapter.provider.aclose()
+
+
+@pytest.mark.parametrize("signal", [KeyboardInterrupt, SystemExit])
+def test_transport_timeout_internal_cancel_does_not_hide_deeper_system_signal(signal):
+    leaf = signal("system signal")
+    internal = asyncio.CancelledError("internal timeout")
+    internal.__context__ = leaf
+    timeout = httpx2.ReadTimeout("timeout " + KEY)
+    timeout.__context__ = internal
+    assert gateway_io.system_signal(timeout) is leaf

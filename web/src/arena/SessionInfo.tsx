@@ -5,7 +5,7 @@ import type { ArenaController, ArenaSnapshot } from "./controller";
 import { SEAT_NAMES, type ArenaLive } from "./types";
 import { SpendingLock } from "./SpendingLock";
 import { BudgetSettings } from "./BudgetSettings";
-import { isModel } from "./roster";
+import { ROSTER, isModel } from "./roster";
 
 export function usd(value: string | null | undefined): string {
   if (value == null) return "未知";
@@ -106,9 +106,13 @@ function ConnectionStatus({ snapshot, controller }: Omit<SessionProps, "state">)
         )}
       </div>
       <p className="arena-model">
-        模型：{status?.model_id || "尚未提供"}
+        DeepSeek 默认模型：{status?.model_id || "尚未提供"}
         <span>{configured}</span>
       </p>
+      {status?.active_game_id && <p>
+        本局选手：{status.players.map((kind) => ROSTER[kind]).join(" / ")}
+      </p>}
+      <p>每席可独立选择模型或本地 Bot；上方选手设置用于下一局。</p>
     </>
   );
 }

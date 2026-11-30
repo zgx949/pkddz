@@ -7,6 +7,10 @@ import { ShowmatchPage } from "./showmatch/ShowmatchPage";
 import { api } from "./showmatch/test-support";
 import { CHIBIS, chibiFor } from "../stage/scene/chibi-assets";
 import type { SeatPresentation } from "../shared/types";
+import { SessionInfo } from "./SessionInfo";
+import { ArenaController } from "./controller";
+import { ShowmatchInfo } from "./showmatch/ShowmatchInfo";
+import { live as showmatchLive } from "./showmatch/test-support";
 
 vi.mock("../stage/scene/SceneBackground", () => ({ SceneBackground: () => null }));
 beforeEach(() => { vi.useFakeTimers(); window.history.replaceState(null, "", "/"); });
@@ -64,4 +68,24 @@ it("shows the saved-on unknown lock without promising zero-cost reconciliation",
   expect(screen.getByText(/普通保守核销无法清除/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /保守核销/ })).toBeNull();
   expect(screen.getAllByText("未知").length).toBeGreaterThan(0);
+});
+
+it("labels the DeepSeek default separately from the actual classic players", () => {
+  const controller = new ArenaController(fakeApi());
+  const snapshot = { ...controller.getSnapshot(), connection: "ready" as const,
+    status: status({ active_game_id: "arena-models", players: ["openai", "claude", "gemini"] }) };
+  render(<SessionInfo snapshot={snapshot} controller={controller} state={null} />);
+  expect(screen.getByText(/DeepSeek 默认模型：service-model-id/)).toBeTruthy();
+  expect(screen.getByText("本局选手：Codex / OpenAI / Claude / Gemini")).toBeTruthy();
+  expect(screen.getByText(/每席可独立选择模型或本地 Bot/)).toBeTruthy();
+});
+
+it("shows the happy-call-rob actual model IDs without calling them all DeepSeek", () => {
+  const current = showmatchLive();
+  current.roster[0] = { ...current.roster[0], provider: "openai", model_id: "gpt-6-luna", display_name: "Codex / OpenAI" };
+  render(<ShowmatchInfo snapshot={{ service: null, config: status(), live: current,
+    game: current.game_id, connection: "ready", busy: false, uncertain: false, error: "" }} />);
+  expect(screen.getByText(/本局选手：Codex \/ OpenAI · gpt-6-luna/)).toBeTruthy();
+  expect(screen.getByText(/DeepSeek 默认模型：service-model-id/)).toBeTruthy();
+  expect(screen.queryByText(/^服务模型/)).toBeNull();
 });

@@ -15,6 +15,8 @@ from pkddz.agents.sdk_session import SDKSession
 from pkddz.store import JsonObject
 
 _PATHS = {"responses": "/v1/responses", "messages": "/v1/messages"}
+_READ_TIMEOUT_S = 60.0
+_IO_TIMEOUT_S = 10.0
 
 
 def gateway_session(config: SDKConfig, protocol: str) -> SDKSession:
@@ -68,7 +70,16 @@ async def request(http: SDKHTTP, body: JsonObject) -> JsonObject:
 async def _read(
     http: SDKHTTP, body: JsonObject, target: SDKTarget
 ) -> tuple[int, JsonObject]:
-    response = await http.client.post("https://" + target.host + target.path, json=body)
+    response = await http.client.post(
+        "https://" + target.host + target.path,
+        json=body,
+        timeout=httpx2.Timeout(
+            _READ_TIMEOUT_S,
+            connect=_IO_TIMEOUT_S,
+            write=_IO_TIMEOUT_S,
+            pool=_IO_TIMEOUT_S,
+        ),
+    )
     return response.status_code, _output(http, response, target.path)
 
 

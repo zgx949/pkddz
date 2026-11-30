@@ -350,3 +350,87 @@ ruff check、format --check（593 文件）、mypy src（214 源文件）通过�
 其余已放行 F1-F3 blob、此前报告及测试前缀、原审脚本/探针/日志/hash 均保留不改。
 本轮仓外完整报告、前红后绿日志/命令/hash、逐路径保护及完整 SHA/tree/clean 收据在
 `/tmp/pkddz-item96-signal-46e45d64/report.md` 和 `delivery.json`，待原审极小定向复核。
+
+## 主人真实使用失败后的修复与完整验收（task_eb0ec7f4e6ef）
+
+本轮从 clean `0e31532e6f38012fa07cb3b5f3cf838bc15d908f` /
+tree `2eb0c0f7fe1d5b28c220a0e4e9b433313e482076` 独立分支普通追加。
+这是重新授权的真实使用排障阶段；此前六次短工具探针不冒称整局验收。
+所有下述真实局均保留原协议、型号、生产参数、工具校验、120 秒回合总上界及
+OS 隔离；没有为了完成验收换型号、挑特殊 seed、减少工具或更改 prompt。
+
+### 真实故障与最小修复
+
+- 保留主人原页 DOM/截图/网络/加载资源和历史失败。原页仍持有
+  `index-Dn7wt0Om.js`，只显示旧选项及 503；新专页加载当前包且已能选择三家。
+  旧加载包是另一个现场事实，不能解释掉后端真实失败，也未刷新原页掩盖现场。
+- 主人旧 Codex 局首次调用 5515ms 失败；自己的 8427 专页通过下拉框选择
+  Codex + 两个贪心 Bot 并点击开始，首次真实调用 5956ms 后同样误报取消并暂停。
+  故障发生后才停止这局自己的测试局；它不是主动停止导致的失败，更不是完成局。
+- 网关原生 HTTP 沿用了 HTTPX 默认 5 秒等待。HTTPX ReadTimeout 的异常上下文含
+  AnyIO 内部超时取消，旧恢复逻辑误当成玩家 Task 取消。`gateway_io.py` 仅对外层
+  TransportError 不恢复这一内部取消；真实 Task 取消仍由独立取消事实/checkpoint
+  优先交付，KeyboardInterrupt/SystemExit 的深链与循环语义保持。
+- `gateway_http.py` 仅给显式网关请求指定 read=60 秒、connect/write/pool 各10秒。
+  官方 SDK 路径及默认超时未变；1 MiB 实际累计读取、关闭/排干上界、双发送守卫、
+  无代理/无重定向/精确 origin 与协议绑定均保留。
+- 两页把默认型号明确标为“DeepSeek 默认模型”，并独立显示本局真实选手；
+  欢乐叫抢同时显示本局每席真实 model_id，说明上方选择用于下一局。
+
+### 实际页面 → 请求 → 工具 → 正式终局
+
+先确认无活跃用户局再做上述一次现服失败复现；修后验收全部在自己的18496实例、
+临时 DB/账本/音频/竞叫 journal 上运行，同一正常配置通过 server-only env_file
+读取凭据，不复制 Key。三家均通过真实页面下拉框及开始按钮创建，搭配两本地 Bot。
+
+| 选手与型号 | 实际游戏 ID | 网关 HTTP 次数 | 墙钟 | 结果 |
+| --- | --- | ---: | ---: | --- |
+| Codex `gpt-6-luna` | `showmatch-c0244cda1daf4963bbf69126c711487b` | 19 | 82.066s | 真实 submit_bid / submit_action，canonical GameFinished，无 forfeit |
+| Claude `claude-haiku-5-5` | `showmatch-3f0249008b4f4c8dbcd044e46cbd82f4` | 29 | 128.156s | 真实 submit_bid / submit_action，canonical GameFinished，无 forfeit |
+| Gemini `gemini-3.1-flash-lite-preview` 首局 | `showmatch-535f753a4c8841aa80e7f48fe4945633` | 28 | 287.159s | 真实 bid/play，达到285秒内部截止后停止；未完成，不算终局 |
+| Gemini 同型号唯一追加局 | `showmatch-4f328cc7b23e4a7e924fe624ce0eac98` | 38 | 110.912s | 真实 submit_bid / submit_action，canonical GameFinished，无 forfeit |
+
+首阶段连同现服失败复现共 **77 次**，明确追加授权的 Gemini 单局另 **38 次**，
+本轮共 **115 次网关 HTTP 尝试**；未把 TTS 请求计入网关数，TTS 未单独计数。
+初始每局不超过300秒/100次，唯一追加局不超过900秒/100次，无其它追加局或混排局。
+Gemini 首局多次查询 list_legal_actions 加上网关延迟而到界，最后一个在途请求被
+自己的限时停止取消；没有把这次真实取消重新归类为超时。追加局仍保留这些工具。
+Codex 有1次、Claude 有2次规则拒绝后由原流程纠正，校验未放宽；完成局调用审计
+无网络/协议错误，均由持久事件中的 GameFinished 而非 stop 或 UI status200 判定。
+
+19/29/38 次完成局调用都有持久 canonical 审计和未定价见证，真实 usage 保留；
+费用仍未知，不伪造价格或以 DeepSeek 费率计算。原95大正文保护仍会隐藏长历史的
+部分导演正文（分别6/11/18条），token与未知费用继续可见，canonical审计保留。
+已有此保护的“正文已隐藏”提示不能冒称网关调用失败，也未为截图放宽保护。
+
+### 导演入口与配置交接
+
+真实 manifest 已配置正确的 `arena.gateway.env_file` 和三型号，故无需主人填写Key。
+但原 `tracks` 仅有 `arena`，而真实欢乐叫抢局属于既有 `arena-showmatch-v1`，
+造成导演来源列表为空。仅准备仓外0600生产清单副本：保留旧 arena，追加上述
+既有赛道，并把 web_dist 指向候选仓外构建；其它配置字段逐值不变。
+在隔离实例实测导演列表包含原用户 `showmatch-77909434b75c4826a174ff40f2a6d5c0`
+及三家已完局，通过选局、跳到终局和展开调用看到真实输入/输出/submit_bid。
+裁判凭证仍走现有输入框、仅内存保留，测试用 stdin 填入后清空，未放入URL/截图。
+副本由 Gemini 协调者复核后部署；本轮不修改真实 manifest、不重启8427。
+
+### 回归、冻结与交付
+
+六个同输入离线反例先在旧实现复现六红（三协议内部超时取消、三协议默认5秒）。
+修后三协议边界、导演 usage、编码规则与分层共157绿；原独审 F1-F3 的123输入
+及信号/邻界83输入共206绿。新增11项覆盖网络分类、显式有限超时、真实读取取消
+与 finally 超时竞态、内部取消后的系统信号；最终补充 network 精确断言后11绿。
+前端选席及两页相关17绿、typecheck、gen:types --check、仓外 build、ruff check/
+format --check、mypy src通过。复用日志不冒称重跑；仅有既有构建体积提示。
+
+净差精确七路径：两个 gateway 源文件、既有 gateway_response_boundary 测试、
+SessionInfo/ShowmatchInfo、既有 roster 测试以及本报告追加；其它 tracked blob 与
+0e315逐路径相同，包含 wire/Timeline/Clip/工具与事实事件、DeepSeek、预算A、
+Seed3/音画/观众OS隔离及 PROGRESS。仓外 dist 保留2 MP3、0 emitted WAV、
+主JS精确12内联WAV与五张原hash立绘。main保持原精确SHA/tree且clean，没有写租约。
+
+脱敏真实证据、逐路径冻结、全部构建文件hash、候选完整SHA/tree/clean收据及
+配置副本交接在 `/tmp/pkddz-item96-live-ctx_9df66ed4044f/report.md` 与 `receipt.json`。
+原用户页、历史记录、原生产配置/预算状态/账本仍保留；仅正常失败复现追加自己的
+现服测试局，没有删历史、清库、重启或部署。候选待原审聚焦此次真实根因后由
+Gemini协调者串行合入与部署，不能将隔离验收写成8427已上线。
