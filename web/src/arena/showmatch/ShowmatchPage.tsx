@@ -32,7 +32,7 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
       <ShowmatchTransport view={view} playback={playback} audio={audio} />
     </section><aside className="arena-controls">
       <ShowmatchControls snapshot={snapshot} controller={controller} />
-      <ShowmatchInfo snapshot={snapshot} />
+      <ShowmatchInfo snapshot={snapshot} controller={controller} />
       {snapshot.game !== snapshot.service?.active?.game_id && snapshot.service?.active
         && <button onClick={controller.watch}>观看当前服务对局</button>}
     </aside></div>

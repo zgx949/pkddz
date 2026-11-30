@@ -37,6 +37,7 @@ class ShowmatchGame:
         self.play_task: asyncio.Task[GameState] | None = None
         self.ready = asyncio.Event()
         self.error: str | None = None
+        self.notice: str | None = None
         self.failure: BaseException | None = None
         self.holding = False
         self.closing = False
@@ -149,7 +150,7 @@ class ShowmatchOpening:
         if self.failure is not None:
             return "error", "Showmatch initialization failed"
         if self.game is not None:
-            return self.game.status(), self.game.error
+            return self.game.status(), self.game.error or self.game.notice
         return "running", None
 
     def fail(self, error: BaseException) -> None:

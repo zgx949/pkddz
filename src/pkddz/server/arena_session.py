@@ -43,9 +43,7 @@ from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
 from pkddz.show import SeatPresentation
-from pkddz.store import (
-    JsonObject,
-)
+from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
@@ -69,7 +67,6 @@ class ArenaSession:
         admission: SessionAdmission | None = None,
     ) -> None:
         """显式启动才打开账本及指定凭据；失败立即释放已取得的锁。"""
-        self.config = config
         self.registry = registry
         self.utc = utc
         self.overrides = overrides
@@ -92,6 +89,11 @@ class ArenaSession:
         except BaseException:
             self.ledger.close()
             raise
+
+    @property
+    def config(self) -> ArenaConfig:
+        """运行中读取共享账本的最新预算配置。"""
+        return self.ledger.config
 
     def bind(self, controller: RuntimeController) -> None:
         """只绑定本服务唯一 controller，重复同对象幂等。"""
@@ -190,7 +192,15 @@ class ArenaSession:
         game.started.set()
         state = self.registry.game(game_id).engine.state
         failed = not task.cancelled() and task.exception() is not None
-        if failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
+        exhausted = self.controller is not None and (
+            self.controller.provider_exhausted(game_id)
+        )
+        if not self.ledger.data.blocked and (
+            exhausted or (failed and bool(self.ledger.conservative(game_id)))
+        ):
+            game.stopped = True
+            game.error = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
+        elif failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
             game.error = "Arena execution paused; explicit control required"
         # 初次 start 失败没有开放回合，不能伪造暂停；保留真实历史并撤销未获 201 的准入。
         if (

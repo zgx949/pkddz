@@ -152,7 +152,11 @@ def _accounting(
         record.type == "BidRequestStarted" for record in facts.journal.records
     )
     calls, spent, reserved, _cap = ledger.game(state.header.game_id)
-    total = sum((_exact(call) for call in (*bid_calls, *play_calls)), Decimal(0))
+    conservative = ledger.conservative(state.header.game_id)
+    total = sum(
+        (_accounted(call, conservative) for call in (*bid_calls, *play_calls)),
+        Decimal(0),
+    )
     if (
         started != len(bid_calls)
         or calls != started + len(play_calls)
@@ -160,6 +164,22 @@ def _accounting(
         or spent != total
     ):
         raise ValueError("调用/Started/审计/费用存在未确认差异")
+
+
+def _accounted(call: LlmCall, conservative: dict[str, Decimal]) -> Decimal:
+    if isinstance(call.request, dict):
+        attempt = call.request.get("attempt_id")
+        if isinstance(attempt, str) and attempt in conservative:
+            if not isinstance(call.response, dict):
+                raise ValueError("缺少保守核销对应审计")
+            accounting = call.response.get("accounting")
+            if (
+                not isinstance(accounting, dict)
+                or accounting.get("complete") is not False
+            ):
+                raise ValueError("保守核销与原始审计矛盾")
+            return conservative[attempt]
+    return _exact(call)
 
 
 def _exact(call: LlmCall) -> Decimal:

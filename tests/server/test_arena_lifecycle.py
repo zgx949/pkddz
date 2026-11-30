@@ -16,7 +16,7 @@ from pkddz.server.referee_models import RefereeError
 from pkddz.store import read_events, read_llm_calls
 
 
-@pytest.mark.parametrize("status", [401, 402, 429, 500, 503])
+@pytest.mark.parametrize("status", [401, 402])
 async def test_http_failure_preserves_reservation_and_pauses_without_retry(
     tmp_path, monkeypatch, status
 ):

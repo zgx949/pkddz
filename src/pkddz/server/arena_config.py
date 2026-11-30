@@ -117,9 +117,9 @@ class ArenaConfig(BaseModel):
     @model_validator(mode="after")
     def limits(self) -> Self:
         """客户端及可信清单均不能抬高本次授权的单局/全测试封顶。"""
-        if not self.game_cap_usd <= self.total_cap_usd <= TOTAL_LIMIT:
+        if not self.game_cap_usd <= self.total_cap_usd <= Decimal("10000"):
             raise ValueError("Invalid Arena total cap")
-        if self.game_cap_usd > GAME_LIMIT or self.max_tokens > self.context_tokens:
+        if self.game_cap_usd > Decimal("1000") or self.max_tokens > self.context_tokens:
             raise ValueError("Invalid Arena game resources")
         if not self.model_id.strip():
             raise ValueError("Explicit Arena model required")

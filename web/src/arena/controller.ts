@@ -1,7 +1,7 @@
 /** One cancellable, sequential polling loop; mutations are never retried. */
 import { ArenaError } from "./decode";
 import { ArenaFacts } from "./facts";
-import type { ArenaApi, ArenaLive, ArenaStatus, Control, Players } from "./types";
+import type { ArenaApi, ArenaLive, ArenaStatus, BudgetInput, Control, Players } from "./types";
 import { writeDeadline } from "./write-deadline";
 
 type WriteAction = Control | "create" | "reconcile";
@@ -241,6 +241,11 @@ export class ArenaController {
     this.write((signal) => this.api.create([...players], signal), "create");
   reconcile = (): Promise<void> =>
     this.write((signal) => this.api.reconcile(signal), "reconcile");
+  saveBudget = async (input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus> => {
+    const status = await this.api.budget(input, signal);
+    if (this.active) this.patch({ status });
+    return status;
+  };
   control = (action: Control): Promise<void> => {
     const game = this.snapshot.game;
     if (game === null) return Promise.resolve();

@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
+from pkddz.server.arena_budget import ArenaBudget
 from pkddz.server.arena_config import ArenaConfig, regular_file
 
 _MILLION = 1_000_000
@@ -29,6 +30,7 @@ class _Game(BaseModel):
     spent: Amount = Decimal(0)
     calls: Annotated[StrictInt, Field(ge=0)] = 0
     reservations: dict[str, Amount] = Field(default_factory=dict)
+    conservative: dict[str, Amount] = Field(default_factory=dict)
 
 
 class _Ledger(BaseModel):
@@ -36,6 +38,7 @@ class _Ledger(BaseModel):
     version: Literal[1] = 1
     blocked: StrictBool = False
     games: dict[str, _Game] = Field(default_factory=dict)
+    budget: ArenaBudget | None = None
 
 
 class _Authority:
@@ -122,6 +125,8 @@ class ArenaLedger:
         self._authority = _Authority(self.path)
         try:
             self.data = self._load()
+            if self.data.budget is not None:
+                self.config = config.model_copy(update=self.data.budget.model_dump())
             self._validate(self.data)
         except BaseException:
             self._authority.close()
@@ -143,6 +148,10 @@ class ArenaLedger:
 
     def _validate(self, data: _Ledger) -> None:
         for game in data.games.values():
+            if _sum(game.conservative.values()) > game.spent:
+                raise ArenaBudgetError("Arena conservative settlement conflict")
+            if game.conservative.keys() & game.reservations.keys():
+                raise ArenaBudgetError("Arena duplicate settlement conflict")
             if game.cap <= 0 or game.cap > self.config.game_cap_usd:
                 raise ArenaBudgetError("Arena ledger cap conflict")
             if _committed(game) > game.cap:
@@ -224,6 +233,31 @@ class ArenaLedger:
         self.data.blocked = True
         self._save()
 
+    def settle_conservative(self, game_id: str, attempt: str) -> None:
+        """网络中断按已落盘预留全额核销，保留逐次见证且不封锁其他局。"""
+        self._require_open()
+        game = self.data.games[game_id]
+        amount = game.reservations[attempt]
+        game.conservative[attempt] = amount
+        self.settle(game_id, attempt, amount)
+
+    def conservative(self, game_id: str) -> dict[str, Decimal]:
+        """只读保守核销见证；用于核对费用不完整的原始审计。"""
+        return dict(self.data.games[game_id].conservative)
+
+    def update_budget(self, budget: ArenaBudget) -> None:
+        """共享活局与新局立即应用；不能降低到已花或在途预留以下。"""
+        self._require_open()
+        if self.committed > budget.total_cap_usd or any(
+            _committed(game) > budget.game_cap_usd for game in self.data.games.values()
+        ):
+            raise ValueError("预算不能低于已支出与在途预留")
+        self.data.budget = budget
+        for game in self.data.games.values():
+            game.cap = budget.game_cap_usd
+        self._save()
+        self.config = self.config.model_copy(update=budget.model_dump())
+
     def reconcile_conservative(self) -> None:
         """调用方锁内确认无活跃/在途局后，将未知预留全额计入已花并解封。"""
         self._require_open()
@@ -233,6 +267,7 @@ class ArenaLedger:
             return
         candidate = self.data.model_copy(deep=True)
         for game in candidate.games.values():
+            game.conservative.update(game.reservations)
             game.spent = _committed(game)
             game.reservations.clear()
         candidate.blocked = False
@@ -266,7 +301,7 @@ class ArenaLedger:
     def _save(self) -> None:
         # 失败以后也不放行下一次网络；内存状态保持最保守归属。
         try:
-            self._authority.publish(self.data.model_dump_json())
+            self._authority.publish(self.data.model_dump_json(exclude_none=True))
         except (OSError, ValueError):
             self.data.blocked = True
             raise ArenaBudgetError("Arena ledger persistence unavailable") from None

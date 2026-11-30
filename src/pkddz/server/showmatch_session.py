@@ -238,7 +238,8 @@ class ShowmatchSession:
             try:
                 await self.controls.apply(game, action)
             except BaseException as error:
-                game.failure, game.error = error, "Showmatch control unavailable"
+                game.failure = error
+                game.error = "本场控制尚未完成，请重试停止；停止后可核销解封并开始新局"
                 raise
             return self.status(game_id)
 

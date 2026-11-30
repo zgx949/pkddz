@@ -69,6 +69,8 @@ class ShowmatchDriver:
                     )
                 )
             if result != TurnOutcome.ACCEPTED:
+                if result == TurnOutcome.SUSPENDED and not self.providers.blocked():
+                    self._provider_stopped(game)
                 return
         if game.bid.state.status == "LOCKED" and not game.holding:
             async with self.admission.lock:
@@ -89,6 +91,9 @@ class ShowmatchDriver:
         game.ready.set()
         if not task.cancelled() and task.exception() is not None:
             game.failure = task.exception()
+            if self._accounted_failure(game):
+                self._provider_stopped(game)
+                return
             game.error = "Showmatch execution paused; explicit control required"
 
     def track_play(self, game: ShowmatchGame, task: asyncio.Task[GameState]) -> None:
@@ -104,14 +109,47 @@ class ShowmatchDriver:
             return
         if task.exception() is not None:
             game.failure = task.exception()
+            if self._accounted_failure(game):
+                self._stop_failed_play(game)
+                return
             game.error = "Showmatch execution paused; explicit control required"
             return
         try:
             self.publish_play(game, task.result())
+            if self.controller.provider_exhausted(game.game_id) and not (
+                self.providers.blocked()
+            ):
+                self._provider_stopped(game)
         except BaseException as error:
             # 同步发布的失败属于game，绝不逃逸到event-loop或另造无主Task。
             game.failure = error
             _LOGGER.exception("Showmatch publication failed; explicit control required")
+
+    def _provider_stopped(self, game: ShowmatchGame) -> None:
+        try:
+            game.bid.stop(game.stamp())
+        except BaseException as error:
+            game.failure, game.error = error, "本场停止尚未确认，请重试停止本场"
+            _LOGGER.exception("Showmatch stop unconfirmed")
+            return
+        game.notice = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
+
+    def _stop_failed_play(self, game: ShowmatchGame) -> None:
+        try:
+            self.publish_play(game, self.registry.game(game.game_id).engine.state)
+        except BaseException as error:
+            game.failure, game.error = error, "本场停止尚未确认，请重试停止本场"
+            _LOGGER.exception("Showmatch suspension unconfirmed")
+            return
+        self._provider_stopped(game)
+
+    def _accounted_failure(self, game: ShowmatchGame) -> bool:
+        return (
+            not self.providers.blocked()
+            and not self.providers.pending()
+            and bool(self.providers.arena.ledger.conservative(game.game_id))
+            and game.bid.state.status in ("SUSPENDED", "PLAYING")
+        )
 
     def publish_play(
         self,

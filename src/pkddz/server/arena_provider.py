@@ -18,12 +18,14 @@ from pkddz.agents import (
     Provider,
     ProviderRequest,
     ProviderResponse,
+    RetryableProviderError,
     TokenPrice,
     ToolInvocation,
     Usage,
     export_openai_tools,
     greedy_bot,
     prompts,
+    provider_deadline_expired,
     random_bot,
     sdk,
 )
@@ -120,7 +122,7 @@ class BudgetedProvider:
         self.on_reserved = on_reserved
 
     async def complete(self, request: ProviderRequest) -> ProviderResponse:
-        """预留先落盘才允许网络；错误/取消/坏 usage 全部保留预留并封闭。"""
+        """先落盘再发送；可重试平台失败按最坏费用结算后交原代理有限重试。"""
         self.ledger.reserve(self.game_id, request.attempt_id)
         try:
             if self.on_reserved is not None:
@@ -134,6 +136,30 @@ class BudgetedProvider:
                 self.game_id, request.attempt_id, self.price.cost(response.usage)
             )
             return response
+        except RetryableProviderError as error:
+            self._settle_retryable(request, error)
+            raise
+        except asyncio.CancelledError:
+            if provider_deadline_expired():
+                self.ledger.settle_conservative(self.game_id, request.attempt_id)
+            else:
+                self.ledger.uncertain()
+            raise
+        except BaseException:
+            self.ledger.uncertain()
+            raise
+
+    def _settle_retryable(
+        self, request: ProviderRequest, error: RetryableProviderError
+    ) -> None:
+        try:
+            if error.usage is None:
+                self.ledger.settle_conservative(self.game_id, request.attempt_id)
+                return
+            self._require_bounds(error.usage)
+            self.ledger.settle(
+                self.game_id, request.attempt_id, self.price.cost(error.usage)
+            )
         except BaseException:
             self.ledger.uncertain()
             raise
@@ -152,13 +178,12 @@ class ConfiguredProviders:
 
     def __init__(
         self,
-        config: ArenaConfig,
+        _config: ArenaConfig,
         ledger: ArenaLedger,
         utc: Callable[[], str],
         key: str | None,
     ) -> None:
         """启动只保存可信资源；首个真实模型席才创建 SDK HTTP。"""
-        self.config = config
         self.ledger = ledger
         self.utc = utc
         self.key = key
@@ -167,6 +192,11 @@ class ConfiguredProviders:
         self._cleanups: list[_OwnedCleanup] = []
         self.closed = False
         self._close_task: asyncio.Task[None] | None = None
+
+    @property
+    def config(self) -> ArenaConfig:
+        """与在线预算共享配置；已创建的SDK由共享ledger继续硬控费。"""
+        return self.ledger.config
 
     def configure(self, game_id: str, players: Players) -> None:
         """新局配置一次后禁止换席；缺 key 时只允许显式纯 Bot。"""
@@ -206,7 +236,7 @@ class ConfiguredProviders:
             identity,
             {"max_output_tokens": self.config.max_tokens},
             self.config.api_key_env,
-            self.config.game_cap_usd,
+            Decimal("1000"),
             price,
             1000,
         )

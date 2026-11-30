@@ -1,7 +1,7 @@
 /** Serial poll ownership and one-shot writes; uncertain creation stays locked. */
 import type { ShowmatchCreate, ShowmatchLive, ShowmatchServiceStatus,
   ShowmatchStatus } from "../../shared/types";
-import type { ArenaStatus, Control } from "../types";
+import type { ArenaStatus, BudgetInput, Control } from "../types";
 import type { PollClock } from "../controller";
 import type { ShowmatchApi } from "./api";
 import { ShowmatchError } from "./decode";
@@ -72,11 +72,9 @@ export class ShowmatchController {
     let uncertain = this.snapshot.uncertain;
     if (uncertain && this.confirmed(service.active)) uncertain = false;
     this.patch({ service, game, uncertain });
-    if (!this.snapshot.config) {
-      const config = await this.api.config(signal);
-      if (!this.current(generation)) return;
-      this.patch({ config });
-    }
+    const config = await this.api.config(signal);
+    if (!this.current(generation)) return;
+    this.patch({ config });
     if (game) {
       const incoming = await this.api.live(game, signal);
       if (!this.current(generation)) return;
@@ -160,6 +158,39 @@ export class ShowmatchController {
   }
   create = (input: ShowmatchCreate) =>
     this.write((signal) => this.api.create(input, signal), "create");
+  saveBudget = async (input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus> => {
+    const config = await this.api.budget(input, signal);
+    if (this.active) this.patch({ config });
+    return config;
+  };
+  reconcile = async (): Promise<void> => {
+    if (!this.active || this.snapshot.busy || this.snapshot.uncertain) return;
+    this.cancel();
+    const generation = this.generation;
+    const request = new AbortController();
+    this.pending = request;
+    const timer = this.clock.later(() => request.abort(), 10000);
+    this.patch({ busy: true, error: "" });
+    try {
+      const active = this.snapshot.service?.active;
+      if (active && ["running", "paused", "error"].includes(active.status)) {
+        const stopped = await this.api.control(active.game_id, "stop", request.signal);
+        if (!this.current(generation)) return;
+        this.patch({ service: { enabled: true, active: stopped } });
+      }
+      const config = await this.api.reconcile(request.signal);
+      if (this.current(generation)) this.patch({ config, error: "" });
+    } catch {
+      if (this.current(generation)) this.patch({
+        error: "解封尚未完成，请核对连接并重试；当前请求须停止后才能核销",
+      });
+    } finally {
+      this.clock.clear(timer);
+      if (this.current(generation)) {
+        this.patch({ busy: false }); void this.poll();
+      }
+    }
+  };
   control = (action: Control) => {
     const game = this.snapshot.game;
     if (!game || this.snapshot.live?.status === "history_readonly")

@@ -1,10 +1,31 @@
 """agents 层供应商时间归责；真实预算账户仍使用已合 T11。"""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from pkddz.agents.agent_types import AgentFault
 from pkddz.engine import Budget, BudgetClockError, MillisecondClock, TurnBudget
+
+_DEADLINE: ContextVar[float | None] = ContextVar("provider_deadline", default=None)
+
+
+@contextmanager
+def provider_deadline(remaining_ms: int) -> Iterator[float]:
+    """同Task共享有限重试绝对截止时间，取消时区分到期与人工停止。"""
+    deadline = asyncio.get_running_loop().time() + remaining_ms / 1000
+    token = _DEADLINE.set(deadline)
+    try:
+        yield deadline
+    finally:
+        _DEADLINE.reset(token)
+
+
+def provider_deadline_expired() -> bool:
+    """可信时间守卫到期才允许把取消作为该次超时保守结算。"""
+    deadline = _DEADLINE.get()
+    return deadline is not None and asyncio.get_running_loop().time() >= deadline
 
 
 class ProviderClock:

@@ -14,7 +14,11 @@ from pkddz.server.runtime_registry import RuntimeRegistry
 class DealingSession(Protocol):
     """锁内初始化所需的 Arena 资源；不取得 current 或费用预留能力。"""
 
-    config: ArenaConfig
+    @property
+    def config(self) -> ArenaConfig:
+        """读取共享在线预算。"""
+        ...
+
     registry: RuntimeRegistry
     timeline: RefereeTimeline | None
     games: dict[str, _Game]

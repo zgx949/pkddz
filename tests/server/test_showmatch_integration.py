@@ -126,7 +126,15 @@ async def test_real_suspended_play_publication_failure_is_owned_without_callback
 ):
     model = ScriptedSDK()
     model.before = fail_play_http
-    bundle, _ = await bundle_at(tmp_path, monkeypatch, model=model)
+    bundle, _ = await bundle_at(
+        tmp_path,
+        monkeypatch,
+        model=model,
+        changes={
+            "game_cap_usd": "10",
+            "total_cap_usd": "100",
+        },
+    )
     session, loop, leaks = bundle.showmatch.session, asyncio.get_running_loop(), []
     previous = loop.get_exception_handler()
     loop.set_exception_handler(lambda _loop, context: leaks.append(context))
@@ -146,8 +154,8 @@ async def test_real_suspended_play_publication_failure_is_owned_without_callback
         calls = len(model.requests)
         assert (await session.control(game.game_id, "pause")).status == "paused"
         assert game.bid.state.resume_status == "PLAYING" and game.error is None
-        with pytest.raises(RefereeError):
-            await session.control(game.game_id, "resume")
+        assert bundle.arena.ledger.spent is not None
+        assert (await session.control(game.game_id, "stop")).status == "stopped"
         assert len(model.requests) == calls and leaks == []
     finally:
         await bundle.close()

@@ -191,7 +191,7 @@ def open_runtime(
         )
         owner.arena.fallback = factory
         factory = owner.arena.agent
-        policy = DriverPolicy(RetryPolicy(max_attempts=1), wait)
+        policy = DriverPolicy(RetryPolicy(3, 400, 1200, respect_deadline=True), wait)
     if policy is None:
         policy = DriverPolicy(RetryPolicy(), wait)
     if owner.arena is not None:
