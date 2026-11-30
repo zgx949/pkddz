@@ -57,8 +57,12 @@ describe("minimal Chinese Arena homepage", () => {
     );
     expect(screen.queryByRole("link", { name: /本局大屏/ })).toBeNull();
     expect(
-      view.container.querySelectorAll("input:not([type=range]),textarea"),
+      view.container.querySelectorAll(
+        "input:not([type=range]):not([type=checkbox]),textarea",
+      ),
     ).toHaveLength(0);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: "背景音乐" })).toBeDefined();
     expect(view.container.textContent).not.toMatch(/token|deepseek-chat|已连接真实/);
     expect(api.create).not.toHaveBeenCalled();
   });
@@ -133,10 +137,12 @@ describe("minimal Chinese Arena homepage", () => {
     vi.mocked(api.live).mockResolvedValue(live("5"));
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(screen.getByText("◷ 正在回放")).toBeDefined();
-    expect(screen.getByRole("slider")).toHaveProperty("value", "100");
+    expect(screen.getByRole("slider", { name: "回看本局" }))
+      .toHaveProperty("value", "100");
     fireEvent.click(screen.getByRole("button", { name: "返回直播" }));
     expect(screen.getByText("● 跟随直播")).toBeDefined();
-    expect(screen.getByRole("slider")).toHaveProperty("value", "800");
+    expect(screen.getByRole("slider", { name: "回看本局" }))
+      .toHaveProperty("value", "800");
   });
   it("shows disabled and failed services honestly", async () => {
     const api = fakeApi(status({ enabled: false }));

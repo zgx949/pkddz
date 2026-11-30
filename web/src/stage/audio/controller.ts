@@ -8,6 +8,8 @@ import {
   type SoundHandle, type StageAudio,
 } from "./types";
 import { VoiceBank, type VoicePosition } from "./voices";
+import { MusicTransport } from "./bgm/transport";
+import { musicFrame } from "./bgm/frames";
 
 function validFrame(frame: AudioFrame): boolean {
   return Number.isFinite(frame.rate) && frame.rate >= 0.25 && frame.rate <= 8
@@ -23,6 +25,7 @@ function changedTransport(previous: AudioFrame, next: AudioFrame): boolean {
 }
 
 class Controller implements StageAudio {
+  readonly music: MusicTransport;
   private snapshot: AudioSnapshot = MUTED_AUDIO;
   private readonly listeners = new Set<() => void>();
   private readonly cues = new Set<SoundHandle>();
@@ -38,6 +41,7 @@ class Controller implements StageAudio {
 
   constructor(private readonly options: AudioOptions) {
     this.clock = options.clock ?? (() => performance.now());
+    this.music = new MusicTransport(this.clock);
     this.available = options.available ?? browserAudioAvailable;
     if (!this.available()) this.snapshot = { mode: "unavailable", issue: null };
   }
@@ -46,17 +50,21 @@ class Controller implements StageAudio {
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+    const unsubscribe = this.music.subscribe(listener);
+    return () => { this.listeners.delete(listener); unsubscribe(); };
   };
 
   update(frame: AudioFrame): void {
     if (this.snapshot.mode === "disposed") return;
-    if (!validFrame(frame)) { this.clear(); this.fail(); return; }
+    if (!validFrame(frame)) {
+      this.music.detach(); this.clear(); this.fail(); return;
+    }
     const previous = this.frame;
     let reset = !previous || changedTransport(previous, frame);
     if (previous && this.drifted(frame)) reset = true;
     if (reset) this.clear();
     this.frame = frame; this.observed = this.clock();
+    this.music.update(musicFrame(frame));
     if (this.snapshot.mode !== "enabled") return;
     if (this.runtime?.state !== "running") { this.interrupted(); return; }
     this.voices?.prefetch(frame.prefetch ?? []);
@@ -79,6 +87,7 @@ class Controller implements StageAudio {
       if (generation !== this.generation || this.runtime !== runtime) return;
       if (runtime.state !== "running") throw new Error("Audio remains suspended");
       this.set({ mode: "enabled", issue: null });
+      this.music.attach(runtime.music);
       this.voices?.prefetch(this.frame?.prefetch ?? []);
       if (this.frame?.playing) this.voices?.sync(this.frame.state?.audio ?? []);
     } catch {
@@ -99,6 +108,7 @@ class Controller implements StageAudio {
   dispose(): void {
     if (this.snapshot.mode === "disposed") { this.retryCleanup(); return; }
     this.release(); this.frame = null;
+    this.music.dispose();
     this.set({ mode: "disposed", issue: this.snapshot.issue });
     this.listeners.clear();
   }
@@ -153,6 +163,7 @@ class Controller implements StageAudio {
   }
 
   private interrupted(): void {
+    this.music.detach();
     this.clear(); this.set({ mode: "muted", issue: AUDIO_FAILURE });
   }
 
@@ -162,6 +173,7 @@ class Controller implements StageAudio {
   }
 
   private release(): void {
+    this.music.detach();
     ++this.generation; this.unlocking = false; this.clear(); this.voices = null;
     if (this.runtime) this.cleanup.retain(this.runtime);
     this.runtime = null;

@@ -5,6 +5,7 @@ import type {
   AudioRuntime, CueName, DecodedAudio, SoundHandle, VoiceRequest,
 } from "./types";
 import { audioVolume } from "./types";
+import { createNativeMusic } from "./bgm/native";
 
 const RESUME_TIMEOUT_MS = 5000;
 const RESUME_POLL_MS = 20;
@@ -128,6 +129,7 @@ function sourceHandle(
 
 function startVoice(
   context: AudioContext, data: DecodedAudio, request: VoiceRequest,
+  speech: (handle: SoundHandle) => void,
 ): SoundHandle {
   if (!data.buffer) throw new Error("Missing decoded audio");
   const source = context.createBufferSource();
@@ -139,6 +141,7 @@ function startVoice(
   const handle = sourceHandle(source, gain, () => { source.buffer = null; });
   try { source.start(context.currentTime, request.offset, request.duration); }
   catch (error) { handle.stop(); throw error; }
+  speech(handle);
   return handle;
 }
 
@@ -168,6 +171,7 @@ export function createBrowserAudio(
 ): AudioRuntime {
   const context = new AudioContext();
   const readiness = new NativeResume(context);
+  const background = createNativeMusic(context);
   const nodes = new Set<SoundHandle>();
   const track = (handle: SoundHandle) => {
     nodes.add(handle);
@@ -175,6 +179,8 @@ export function createBrowserAudio(
     return handle;
   };
   return {
+    music: { ...background.music, loop: (data, offset, rate) =>
+      track(background.music.loop(data, offset, rate)) },
     get state() { return context.state; },
     resume: readiness.resume,
     async close() {
@@ -187,7 +193,8 @@ export function createBrowserAudio(
       const buffer = await context.decodeAudioData(bytes);
       return { buffer, duration: buffer.duration };
     },
-    voice: (data, request) => track(startVoice(context, data, request)),
+    voice: (data, request) =>
+      track(startVoice(context, data, request, background.speech)),
     cue(name: CueName, volume: number, rate: number) {
       const notes = cueNotes(name).map((note) =>
         track(startNote(context, note, volume, rate)));

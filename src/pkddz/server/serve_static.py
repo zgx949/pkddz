@@ -23,6 +23,7 @@ _MIME = {
     ".json": "application/json",
     ".wasm": "application/wasm",
     ".map": "application/json",
+    ".mp3": "audio/mpeg",
 }
 
 

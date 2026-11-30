@@ -6,6 +6,7 @@ import type { ShowmatchAudioFrame } from "../../stage/audio/bid-audio";
 import { MUTED_AUDIO, type AudioOptions,
   type AudioSnapshot } from "../../stage/audio/types";
 import type { ShowmatchPlaybackState } from "./playback";
+import { useMusicControl } from "../../stage/audio/bgm/useMusicControl";
 
 export { showmatchAudioAllowed } from "./audio-policy";
 
@@ -21,6 +22,7 @@ export function showmatchAudioFrame(view: ShowmatchPlaybackState,
 export function useShowmatchAudio(view: ShowmatchPlaybackState, audible: boolean,
   options: AudioOptions = {}) {
   const owner = useRef<ShowmatchAudio | null>(null);
+  const music = useMusicControl(owner);
   const frame = showmatchAudioFrame(view, audible);
   const latest = useRef(frame); latest.current = frame;
   const initial = useRef(options);
@@ -31,8 +33,11 @@ export function useShowmatchAudio(view: ShowmatchPlaybackState, audible: boolean
       if (owner.current) return;
       const audio = createShowmatchAudio(initial.current);
       owner.current = audio;
-      unsubscribe = audio.subscribe(() => setSnapshot(audio.getSnapshot()));
+      unsubscribe = audio.subscribe(() => {
+        setSnapshot(audio.getSnapshot()); music.refresh();
+      });
       audio.update(latest.current); setSnapshot(audio.getSnapshot());
+      music.refresh();
     };
     const stop = () => {
       unsubscribe(); owner.current?.dispose(); owner.current = null;
@@ -51,5 +56,5 @@ export function useShowmatchAudio(view: ShowmatchPlaybackState, audible: boolean
     await owner.current?.enable(event);
   }, []);
   const mute = useCallback(() => owner.current?.mute(), []);
-  return { snapshot, enable, mute };
+  return { snapshot, enable, mute, music: music.control };
 }

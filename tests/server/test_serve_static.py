@@ -108,3 +108,13 @@ async def test_real_assets_have_expected_type_and_nested_directories(client, tmp
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/css")
     assert "color: red" in response.text
+
+
+async def test_bgm_mp3_is_served_unchanged_with_audio_mime(client, tmp_path):
+    content = b"ID3\x04\x00\x00local-bgm-fixture"
+    (tmp_path / "dist/assets/bgm-lobby.mp3").write_bytes(content)
+    response = await client.get("/assets/bgm-lobby.mp3")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.content == content
+    assert (await client.get("/assets/missing.mp3")).status_code == 404

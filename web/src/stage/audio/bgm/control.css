@@ -1,0 +1,25 @@
+.stage-audio-control {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bgm-control, .bgm-control label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bgm-control { gap: 6px 10px; font-size: 12px; }
+.bgm-control input[type="range"] {
+  width: 80px;
+  min-width: 0;
+  flex: none;
+  accent-color: #e2bb72;
+}
+.bgm-control input[type="checkbox"] {
+  width: auto;
+  min-width: 0;
+  flex: none;
+  accent-color: #e2bb72;
+}

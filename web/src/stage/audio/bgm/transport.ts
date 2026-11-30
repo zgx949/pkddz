@@ -37,21 +37,32 @@ export class MusicTransport {
   };
   setVolume = (volume: number) => {
     this.set({ volume: audioVolume(volume) });
-    this.runtime?.volume(this.snapshot.volume);
+    this.applyVolume();
   };
+  private applyVolume() {
+    try { this.runtime?.volume(this.snapshot.volume); }
+    catch { this.set({ issue: MUSIC_FAILURE }); }
+  }
   attach(runtime: MusicRuntime | undefined) {
     this.detach(); this.runtime = runtime ?? null;
-    this.runtime?.volume(this.snapshot.volume); this.set({ issue: null });
+    this.set({ issue: null }); this.applyVolume();
     this.start();
   }
   update(frame: MusicFrame) {
     const previous = this.frame;
     if (!Number.isFinite(frame.timeMs) || !Number.isFinite(frame.rate)
       || frame.rate < .25 || frame.rate > 8) { this.stop(); return; }
-    if (previous && changed(previous, frame)) this.stop();
+    if (previous && (changed(previous, frame) || this.drifted(previous, frame)))
+      this.stop();
     this.frame = frame; this.observed = this.now();
     if (!frame.playing) this.stop();
     this.start();
+  }
+  private drifted(before: MusicFrame, after: MusicFrame) {
+    if (!before.playing || before.timeMs === after.timeMs) return false;
+    const expected = before.timeMs + Math.max(0, this.now() - this.observed)
+      * before.rate;
+    return Math.abs(after.timeMs - expected) > 120;
   }
   private start() {
     if (!this.runtime || !this.snapshot.enabled || this.snapshot.issue
@@ -82,9 +93,14 @@ export class MusicTransport {
   }
   private stop() {
     ++this.generation; this.abort?.abort(); this.abort = null;
-    this.handle?.stop(); this.handle = null;
+    const handle = this.handle; this.handle = null;
+    try { handle?.stop(); }
+    catch { this.set({ issue: MUSIC_FAILURE }); }
   }
   detach() {
     this.stop(); this.runtime = null; this.buffers.clear();
+  }
+  dispose() {
+    this.detach(); this.frame = null; this.listeners.clear();
   }
 }

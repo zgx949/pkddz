@@ -5,6 +5,7 @@ import { createBrowserAudio } from "./native";
 import { readShowmatchAudio } from "./bid-media";
 import { BidAudio, type ShowmatchAudioFrame } from "./bid-audio";
 import { upcomingAudio } from "./prefetch";
+import { musicFrame } from "./bgm/frames";
 import { AUDIO_FAILURE, audioVolume, type AudioFrame, type AudioOptions,
   type AudioRuntime,
   type SoundHandle, type StageAudio } from "./types";
@@ -16,11 +17,15 @@ function playFrame(frame: ShowmatchAudioFrame): AudioFrame {
   if (frame.state?.kind === "play") state = frame.state.state;
   const play = frame.state?.timeline.segments.find((segment) => segment.kind === "play");
   const time = (frame.state?.timeMs ?? 0) - (play?.start_ms ?? 0);
-  return { state, playing: frame.playing, rate: frame.rate,
+  const value = { state, playing: frame.playing, rate: frame.rate,
     prefetch: upcomingAudio(play?.timeline.clips ?? [], time),
     identity: { gameId: frame.state?.timeline.game_id ?? "",
       revision: frame.state?.timeline.rev ?? 1 },
     seekId: `${frame.seekId}:${frame.state?.kind ?? "empty"}` };
+  // Bid time belongs to the opening track; play time remains segment-local.
+  return { ...value, music: { ...musicFrame(value),
+    timeMs: frame.state?.localTimeMs ?? 0,
+    playing: frame.playing || frame.state === null } };
 }
 function reset(previous: ShowmatchAudioFrame | null, next: ShowmatchAudioFrame) {
   return !previous || previous.seekId !== next.seekId || previous.rate !== next.rate
@@ -46,6 +51,7 @@ function endpointCues(previous: ShowmatchAudioFrame, next: ShowmatchAudioFrame,
       && clip.event_seq === cue.sequence));
 }
 class ShowmatchAudioOwner implements ShowmatchAudio {
+  get music() { return this.owner.music; }
   private bid: BidAudio;
   private owner: StageAudio;
   private runtime: AudioRuntime | null = null;

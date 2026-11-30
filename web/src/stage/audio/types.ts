@@ -1,6 +1,8 @@
 /** Local presentation audio boundary; no wire or scoring types are changed. */
 import type { SfxClip } from "../../shared/types";
 import type { AudioClip, Immutable, StageState } from "../../timeline/state";
+import type { MusicFrame, MusicRuntime } from "./bgm/types";
+import type { MusicTransport } from "./bgm/transport";
 
 export type CueName =
   | "deal" | "play" | "pass" | "tick" | "bomb"
@@ -14,6 +16,7 @@ export interface AudioFrame {
   /** Increment on every explicit seek/replay, including a seek to the same time. */
   readonly seekId: string | number;
   readonly prefetch?: readonly Immutable<AudioClip>[];
+  readonly music?: MusicFrame;
 }
 
 export interface AudioSnapshot {
@@ -41,6 +44,7 @@ export interface VoiceRequest {
 
 /** Injectable boundary for real WebAudio or deterministic tests. */
 export interface AudioRuntime {
+  readonly music?: MusicRuntime;
   readonly state: AudioContextState;
   resume(): Promise<void>;
   close(): Promise<void>;
@@ -61,6 +65,7 @@ export interface AudioOptions {
 }
 
 export interface StageAudio {
+  readonly music: MusicTransport;
   getSnapshot(): AudioSnapshot;
   subscribe(listener: () => void): () => void;
   update(frame: AudioFrame): void;

@@ -1,6 +1,7 @@
 /** Coordinator mounts this opt-in control in the Arena control bar only. */
 import { useId } from "react";
 import type { AudioControl } from "./useStageAudio";
+import { BgmControl } from "./bgm/BgmControl";
 
 /** Accessible native button also receives keyboard-generated trusted clicks. */
 export function StageAudioControl({ audio }: { readonly audio: AudioControl }) {
@@ -19,5 +20,6 @@ export function StageAudioControl({ audio }: { readonly audio: AudioControl }) {
       {audio.snapshot.issue}
       {disabled && " 当前环境保持静音。"}
     </span>
+    {audio.music && <BgmControl music={audio.music} disabled={disabled} />}
   </span>;
 }
