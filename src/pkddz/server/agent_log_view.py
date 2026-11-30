@@ -1,6 +1,7 @@
 """Agent 审计的展示投影；独立于冻结引擎/WS wire schema。"""
 
 import json
+from datetime import UTC, datetime
 
 from pydantic import JsonValue, TypeAdapter
 
@@ -8,6 +9,7 @@ from pkddz.store import REDACTED, JsonObject, LlmCall, redact, redact_dialogue
 
 _JSON = TypeAdapter(JsonValue)
 _VIEW_LIMIT = 262144
+_METADATA_LIMIT = 256
 _HIDDEN = "对话超出安全深度或体积限制，正文已隐藏"
 
 
@@ -71,17 +73,39 @@ def _unknown_usage(call: LlmCall, response: JsonObject, accounting: JsonObject) 
 
 def present(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     """先对全部原始字段一起脱敏，再提取气泡与工具参数，避免旁路泄露。"""
+    entry = {**entry, "ts": _timestamp(entry.get("ts"))}
     value = redact_dialogue(entry, secrets)
     if not isinstance(value, dict):
-        return _hidden_entry(entry, secrets)
-    clean = value
-    clean["request"] = request_view(clean.get("request"))
-    clean["response"] = response_view(clean.get("response"))
-    error = clean.get("error")
-    if error is not None:
-        clean["error"] = {"summary": _summary(error), "details": error}
+        value = _hidden_entry(entry, secrets)
+    else:
+        value["request"] = request_view(value.get("request"))
+        value["response"] = response_view(value.get("response"))
+        error = value.get("error")
+        if error is not None:
+            value["error"] = {"summary": _summary(error), "details": error}
+    clean = _metadata(value)
     if len(json.dumps(clean)) > _VIEW_LIMIT:
-        return _hidden_entry(entry, secrets)
+        clean = _hidden_entry(entry, secrets)
+    return clean
+
+
+def _timestamp(value: JsonValue) -> str:
+    try:
+        return (
+            datetime.fromisoformat(str(value))
+            .astimezone(UTC)
+            .isoformat(timespec="microseconds")
+        )
+    except (ValueError, OverflowError):
+        return str(value)[:_METADATA_LIMIT]
+
+
+def _metadata(entry: JsonObject) -> JsonObject:
+    """正文保留独立预算；所有顶层元数据文本使用紧凑长度上限。"""
+    clean = dict(entry)
+    for key, value in entry.items():
+        if key not in ("request", "response", "error") and isinstance(value, str):
+            clean[key] = value[:_METADATA_LIMIT]
     return clean
 
 
@@ -110,7 +134,7 @@ def _hidden_entry(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     clean["request"] = request_view(_HIDDEN)
     clean["response"] = response_view(_HIDDEN)
     clean["error"] = {"summary": _HIDDEN, "details": _HIDDEN}
-    return clean
+    return _metadata(clean)
 
 
 def _summary(error: JsonValue) -> str:
