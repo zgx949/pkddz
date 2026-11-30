@@ -785,6 +785,7 @@ export interface ShowmatchCreate {
  */
 export interface ShowmatchLive {
   bid_view: ShowmatchBidOverlayView | null;
+  budget_limit_enabled?: boolean;
   calls: ShowmatchNatural;
   cost_usd: ShowmatchAmount | null;
   cursor: ShowmatchCursor | null;

@@ -115,6 +115,8 @@ def reconcile(
     ledger: ArenaLedger, database: Path, config: ShowmatchConfig | None
 ) -> None:
     """只在启动和付费准入执行；任何不确定差异只能封锁，不能解封。"""
+    if not ledger.limit_enabled:
+        return
     for game_id in ledger.game_ids():
         if game_id.startswith("showmatch-"):
             _reconcile_game(ledger, database, config, game_id)

@@ -302,6 +302,9 @@
   line-height: 1.6;
 }
 .arena-budget-settings { margin-top: 12px; }
+.arena-budget-toggle { width: 100%; margin-bottom: 10px; font-weight: 700; }
+.arena-budget-toggle[aria-checked="false"] { border-color: #55bda5; color: #87dec7; }
+.arena-budget-unlimited { color: #87dec7; font-size: 13px; line-height: 1.6; }
 .arena-budget-settings form { display: grid; gap: 10px; margin-top: 10px;
   padding: 14px; border: 1px solid #aaa5; border-radius: 12px; background: #ffffff08; }
 .arena-budget-settings label { display: grid; gap: 4px; }

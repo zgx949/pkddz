@@ -170,7 +170,10 @@ export class ShowmatchController {
     this.patch({ busy: true });
     try {
       const config = await this.api.budget(input, signal);
-      if (this.current(generation)) this.patch({ config });
+      if (this.current(generation)) {
+        this.patch({ config });
+        if (!config.budget_limit_enabled) this.patch({ controlError: "", error: "" });
+      }
       return config;
     } finally {
       if (this.current(generation)) {

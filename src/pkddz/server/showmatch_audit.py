@@ -31,7 +31,7 @@ class BidAuditSink:
         return self.audit_clock
 
     def on_reserved(self, request: ProviderRequest) -> None:
-        """reserve已持久而HTTP未执行；失败由BudgetedProvider保留预留。"""
+        """预留或不限额调用计数已持久；HTTP前记录真实Started。"""
         self.reserved.add(request.attempt_id)
         state = self.game.bid.state
         bid_tools.append_bid(

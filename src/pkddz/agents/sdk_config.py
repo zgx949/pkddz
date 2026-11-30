@@ -2,6 +2,7 @@
 
 import os
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal
@@ -27,6 +28,7 @@ class SDKConfig:
     price: TokenPrice
     call_budget: int
     tool_profile: Literal["play-v1", "bid-v1"] = "play-v1"
+    budget_limit_enabled: Callable[[], bool] | None = None
 
 
 def validate_config(config: SDKConfig) -> SDKConfig:

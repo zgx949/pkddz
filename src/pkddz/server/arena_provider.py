@@ -132,6 +132,8 @@ class BudgetedProvider:
 
     async def complete(self, request: ProviderRequest) -> ProviderResponse:
         """先落盘再发送；可重试平台失败按最坏费用结算后交原代理有限重试。"""
+        if not self.ledger.limit_enabled:
+            return await self._unlimited(request)
         self.ledger.reserve(self.game_id, request.attempt_id)
         try:
             if self.on_reserved is not None:
@@ -158,6 +160,23 @@ class BudgetedProvider:
             self.ledger.uncertain()
             raise
 
+    async def _unlimited(self, request: ProviderRequest) -> ProviderResponse:
+        self.ledger.start_unlimited(self.game_id, request.attempt_id)
+        amount = Decimal(0)
+        try:
+            if self.on_reserved is not None:
+                self.on_reserved(request)
+            response = await self.provider.complete(request)
+            if response.usage is not None:
+                amount = self.price.cost(response.usage)
+            return response
+        except RetryableProviderError as error:
+            if error.usage is not None:
+                amount = self.price.cost(error.usage)
+            raise
+        finally:
+            self.ledger.finish_unlimited(self.game_id, request.attempt_id, amount)
+
     def _settle_retryable(
         self, request: ProviderRequest, error: RetryableProviderError
     ) -> None:
@@ -174,6 +193,8 @@ class BudgetedProvider:
             raise
 
     def _require_bounds(self, usage: Usage) -> None:
+        if not self.ledger.limit_enabled:
+            return
         config = self.ledger.config
         if (
             usage.input_tokens > config.context_tokens
@@ -253,6 +274,7 @@ class ConfiguredProviders:
             Decimal("1000"),
             price,
             1000,
+            budget_limit_enabled=lambda: self.ledger.limit_enabled,
         )
         provider = sdk.create_deepseek_provider(config)
         self.owned.append(provider)

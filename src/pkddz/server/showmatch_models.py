@@ -90,6 +90,7 @@ class ShowmatchLive(ShowmatchStatus):
     game_cap_usd: Amount
     total_cap_usd: Amount
     spent_usd: Amount | None
+    budget_limit_enabled: StrictBool = True
     spending_blocked: StrictBool
     thinking_physical_seat: bid_events.PhysicalSeat | None
     error: str | None

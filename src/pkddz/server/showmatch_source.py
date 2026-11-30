@@ -159,7 +159,8 @@ class ShowmatchSource:
                 "game_cap_usd": format(cap, "f"),
                 "total_cap_usd": format(ledger.config.total_cap_usd, "f"),
                 "spent_usd": _money(ledger.spent),
-                "spending_blocked": ledger.spent is None,
+                "spending_blocked": ledger.spending_blocked,
+                "budget_limit_enabled": ledger.limit_enabled,
                 "thinking_physical_seat": snapshot.thinking,
                 "error": snapshot.error,
                 "drama_cues": showmatch_drama_cues(

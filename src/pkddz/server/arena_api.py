@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
 from starlette.responses import JSONResponse
 
-from pkddz.server.arena_budget import ArenaBudget
+from pkddz.server.arena_budget import ArenaBudgetUpdate
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
 from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession, _SpendingUnavailableError
@@ -47,7 +47,12 @@ class ArenaApi:
             cap = self.session.config.game_cap_usd
             if body.cost_cap_usd is not None:
                 cap = Decimal(body.cost_cap_usd)
-            if not cap.is_finite() or not 0 < cap <= self.session.config.game_cap_usd:
+            if not cap.is_finite() or cap <= 0:
+                raise ValueError("Invalid Arena cap")
+            if (
+                self.session.ledger.limit_enabled
+                and cap > self.session.config.game_cap_usd
+            ):
                 raise ValueError("Invalid Arena cap")
         except (ValueError, InvalidOperation):
             raise RefereeError(422, "Invalid Arena request") from None
@@ -88,7 +93,7 @@ class ArenaApi:
     async def budget(self, request: Request) -> JSONResponse:
         """同源显式写入共享预算；非法金额与低于已承诺费用均返回422。"""
         try:
-            budget = ArenaBudget.model_validate(await _document(request))
+            budget = ArenaBudgetUpdate.model_validate(await _document(request))
             async with self.session.lock:
                 self.session.status()
                 self.session.ledger.update_budget(budget)

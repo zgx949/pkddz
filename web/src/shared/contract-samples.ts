@@ -3622,6 +3622,7 @@ export const showmatch_live = {
     "rob_count": 2,
     "status": "PLAYING"
   },
+  "budget_limit_enabled": true,
   "calls": 0,
   "cost_usd": "0",
   "cursor": {

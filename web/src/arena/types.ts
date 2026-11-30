@@ -7,7 +7,9 @@ export type Players = [SeatKind, SeatKind, SeatKind];
 export type GameStatus =
   "idle" | "running" | "paused" | "finished" | "stopped" | "error";
 export type Control = "pause" | "resume" | "stop";
-export interface BudgetInput { game_cap_usd: string; total_cap_usd: string }
+export interface BudgetInput {
+  game_cap_usd?: string; total_cap_usd?: string; budget_limit_enabled?: boolean;
+}
 export interface ArenaStatus {
   enabled: boolean;
   deepseek_configured: boolean;
@@ -22,6 +24,7 @@ export interface ArenaStatus {
   total_cap_usd: string;
   spent_usd: string | null;
   readonly spending_blocked: boolean;
+  readonly budget_limit_enabled: boolean;
   error: string | null;
 }
 export interface ArenaLive {

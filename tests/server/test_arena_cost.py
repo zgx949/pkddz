@@ -183,7 +183,7 @@ async def test_disk_failure_blocks_before_network_and_keeps_reservation(
     try:
         ledger.create("game", Decimal("0.50"))
         fake = FakeProvider(ledger, Usage(1, 1))
-        monkeypatch.setattr("pkddz.server.arena_cost._replace", failed_write)
+        monkeypatch.setattr("pkddz.server.arena_ledger_file._replace", failed_write)
         with pytest.raises(ArenaBudgetError, match="persistence"):
             await wrapper(fake, ledger, "game").complete(request("disk-failure"))
         assert fake.calls == 0 and ledger.reserved == ledger.worst_case

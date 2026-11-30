@@ -82,7 +82,8 @@ class ShowmatchSession:
             self.admission.require_idle()
             cap = self._cap(request)
             if "deepseek" in request.players:
-                self.admission.check_spending()
+                if self.ledger.limit_enabled:
+                    self.admission.check_spending()
                 if not self.arena.configured or self.providers.blocked():
                     raise RefereeError(503, "Showmatch spending unavailable")
             game_id = "showmatch-" + uuid4().hex
@@ -132,7 +133,9 @@ class ShowmatchSession:
                 cap = Decimal(request.cost_cap_usd)
             except InvalidOperation:
                 raise RefereeError(422, "Invalid Showmatch cap") from None
-        if not cap.is_finite() or not 0 < cap <= self.arena.config.game_cap_usd:
+        if not cap.is_finite() or cap <= 0:
+            raise RefereeError(422, "Invalid Showmatch cap")
+        if self.ledger.limit_enabled and cap > self.arena.config.game_cap_usd:
             raise RefereeError(422, "Invalid Showmatch cap")
         return cap
 

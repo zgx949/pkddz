@@ -7,7 +7,7 @@ export function SpendingLock({ snapshot, controller }: {
   controller: ArenaController;
 }) {
   const status = snapshot.status;
-  if (!status?.spending_blocked) return null;
+  if (!status?.spending_blocked || status.budget_limit_enabled === false) return null;
   const active = ["running", "paused", "error"].includes(status.status);
   const available = snapshot.connection === "ready" && !snapshot.busy
     && !snapshot.uncertainCreate && !active;

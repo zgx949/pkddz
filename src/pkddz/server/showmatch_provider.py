@@ -104,6 +104,8 @@ class ShowmatchProviders:
 
     def pending(self) -> bool:
         """保留所有未完成审计，不因换决策或换阶段清空。"""
+        if not self.arena.ledger.limit_enabled:
+            return False
         return any(sink.pending for sink in self.bid_sinks.values()) or any(
             sink.pending for sink in self.play_sinks
         )
@@ -198,6 +200,7 @@ class ShowmatchProviders:
             self.price(),
             1000,
             tool_profile=profile,
+            budget_limit_enabled=lambda: self.arena.ledger.limit_enabled,
         )
         provider = sdk.create_deepseek_provider(checked)
         inner = None

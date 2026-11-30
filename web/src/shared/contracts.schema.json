@@ -2513,6 +2513,10 @@
             }
           ]
         },
+        "budget_limit_enabled": {
+          "default": true,
+          "type": "boolean"
+        },
         "calls": {
           "$ref": "#/$defs/ShowmatchNatural"
         },
