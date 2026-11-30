@@ -788,6 +788,7 @@ export interface ShowmatchLive {
   calls: ShowmatchNatural;
   cost_usd: ShowmatchAmount | null;
   cursor: ShowmatchCursor | null;
+  drama_cues?: ShowmatchDramaCue[];
   engine_to_physical: ShowmatchMapping | null;
   error: string | null;
   format: "pkddz-showmatch-live/v1";
@@ -847,6 +848,21 @@ export interface ShowmatchBidActionView {
 export interface ShowmatchCursor {
   engine_seq: ShowmatchNatural | null;
   journal_seq: ShowmatchNatural;
+}
+/**
+ * Physical seat plus confirmed speech timing, never model context.
+ */
+export interface ShowmatchDramaCue {
+  duration_ms: number;
+  emotion: "neutral" | "thinking" | "smug" | "shocked" | "happy" | "sad" | "angry";
+  is_thinking?: boolean;
+  move_text: string;
+  persona_name: string;
+  reason: string;
+  seat: 0 | 1 | 2;
+  seq: number;
+  start_ms: number;
+  taunt: string;
 }
 export interface ShowmatchJsonObject {
   [k: string]: JsonValue;

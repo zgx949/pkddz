@@ -10,6 +10,7 @@ import { useShowmatchAudio } from "./use-showmatch-audio";
 import { showmatchAudioAllowed } from "./audio-policy";
 import { StageAudioControl } from "../../stage/audio/StageAudioControl";
 import "./showmatch.css";
+import { DramaProvider, DramaToggle } from "../../stage/overlay/drama";
 export function ShowmatchStageView({ search, api }: {
   search: string; api?: Pick<ShowmatchApi, "live">;
 }) {
@@ -27,12 +28,13 @@ export function ShowmatchStageView({ search, api }: {
   if (!game) note = "未指定有效对局，请从叫抢首页打开本局大屏";
   else if (snapshot.error) note = snapshot.error;
   else if (snapshot.live) note = SHOW_STATUS[snapshot.live.status];
-  return <main className="arena-screen showmatch-screen" aria-label="叫抢只读大屏">
+  return <DramaProvider live={snapshot.live}><main className="arena-screen showmatch-screen" aria-label="叫抢只读大屏">
     <ShowmatchTable view={view} />
     <div className="arena-screen-status" aria-live="polite"><p>{note}</p>
+      <DramaToggle />
       <StageAudioControl audio={audio} />
       {!snapshot.error && <ShowmatchThinking live={snapshot.live} />}
       {snapshot.live && <span>模型调用 {snapshot.live.calls} 次</span>}
     </div>
-  </main>;
+  </main></DramaProvider>;
 }

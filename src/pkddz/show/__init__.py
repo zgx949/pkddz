@@ -9,6 +9,7 @@ from pkddz.show._models import (
 )
 from pkddz.show._plan import Overrides
 from pkddz.show._speech_plan import DEFAULT_VOICE_PROFILES
+from pkddz.show.drama import DramaCue, drama_cues, showmatch_drama_cues
 from pkddz.show.export import (
     AudioSource,
     ExportError,
@@ -25,6 +26,7 @@ __all__ = [
     "DEFAULT_VOICE_PROFILES",
     "AudioSource",
     "Clip",
+    "DramaCue",
     "ExportError",
     "JsonValue",
     "Marker",
@@ -34,10 +36,12 @@ __all__ = [
     "TimelineError",
     "apply_overrides",
     "compile_timeline",
+    "drama_cues",
     "format_srt_time",
     "render_audio_tracks",
     "render_srt",
     "render_timeline_json",
+    "showmatch_drama_cues",
 ]
 
 

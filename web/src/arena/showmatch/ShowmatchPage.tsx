@@ -7,6 +7,7 @@ import { ShowmatchInfo } from "./ShowmatchInfo";
 import { useShowmatch, useShowmatchPlayback } from "./use-showmatch";
 import { showmatchAudioAllowed, useShowmatchAudio } from "./use-showmatch-audio";
 import type { ShowmatchApi } from "./api";
+import { DramaProvider, DramaToggle } from "../../stage/overlay/drama";
 import "../arena.css";
 import "../transport.css";
 import "./showmatch.css";
@@ -19,7 +20,7 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
   const audio = useShowmatchAudio(view,
     showmatchAudioAllowed(connected, snapshot.live?.status, view));
   const href = `/?mode=happy-call-rob&arena=stage&game=${snapshot.game ?? ""}`;
-  return <main className="arena-shell showmatch-shell">
+  return <DramaProvider live={snapshot.live}><main className="arena-shell showmatch-shell">
     <header className="arena-header"><a className="arena-logo" href="/">PKDDZ
       <span>欢乐叫抢地主</span></a><nav aria-label="主导航">
       {snapshot.game && <a href={href} target="_blank" rel="noopener noreferrer">
@@ -31,12 +32,13 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
       <ShowmatchTable view={view} />
       <ShowmatchTransport view={view} playback={playback} audio={audio} />
     </section><aside className="arena-controls">
+      <DramaToggle />
       <ShowmatchControls snapshot={snapshot} controller={controller} />
       <ShowmatchInfo snapshot={snapshot} controller={controller} />
       {snapshot.game !== snapshot.service?.active?.game_id && snapshot.service?.active
         && <button onClick={controller.watch}>观看当前服务对局</button>}
     </aside></div>
-  </main>;
+  </main></DramaProvider>;
 }
 export function ShowmatchPage({ api }: { api?: ShowmatchApi }) {
   if (new URLSearchParams(location.search).get("arena") === "stage")

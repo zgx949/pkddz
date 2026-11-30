@@ -1,5 +1,6 @@
 /** Arena-only service boundary; shared referee and show contracts stay unchanged. */
 import type { RefereeView, SeatIndex, Timeline } from "../shared/types";
+import type { DramaCue } from "../stage/overlay/drama";
 
 export type SeatKind = "deepseek" | "greedy_bot" | "random_bot";
 export type Players = [SeatKind, SeatKind, SeatKind];
@@ -24,6 +25,7 @@ export interface ArenaStatus {
   error: string | null;
 }
 export interface ArenaLive {
+  drama_cues?: readonly DramaCue[];
   game_id: string;
   status: GameStatus;
   state: RefereeView;

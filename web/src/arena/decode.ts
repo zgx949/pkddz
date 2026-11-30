@@ -5,6 +5,7 @@ import type { RefereeView } from "../shared/types";
 import { isFiniteJson } from "../stage/overlay/json-data";
 import type { ArenaLive, ArenaStatus, GameStatus, Players } from "./types";
 import { isGameId } from "./game-id";
+import { validDramaCues } from "../stage/overlay/drama";
 
 const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: true });
 ajv.addSchema(schema, "arena-public");
@@ -81,6 +82,7 @@ export function decodeLive(value: unknown, game: string): ArenaLive {
   const thinking = data.thinking_seat;
   if (
     data.game_id !== game ||
+    !validDramaCues(data.drama_cues) ||
     !gameStatus(data.status) ||
     !count(data.seq) ||
     !count(data.calls) ||

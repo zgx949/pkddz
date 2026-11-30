@@ -33,7 +33,7 @@ from pkddz.server.arena_config import (
 from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
-from pkddz.server.arena_show import arena_presentations
+from pkddz.server.arena_show import arena_drama, arena_presentations
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -357,8 +357,7 @@ class ArenaSession:
 
     async def live(self, game_id: str) -> JsonObject:
         """seq 是最后已提交事实；同 seq 成本/状态可更新，timeline 不编造增长。"""
-        game = self._game(game_id)
-        async with game.live_lock:
+        async with self._game(game_id).live_lock:
             state = self.registry.game(game_id).engine.state
             snapshot = build_referee_view(
                 state,
@@ -385,6 +384,7 @@ class ArenaSession:
                 "cost_usd": status["cost_usd"],
                 "error": status["error"],
                 "thinking_seat": thinking,
+                "drama_cues": arena_drama(state, timeline),
             }
 
     async def aclose(self) -> None:

@@ -24,6 +24,7 @@ from pkddz.agents import (
     Usage,
     export_openai_tools,
     greedy_bot,
+    personas,
     prompts,
     provider_deadline_expired,
     random_bot,
@@ -70,10 +71,13 @@ class _OwnedCleanup:
 class BotProvider:
     """只消费本玩家公开 Observation；不接收 runtime、引擎或全知状态。"""
 
-    def __init__(self, kind: str, rules: RulesConfig) -> None:
+    def __init__(
+        self, kind: str, rules: RulesConfig, persona_seat: int | None = None
+    ) -> None:
         """策略及公开规则由可信本地装配指定。"""
         self.kind = kind
         self.rules = rules
+        self.persona_seat = persona_seat
 
     async def complete(self, request: ProviderRequest) -> ProviderResponse:
         """返回原生 submit_action 工具调用，由原 BaseAgent/窄桥执行及审计。"""
@@ -94,6 +98,11 @@ class BotProvider:
                     {
                         "cards": decision.text,
                         "taunt": None,
+                        **personas.bot_drama(
+                            classify(parse(decision.text), self.rules),
+                            observation,
+                            self.persona_seat,
+                        ),
                     },
                 ),
             ),
@@ -220,7 +229,7 @@ class ConfiguredProviders:
             **runtime.engine.state.created.payload.rules_config.model_dump()
         )
         price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
-        provider: Provider = BotProvider(kind, rules)
+        provider: Provider = BotProvider(kind, rules, self.persona_seat(int(seat)))
         if kind == "deepseek":
             price = _price(self.config)
             provider = self._deepseek(identity, price)
@@ -268,8 +277,20 @@ class ConfiguredProviders:
         return ModelSettings(
             {"max_output_tokens": self.config.max_tokens},
             tuple(export_openai_tools()),
-            ({"role": "system", "content": rendered.system},),
+            (
+                {
+                    "role": "system",
+                    "content": rendered.system
+                    + personas.persona_prompt(self.persona_seat(int(seat))),
+                },
+            ),
         )
+
+    def persona_seat(self, seat: int) -> int | None:
+        """Trusted configuration can disable all performance prompting."""
+        if self.config.personas_enabled:
+            return seat
+        return None
 
     def _secrets(self) -> tuple[str, ...]:
         if self.key is None:

@@ -3,9 +3,13 @@
 from collections.abc import Mapping
 from pathlib import Path
 
+from pydantic import JsonValue
+
+from pkddz.agents import personas
 from pkddz.engine import GameState, Seat
 from pkddz.server.arena_config import CachedSpeech
-from pkddz.show import SeatPresentation
+from pkddz.show import SeatPresentation, Timeline, drama_cues
+from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _LABELS = {
@@ -13,6 +17,13 @@ _LABELS = {
     "greedy_bot": "Greedy Bot",
     "random_bot": "Random Bot",
 }
+
+
+def arena_drama(state: GameState, timeline: JsonObject) -> list[JsonValue]:
+    """Only the spectator live envelope receives performance text."""
+    names = tuple(profile.name for profile in personas.PERSONAS)
+    cues = drama_cues(state.events, Timeline.model_validate(timeline), names)
+    return [cue.model_dump(mode="json") for cue in cues]
 
 
 def arena_presentations(

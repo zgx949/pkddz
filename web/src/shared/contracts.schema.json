@@ -2425,6 +2425,73 @@
       "title": "ShowmatchCursor",
       "type": "object"
     },
+    "ShowmatchDramaCue": {
+      "additionalProperties": false,
+      "description": "Physical seat plus confirmed speech timing, never model context.",
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "emotion": {
+          "enum": [
+            "neutral",
+            "thinking",
+            "smug",
+            "shocked",
+            "happy",
+            "sad",
+            "angry"
+          ],
+          "type": "string"
+        },
+        "is_thinking": {
+          "default": false,
+          "type": "boolean"
+        },
+        "move_text": {
+          "type": "string"
+        },
+        "persona_name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "seat": {
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "taunt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "emotion",
+        "move_text",
+        "persona_name",
+        "reason",
+        "seat",
+        "seq",
+        "start_ms",
+        "taunt"
+      ],
+      "title": "ShowmatchDramaCue",
+      "type": "object"
+    },
     "ShowmatchJsonObject": {
       "additionalProperties": {
         "$ref": "#/$defs/JsonValue"
@@ -2468,6 +2535,13 @@
               "type": "null"
             }
           ]
+        },
+        "drama_cues": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ShowmatchDramaCue"
+          },
+          "type": "array"
         },
         "engine_to_physical": {
           "anyOf": [

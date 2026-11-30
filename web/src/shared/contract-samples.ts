@@ -3628,6 +3628,7 @@ export const showmatch_live = {
     "engine_seq": 1,
     "journal_seq": 16
   },
+  "drama_cues": [],
   "engine_to_physical": [
     1,
     2,

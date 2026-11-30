@@ -40,7 +40,7 @@ it("uses read-only connectivity and an explicit silent audio entry", async () =>
   window.history.replaceState(null, "", "/?arena=stage&game=t30_bot_public");
   const page = render(<ArenaPage api={api} />); await ready();
   expect(screen.getByRole("img", { name: /行动剩余 12 秒/ })).toBeDefined();
-  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(1);
+  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(2);
   vi.mocked(api.live).mockRejectedValue(new Error("synthetic offline"));
   await act(() => vi.advanceTimersByTimeAsync(500));
   expect(page.container.querySelector(".hud-clock")?.getAttribute("data-frozen"))
