@@ -18,7 +18,7 @@ vi.mock("./bgm/native", async (importOriginal) => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it.each([false, true])("tracks a voice when observer after=%s throws", async (after) => {
+it.each([false, true])("keeps ownership for after=%s", async (after) => {
   fault.after = after;
   const h = nativeHarness(); const notice = vi.fn();
   h.runtime.music!.onFailure!(notice);
