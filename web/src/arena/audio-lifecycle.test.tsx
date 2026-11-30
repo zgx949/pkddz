@@ -17,7 +17,7 @@ it("does not resume a paused picture on a fresh same-rev packet", async () => {
   expect(h.result.current.view).toMatchObject({ time: 100, playing: false });
   expect(h.handles[0]!.stop).toHaveBeenCalledOnce();
   act(() => h.player.toggle()); await act(settle);
-  expect(h.requests[1]!.offset).toBe(0);
+  expect(h.requests[1]!.offset).toBe(0.1);
   h.rerender({ audible: false }); h.advance(100);
   expect(h.handles[1]!.stop).toHaveBeenCalledOnce();
   const count = h.requests.length; h.advance(100);

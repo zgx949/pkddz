@@ -6,6 +6,7 @@ import type { AudioRuntime, SoundHandle } from "./types";
 
 interface Entry {
   readonly abort: AbortController;
+  readonly naturalEntry: boolean;
   handle?: SoundHandle;
 }
 
@@ -35,7 +36,6 @@ export class VoiceBank {
   private readonly entries = new Map<string, Entry>();
   private readonly cache: DecodedCache;
   private generation = 0;
-  private readonly prefetched = new Set<string>();
 
   constructor(private readonly settings: VoiceSettings) {
     this.cache = new DecodedCache(settings.runtime);
@@ -46,22 +46,19 @@ export class VoiceBank {
     clips.forEach((clip) => {
       const path = localAudioPath(clip.payload.src, this.settings.origin);
       if (!path) return;
-      this.prefetched.add(path);
-      if (this.prefetched.size > 128)
-        this.prefetched.delete(this.prefetched.values().next().value!);
       void this.cache.load(path).catch(() => {
         if (generation === this.generation) this.settings.fail();
       });
     });
   }
 
-  sync(audio: readonly ActiveAudio[]): void {
+  sync(audio: readonly ActiveAudio[], previousTimeMs?: number): void {
     const desired = new Set(audio.slice(0, 3).map(voiceKey));
     this.entries.forEach((entry, key) => {
       if (desired.has(key)) return;
       entry.abort.abort(); entry.handle?.stop(); this.entries.delete(key);
     });
-    audio.slice(0, 3).forEach((item) => { this.ensure(item); });
+    audio.slice(0, 3).forEach((item) => { this.ensure(item, previousTimeMs); });
   }
 
   clear(cancelPending = true): void {
@@ -73,10 +70,12 @@ export class VoiceBank {
     if (cancelPending) this.cache.cancelPending();
   }
 
-  private ensure(audio: ActiveAudio): void {
+  private ensure(audio: ActiveAudio, previousTimeMs?: number): void {
     const key = voiceKey(audio);
     if (this.entries.has(key)) return;
-    const entry: Entry = { abort: new AbortController() };
+    const naturalEntry = previousTimeMs !== undefined
+      && previousTimeMs < audio.clip.start_ms && audio.offsetMs <= 100;
+    const entry: Entry = { abort: new AbortController(), naturalEntry };
     this.entries.set(key, entry);
     const path = localAudioPath(audio.clip.payload.src, this.settings.origin);
     if (!path) { this.settings.fail(); return; }
@@ -92,8 +91,8 @@ export class VoiceBank {
       if (!audio || this.settings.runtime.state !== "running") return;
       // A normal animation-frame crossing must retain the start of short words.
       // Explicit mid-clip unlocks/seeks still preserve their requested offset.
-      const offset = this.prefetched.has(path) && audio.offsetMs <= 100
-        ? 0 : (audio.offsetMs + position.elapsedMs) / 1000;
+      const elapsed = audio.offsetMs + position.elapsedMs;
+      const offset = entry.naturalEntry && elapsed <= 100 ? 0 : elapsed / 1000;
       const clipEnd = audio.clip.duration_ms / 1000;
       const duration = Math.min(clipEnd, data.duration) - offset;
       if (duration <= 0 || !Number.isFinite(duration)) return;

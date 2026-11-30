@@ -7,8 +7,14 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from pkddz.tts.base import SpeechAudio, TTSError, TTSProvider, validate_speech
-from pkddz.tts.seed3_http import Seed3Error, Seed3HTTP, Transport, http_transport
+from pkddz.tts.seed3_http import Seed3HTTP
 from pkddz.tts.seed3_pcm import load_cached, publish_audio
+from pkddz.tts.seed3_transport import (
+    RequestControl,
+    Seed3Error,
+    Transport,
+    http_transport,
+)
 from pkddz.tts.speech_request import (
     SpeechRequest,
     VoiceProfile,
@@ -17,6 +23,7 @@ from pkddz.tts.speech_request import (
 )
 
 SAMPLE_RATE = 24000
+CLOSE_TIMEOUT_S = 1.0
 
 
 class VolcengineSeed3Provider:
@@ -55,6 +62,7 @@ class VolcengineSeed3Provider:
         self._cache: OrderedDict[str, SpeechAudio] = OrderedDict()
         self._pending: dict[str, asyncio.Task[SpeechAudio]] = {}
         self._workers: set[asyncio.Task[bytes]] = set()
+        self._controls: dict[asyncio.Task[bytes], RequestControl] = {}
         self._cache_size, self._threshold = cache_size, failure_threshold
         self._failures, self._open_until = 0, 0.0
         self._circuit_s, self._closed = circuit_s, False
@@ -108,11 +116,7 @@ class VolcengineSeed3Provider:
         try:
             if time.monotonic() < self._open_until:
                 raise Seed3Error()
-            deadline = time.monotonic() + self._http.timeout_s
-            worker = asyncio.create_task(self._remote(request, deadline))
-            self._workers.add(worker)
-            worker.add_done_callback(self._worker_settled)
-            pcm = await asyncio.wait_for(asyncio.shield(worker), self._http.timeout_s)
+            pcm = await self._request_audio(request)
             audio = await asyncio.to_thread(
                 publish_audio, path, pcm, self._http.sample_rate
             )
@@ -120,20 +124,37 @@ class VolcengineSeed3Provider:
             return self._remember(key, audio)
         except (TTSError, TimeoutError) as error:
             self._record_failure(error)
-            if self._fallback is not None:
+            if self._fallback is not None and not self._closed:
                 return await synthesize_speech(self._fallback, request)
             raise TTSError("Seed speech temporarily unavailable") from None
 
-    async def _remote(self, request: SpeechRequest, deadline: float) -> bytes:
+    async def _request_audio(self, request: SpeechRequest) -> bytes:
+        control = RequestControl(time.monotonic() + self._http.timeout_s)
+        worker = asyncio.create_task(self._remote(request, control))
+        self._workers.add(worker)
+        self._controls[worker] = control
+        worker.add_done_callback(self._worker_settled)
+        try:
+            return await asyncio.wait_for(asyncio.shield(worker), self._http.timeout_s)
+        except TimeoutError:
+            control.cancel()
+            raise Seed3Error() from None
+        finally:
+            if not worker.done():
+                control.cancel()
+
+    async def _remote(self, request: SpeechRequest, control: RequestControl) -> bytes:
         async with self._semaphore:
-            if time.monotonic() >= deadline or self._closed:
+            control.remaining()
+            if self._closed:
                 raise Seed3Error()
             return await asyncio.to_thread(
-                self._http.synthesize, request, self._api_key
+                self._http.synthesize, request, self._api_key, control
             )
 
     def _worker_settled(self, task: asyncio.Task[bytes]) -> None:
         self._workers.discard(task)
+        self._controls.pop(task).finish()
         if not task.cancelled():
             task.exception()
 
@@ -153,9 +174,15 @@ class VolcengineSeed3Provider:
         return audio
 
     async def aclose(self) -> None:
-        """Drain owned jobs; shared fallback resources remain owned by the caller."""
+        """Abort native connections before bounded draining of owned jobs."""
         self._closed = True
-        await asyncio.gather(*self._pending.values(), return_exceptions=True)
-        await asyncio.gather(*self._workers, return_exceptions=True)
+        for control in tuple(self._controls.values()):
+            control.cancel()
+        jobs = set(self._pending.values()) | self._workers
+        if jobs:
+            _done, pending = await asyncio.wait(jobs, timeout=CLOSE_TIMEOUT_S)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
         self._cache.clear()
         self._api_key = ""

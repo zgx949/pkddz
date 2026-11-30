@@ -7,6 +7,7 @@ import { useShowmatchPlayback } from "./use-showmatch";
 import { ShowmatchTable } from "./ShowmatchTable";
 import { SHOW_STATUS, ShowmatchThinking } from "./ShowmatchInfo";
 import { useShowmatchAudio } from "./use-showmatch-audio";
+import { showmatchAudioAllowed } from "./audio-policy";
 import { StageAudioControl } from "../../stage/audio/StageAudioControl";
 import "./showmatch.css";
 export function ShowmatchStageView({ search, api }: {
@@ -19,7 +20,8 @@ export function ShowmatchStageView({ search, api }: {
   const { view } = useShowmatchPlayback(snapshot.live?.timeline ?? null,
     { connected: !snapshot.error && snapshot.live?.status !== "paused" });
   const audio = useShowmatchAudio(view,
-    !snapshot.error && snapshot.live?.status !== "paused");
+    showmatchAudioAllowed(!snapshot.error && !!snapshot.live && !snapshot.live.error,
+      snapshot.live?.status, view));
   useEffect(() => { reader.start(); return reader.stop; }, [reader]);
   let note = "正在获取叫抢画面";
   if (!game) note = "未指定有效对局，请从叫抢首页打开本局大屏";

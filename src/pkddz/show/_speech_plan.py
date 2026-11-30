@@ -185,10 +185,13 @@ def clean_taunt(text: str | None) -> str:
     """Strip all bracket expressions, including nested/unmatched brackets."""
     if text is None or text.strip() == "本地策略出牌":
         return ""
-    clean = re.sub(r"\[[^\[\]]*\]", "", text)
-    while "[" in clean and "]" in clean:
-        clean = re.sub(r"\[[^\[\]]*\]", "", clean)
-    return re.sub(r"\[.*$|^.*\]", "", clean).strip()
+    clean = text
+    while True:
+        updated = re.sub(r"\[[^\[\]]*\]", "", clean)
+        if updated == clean:
+            break
+        clean = updated
+    return clean.replace("[", "").replace("]", "").strip()
 
 
 def _remaining(

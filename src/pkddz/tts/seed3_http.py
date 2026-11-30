@@ -5,81 +5,26 @@ import binascii
 import json
 import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
-from email.message import Message
 from http import HTTPStatus
-from typing import NoReturn, Protocol, cast
 from urllib.error import HTTPError
-from urllib.parse import quote, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.parse import quote
+from urllib.request import Request
 
-from pkddz.tts.base import TTSError, validate_speech
+from pkddz.tts.base import validate_speech
+from pkddz.tts.seed3_transport import (
+    RequestControl,
+    Seed3Error,
+    StreamResponse,
+    Transport,
+    http_transport,
+    validate_url,
+)
 from pkddz.tts.speech_request import SpeechRequest
 
 MAX_AUDIO_BYTES = 4 * 1024 * 1024
 MAX_LINE_BYTES = 1024 * 1024
-
-
-class Seed3Error(TTSError):
-    """Safe classification only; raw transport errors must never escape."""
-
-    def __init__(self, status: int = 0) -> None:
-        """Keep only a numeric HTTP classification, never a raw response."""
-        super().__init__("Seed speech temporarily unavailable")
-        self.status = status
-
-
-class StreamResponse(Protocol):
-    """Injectable synchronous response; close is guaranteed on every exit."""
-
-    status: int
-
-    def read(self, size: int = -1) -> bytes:
-        """Read the next bounded byte chunk."""
-        ...
-
-    def close(self) -> None:
-        """Release the response on success, failure or cancellation."""
-        ...
-
-
-type Transport = Callable[[Request, float], StreamResponse]
-
-
-class _NoRedirect(HTTPRedirectHandler):
-    def http_error_302(
-        self,
-        req: Request,
-        fp: object,
-        code: int,
-        msg: str,
-        headers: Message,
-    ) -> NoReturn:
-        del req, fp, msg, headers
-        raise Seed3Error(code)
-
-    http_error_301 = http_error_302
-    http_error_303 = http_error_302
-    http_error_307 = http_error_302
-    http_error_308 = http_error_302
-
-
-def http_transport(request: Request, timeout_s: float) -> StreamResponse:
-    """Open one bounded request; redirects cannot forward a credential elsewhere."""
-    _validate_url(request.full_url)
-    return cast(
-        StreamResponse, build_opener(_NoRedirect()).open(request, timeout=timeout_s)
-    )
-
-
-def _validate_url(url: str) -> None:
-    parsed = urlsplit(url)
-    local = parsed.hostname in ("localhost", "127.0.0.1", "::1")
-    if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
-        raise Seed3Error()
-    if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
-        raise Seed3Error()
 
 
 @dataclass(frozen=True)
@@ -92,17 +37,21 @@ class Seed3HTTP:
     timeout_s: float = 8.0
     transport: Transport = http_transport
 
-    def synthesize(self, speech: SpeechRequest, api_key: str) -> bytes:
+    def synthesize(
+        self, speech: SpeechRequest, api_key: str, control: RequestControl | None = None
+    ) -> bytes:
         """Consume JSONL in a worker thread with a total wall-clock deadline."""
         validate_speech(speech.text, speech.voice_id)
         request = self._request(speech, api_key)
-        deadline = time.monotonic() + self.timeout_s
+        if control is None:
+            control = RequestControl(time.monotonic() + self.timeout_s)
         response = None
         try:
-            response = self.transport(request, self.timeout_s)
+            control.start()
+            response = self._open(request, control)
             if response.status != HTTPStatus.OK:
                 raise Seed3Error(response.status)
-            return _parse(_lines(response, deadline), deadline)
+            return _parse(_lines(response, control), control.deadline)
         except HTTPError as error:
             error.close()
             raise Seed3Error(error.code) from None
@@ -111,8 +60,14 @@ class Seed3HTTP:
         except Exception:  # noqa: BLE001 -- redact untrusted transport exceptions
             raise Seed3Error() from None
         finally:
+            control.finish()
             if response is not None:
                 _close(response)
+
+    def _open(self, request: Request, control: RequestControl) -> StreamResponse:
+        if self.transport is http_transport:
+            return http_transport(request, control.remaining(), control)
+        return self.transport(request, control.remaining())
 
     def _request(self, speech: SpeechRequest, api_key: str) -> Request:
         body: dict[str, object] = {
@@ -131,7 +86,7 @@ class Seed3HTTP:
             body["pronunciation_dictionary"] = {"tone": list(speech.pronunciation_tone)}
         url = self.base_url.rstrip("/") + "/api/v3/text-to-speech/"
         url += quote(speech.voice_id, safe="") + "/streaming"
-        _validate_url(url)
+        validate_url(url)
         return Request(  # noqa: S310 -- validated HTTPS or loopback HTTP only
             url,
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -144,12 +99,12 @@ class Seed3HTTP:
         )
 
 
-def _lines(response: StreamResponse, deadline: float) -> Iterable[bytes]:
+def _lines(response: StreamResponse, control: RequestControl) -> Iterable[bytes]:
     pending = b""
     while True:
-        _check_time(deadline)
+        control.remaining()
         chunk = response.read(8192)
-        _check_time(deadline)
+        control.remaining()
         if not chunk:
             break
         pending += chunk
@@ -180,6 +135,8 @@ def _parse(lines: Iterable[bytes], deadline: float) -> bytes:
     for line in lines:
         _check_time(deadline)
         state.consume(json.loads(line))
+        if state.final:
+            break
     if not state.ready or not state.final or not state.pcm or len(state.pcm) % 2:
         raise Seed3Error()
     return bytes(state.pcm)
@@ -202,7 +159,10 @@ class _StreamState:
         elif event == "error":
             raise Seed3Error()
         elif event == "final":
-            self.final = item.get("reason") == "TTS_STREAM_FINAL_REASON_CLOSED"
+            self.final = (
+                item.get("is_final") is True
+                and item.get("reason") == "TTS_STREAM_FINAL_REASON_CLOSED"
+            )
             if not self.final:
                 raise Seed3Error()
 

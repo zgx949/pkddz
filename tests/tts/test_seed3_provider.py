@@ -252,3 +252,17 @@ async def test_optional_fallback_and_corrupt_disk_recovery(tmp_path):
     assert await fallback.synthesize_expressive(REQUEST) == audio
     await fallback.aclose()
     await recovered.aclose()
+
+
+@pytest.mark.parametrize("flag", [None, False, 0, 1, "true"])
+def test_final_must_explicitly_be_true(flag):
+    final = line("final", is_final=flag, reason="TTS_STREAM_FINAL_REASON_CLOSED")
+    transport = Transport(raw=READY + audio_line() + final)
+    with pytest.raises(TTSError):
+        Seed3HTTP(transport=transport).synthesize(REQUEST, KEY)
+
+
+def test_final_requires_flag_even_with_closed_reason():
+    raw = READY + audio_line() + line("final", reason="TTS_STREAM_FINAL_REASON_CLOSED")
+    with pytest.raises(TTSError):
+        Seed3HTTP(transport=Transport(raw)).synthesize(REQUEST, KEY)

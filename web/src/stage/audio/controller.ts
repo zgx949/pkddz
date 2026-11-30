@@ -61,7 +61,9 @@ class Controller implements StageAudio {
     if (this.runtime?.state !== "running") { this.interrupted(); return; }
     this.voices?.prefetch(frame.prefetch ?? []);
     if (!frame.playing || !frame.state) { this.clear(false); return; }
-    this.voices?.sync(frame.state.audio);
+    const previousTime = !reset && previous?.playing
+      ? previous.state?.timeMs : undefined;
+    this.voices?.sync(frame.state.audio, previousTime);
     if (previous && !reset) this.playCues(previous, frame);
   }
 

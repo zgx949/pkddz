@@ -74,3 +74,26 @@ it("can finish prefetching while the unlocked presentation is paused", async () 
   pending.resolve({ duration: 3 }); await settle();
   expect(h.runtime.voice).not.toHaveBeenCalled(); h.audio.dispose();
 });
+
+it("preserves the first 50ms offset when unlocking inside a prefetched clip", async () => {
+  const h = harness();
+  const clip = voiceClip({ start_ms: 200, duration_ms: 800 }) as AudioClip;
+  h.audio.update(makeFrame(250, { prefetch: [clip] }, [clip]));
+  await h.audio.enable(click); await settle();
+  expect(h.runtime.voice).toHaveBeenCalledWith({ duration: 3 },
+    expect.objectContaining({ offset: .05, duration: .75 }));
+  h.audio.dispose();
+});
+
+it("preserves the first 50ms offset after an explicit seek", async () => {
+  const h = harness();
+  const clip = voiceClip({ start_ms: 200, duration_ms: 800 }) as AudioClip;
+  h.audio.update(makeFrame(0, { prefetch: [clip] }, [clip]));
+  await h.audio.enable(click); await settle();
+  h.advance(250);
+  h.audio.update(makeFrame(250, { prefetch: [clip], seekId: 1 }, [clip]));
+  await settle();
+  expect(h.runtime.voice).toHaveBeenCalledWith({ duration: 3 },
+    expect.objectContaining({ offset: .05, duration: .75 }));
+  h.audio.dispose();
+});

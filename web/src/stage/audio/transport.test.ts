@@ -67,7 +67,7 @@ describe("voice transport", () => {
       .toBe(true);
     h.advance(150); h.audio.update(makeFrame(150, { seekId: 2 })); await settle();
     expect(h.runtime.voice).toHaveBeenLastCalledWith({ duration: 3 },
-      expect.objectContaining({ offset: 0.05 })); h.audio.dispose();
+      expect.objectContaining({ offset: 0 })); h.audio.dispose();
   });
 
   it("new timeline revisions and game identities stop old sources", async () => {

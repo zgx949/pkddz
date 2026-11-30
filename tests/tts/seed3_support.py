@@ -14,7 +14,7 @@ def line(event, **values):
 
 PCM = b"\x00\x00" * 480 + b"\x10\x27\xf0\xd8" * 2400 + b"\x00\x00" * 480
 READY = line("ready")
-FINAL = line("final", reason="TTS_STREAM_FINAL_REASON_CLOSED")
+FINAL = line("final", is_final=True, reason="TTS_STREAM_FINAL_REASON_CLOSED")
 
 
 def audio_line(pcm=PCM):

@@ -102,7 +102,26 @@ def test_card_first_taunt_and_injection_stripping(taunt):
 def test_ignore_only_exact_placeholder():
     assert clean_taunt("本地策略出牌") == ""
     assert clean_taunt("本地策略出牌真厉害") == "本地策略出牌真厉害"
-    assert clean_taunt("接招[invalid") == "接招"
+    assert clean_taunt("接招[invalid") == "接招invalid"
+
+
+@pytest.mark.parametrize(
+    "taunt,expected",
+    [
+        ("]接招[", "接招"),
+        ("[[laughs]]接招", "接招"),
+        ("[bad\ntag]接招", "接招"),
+        ("接招[", "接招"),
+        ("]接招", "接招"),
+        ("[abc[def]ghi]接招", "接招"),
+        ("接招\n[bad\ntag]\n啦", "接招\n\n啦"),
+    ],
+)
+def test_malformed_brackets_terminate_and_keep_readable_taunt(taunt, expected):
+    assert clean_taunt(taunt) == expected
+    request = plan_speech(event_for(taunt=taunt), DEFAULT_VOICE_PROFILES[0])
+    assert request.text == "对勾，" + expected
+    assert "[" not in request.text and "]" not in request.text
 
 
 @pytest.mark.parametrize(
