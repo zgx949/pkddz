@@ -6,6 +6,8 @@ import type { ClockSource } from "./clock";
 import { DirectorController } from "./controller";
 import { errorSummary } from "./contracts";
 import { EditPanel } from "./EditPanel";
+import { AgentLogPanel } from "./AgentLogPanel";
+import { useLinkedGame } from "./use-linked-game";
 import { ReplayPreview, EventHistory } from "./ReplayPreview";
 import { WindowStageSink, type StageTimelineSink } from "./stage-sink";
 import "./director.css";
@@ -51,6 +53,8 @@ export function DirectorPage({
     () => new DirectorController(clock, stageSink ?? windows),
   );
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
+  const linkedGame = useLinkedGame(state, controller);
+  const [logAdapter, setLogAdapter] = useState(adapter);
   const [origin, setOrigin] = useState(window.location.origin);
   const [token, setToken] = useState("");
   const [localError, setLocalError] = useState("");
@@ -73,6 +77,7 @@ export function DirectorPage({
   const connect = () => {
     try {
       const network = createNetworkAdapter({ origin, token });
+      setLogAdapter(network);
       setToken("");
       setLocalError("");
       void controller.connect(network);
@@ -360,6 +365,8 @@ export function DirectorPage({
             selectEvent={setSelectedEvent}
           />
         </div>
+        <AgentLogPanel game={state.game || selectedGame || linkedGame}
+          reader={state.connection === "disconnected" ? undefined : logAdapter?.agentLogs} />
         <footer className="workspace-footer">
           <span>PKDDZ / 导演工作台</span>
           <span>事件是事实，时间轴负责演出。</span>

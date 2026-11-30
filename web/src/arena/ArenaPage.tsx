@@ -27,7 +27,7 @@ function ArenaHeader({ game }: { game: string | null }) {
             本局大屏 ↗
           </a>
         )}
-        <a href="/director">专业导演台 ↗</a>
+        <a href={game ? `/director?game_id=${encodeURIComponent(game)}` : "/director"}>专业导演台 ↗</a>
         <a href="/stage" target="_blank" rel="noopener noreferrer">
           专业舞台 ↗
         </a>
@@ -58,7 +58,7 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
   const [players, setPlayers] = useState<Players>(() => [...MIXED]);
   return (
     <DramaProvider live={snapshot.live}><main className="arena-shell">
-      <ArenaHeader game={snapshot.status?.active_game_id ?? null} />
+      <ArenaHeader game={snapshot.live?.game_id ?? snapshot.status?.active_game_id ?? null} />
       <Heading />
       <div className="arena-layout">
         <ArenaWatch view={view} playback={playback} hud={hud} audio={audio} />

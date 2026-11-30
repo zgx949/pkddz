@@ -1,0 +1,24 @@
+.director-shell .agent-log-panel { margin-top: 20px; min-width: 0; }
+.director-shell .agent-log-filters { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px; }
+.director-shell .agent-log-filters label { display: flex; align-items: center; gap: 8px; }
+.director-shell .agent-log-filters input[type="checkbox"] { width: auto; }
+.director-shell .agent-log-list { max-height: 720px; overflow: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
+.director-shell .agent-entry { border: 1px solid #334155; border-radius: 10px; margin-top: 10px; background: #111b2c; }
+.director-shell .agent-entry summary { display: flex; flex-wrap: wrap; gap: 8px 16px; cursor: pointer; padding: 14px; font-size: 12px; }
+.director-shell .agent-entry summary strong { font-size: 14px; }
+.director-shell .agent-entry summary time { color: #a2b1ca; }
+.director-shell .agent-entry-error { border-color: #f87171; background: #321c28; }
+.director-shell .agent-error-label { color: #fca5a5; width: 100%; }
+.director-shell .agent-entry-body { padding: 0 14px 14px; }
+.director-shell .agent-entry-actions { display: flex; gap: 8px; align-items: center; padding: 8px 0; }
+.director-shell .agent-conversation { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.director-shell .agent-conversation section { min-width: 0; }
+.director-shell .agent-conversation h3, .director-shell .agent-error h3 { font-size: 13px; color: #afc3e3; }
+.director-shell .agent-entry pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; font-size: 12px; line-height: 1.6; }
+.director-shell .agent-bubble, .director-shell .agent-tool { padding: 12px; background: #1d2c43; border-radius: 8px; margin-top: 8px; }
+.director-shell .role-system { border-left: 3px solid #a78bfa; }
+.director-shell .role-user { border-left: 3px solid #60a5fa; }
+.director-shell .role-assistant { border-left: 3px solid #34d399; }
+.director-shell .role-tool, .director-shell .agent-tool { border-left: 3px solid #fbbf24; }
+.director-shell .agent-error { padding: 12px; color: #fecaca; background: #3d2030; border-radius: 8px; }
+@media (max-width: 760px) { .director-shell .agent-conversation { grid-template-columns: 1fr; } }

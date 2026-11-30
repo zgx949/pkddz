@@ -1,7 +1,13 @@
 """SQLite 持久化与 JSONL 导出。"""
 
-from pkddz.store.calls import append_llm_call, read_llm_calls
+from pkddz.store.calls import (
+    LlmCallQuery,
+    append_llm_call,
+    read_llm_call_page,
+    read_llm_calls,
+)
 from pkddz.store.db import SCHEMA_VERSION, migrate, open_database, transaction
+from pkddz.store.dialogue_redact import redact_dialogue
 from pkddz.store.export_jsonl import ExportAgent, ExportContext, export_jsonl
 from pkddz.store.games import create_game, list_games, read_game, update_game_cache
 from pkddz.store.models import (
@@ -47,3 +53,4 @@ __all__ = [
 from pkddz.store import showmatch, showmatch_audit
 
 __all__ += ["showmatch", "showmatch_audit"]
+__all__ += ["LlmCallQuery", "read_llm_call_page", "redact_dialogue"]

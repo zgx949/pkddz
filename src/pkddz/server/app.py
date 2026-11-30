@@ -13,6 +13,7 @@ from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_503_SERVICE_UNAVAILABLE
 from starlette.types import ASGIApp, Lifespan
 
 from pkddz.engine import FoldError, GameBoundaryError, ObservationError
+from pkddz.server.agent_logs import create_agent_logs_router
 from pkddz.server.referee_api import RefereeApi, create_referee_router
 from pkddz.server.referee_auth import RefereeAuthenticator
 from pkddz.server.referee_events import EventSource
@@ -102,6 +103,7 @@ def create_app(
     app.state.sync_hub = hub
     api = RefereeApi(config.referee, config.local, config.auth, hub)
     app.include_router(create_referee_router(api, authenticator))
+    app.include_router(create_agent_logs_router(config.referee, config.auth))
     app.add_api_route("/media/audio/{audio_hash}.wav", api.audio, methods=["GET"])
     app.add_api_route(
         "/media/audio/{audio_hash}.env.json", api.envelope, methods=["GET"]

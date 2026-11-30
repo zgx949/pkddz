@@ -24,7 +24,9 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
     <header className="arena-header"><a className="arena-logo" href="/">PKDDZ
       <span>欢乐叫抢地主</span></a><nav aria-label="主导航">
       {snapshot.game && <a href={href} target="_blank" rel="noopener noreferrer">
-        本局大屏 ↗</a>}<a href="/">正式赛首页</a>
+        本局大屏 ↗</a>}
+      <a href={snapshot.game ? `/director?game_id=${encodeURIComponent(snapshot.game)}` : "/director"}>导演台 ↗</a>
+      <a href="/">正式赛首页</a>
     </nav></header>
     <div className="arena-heading"><div><p>先叫抢，再出牌</p>
       <h1>地主谁来当？看选手自己抢。</h1></div></div>

@@ -1,4 +1,5 @@
 import { refereeRequest } from "./http";
+import { decodeAgentLogs, logQuery, type AgentLogReader } from "./agent-logs";
 /** Narrow referee IO. Credentials stay inside this adapter's memory. */
 import type { Event, OverrideFile, Timeline, WsMessage } from "../shared/types";
 import {
@@ -28,6 +29,7 @@ export interface SyncHandlers {
   status(status: "connecting" | "connected" | "disconnected" | "failed"): void;
 }
 export interface DirectorAdapter {
+  agentLogs?: AgentLogReader;
   tracks(signal: AbortSignal): Promise<TrackSummary[]>;
   games(track: string, signal: AbortSignal): Promise<GameSummary[]>;
   events(game: string, signal: AbortSignal): Promise<Event[]>;
@@ -82,6 +84,9 @@ export function createNetworkAdapter(options: NetworkOptions): DirectorAdapter {
   const path = (game: string, resource: string) =>
     `/referee/games/${encodeURIComponent(game)}/${resource}`;
   return {
+    async agentLogs(game, filters, after, signal) {
+      return decodeAgentLogs(await request(path(game, `llm-calls?${logQuery(filters, after)}`), signal), after);
+    },
     async tracks(signal) {
       return records(await request("/referee/tracks", signal)).map((row) => {
         if (

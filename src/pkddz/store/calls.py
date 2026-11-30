@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 
 from pydantic import JsonValue, TypeAdapter
@@ -12,6 +13,18 @@ from pkddz.store.redact import validate_scalar_secrets
 from pkddz.store.repo import encode_json
 
 _JSON = TypeAdapter(JsonValue)
+_PAGE_MAX = 501
+
+
+@dataclass(frozen=True)
+class LlmCallQuery:
+    """只读 SQL 分页参数；seat 始终使用存储的引擎席位。"""
+
+    after_id: int = 0
+    limit: int = 200
+    seat: int | None = None
+    only_errors: bool = False
+    models_only: bool = False
 
 
 def append_llm_call(
@@ -61,6 +74,37 @@ def read_llm_calls(connection: sqlite3.Connection, game_id: str) -> list[LlmCall
 
 def _call_timestamp(call: LlmCall) -> datetime:
     return utc_timestamp(call.ts)
+
+
+def read_llm_call_page(
+    connection: sqlite3.Connection,
+    game_id: str,
+    query: LlmCallQuery = LlmCallQuery(),
+) -> list[LlmCall]:
+    """按持久追加 ID 有界读取；调用者提供只读连接，不迁移或修改数据库。"""
+    if (
+        query.after_id < 0
+        or not 1 <= query.limit <= _PAGE_MAX
+        or query.seat not in (None, 0, 1, 2)
+    ):
+        raise StoreError("Invalid call cursor")
+    rows = connection.execute(
+        "SELECT * FROM llm_calls WHERE game_id = ? AND id > ? "
+        "AND (? IS NULL OR seat = ?) AND (? = 0 OR error IS NOT NULL) "
+        "AND (? = 0 OR COALESCE(json_extract(request_json, '$.model_id'), '') "
+        "NOT IN ('greedy_bot', 'random_bot')) "
+        "ORDER BY id LIMIT ?",
+        (
+            game_id,
+            query.after_id,
+            query.seat,
+            query.seat,
+            int(query.only_errors),
+            int(query.models_only),
+            query.limit,
+        ),
+    ).fetchall()
+    return [_call_record(row) for row in rows]
 
 
 def _call_record(row: sqlite3.Row) -> LlmCall:

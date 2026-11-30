@@ -10,6 +10,7 @@ import wave
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 import typer
 import uvicorn
@@ -242,6 +243,7 @@ class ServeBundle:
             self.snapshot,
             controller.control,
             source,
+            agent_journals=self._agent_journals(),
         )
         local = LocalResources(
             manifest.overrides_dir,
@@ -250,6 +252,13 @@ class ServeBundle:
             media_registry=media,
         )
         return ServerConfig(self.auth, resources, local)
+
+    def _agent_journals(self) -> Path | None:
+        """监控只接收可信 opt-in sidecar 目录，没有运行时写者能力。"""
+        config = self.manifest.showmatch
+        if config is not None and config.enabled:
+            return config.journal_dir
+        return None
 
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """从可信清单或持久动态席位事实选择展示字段，不读取模型秘密。"""

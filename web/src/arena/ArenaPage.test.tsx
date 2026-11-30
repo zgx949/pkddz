@@ -83,6 +83,9 @@ describe("minimal Chinese Arena homepage", () => {
     expect(screen.getByRole("link", { name: /本局大屏/ }).getAttribute("href")).toBe(
       "/?arena=stage&game=t30_bot_public",
     );
+    expect(screen.getByRole("link", { name: /专业导演台/ }).getAttribute("href")).toBe(
+      "/director?game_id=t30_bot_public",
+    );
   });
   it("offers local players and preserves unknown fees", async () => {
     const api = fakeApi(status({ deepseek_configured: false }));

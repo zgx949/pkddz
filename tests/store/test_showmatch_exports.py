@@ -1,4 +1,4 @@
-"""store 根仅新增两个 S1 模块，保留旧出口的顺序与对象身份。"""
+"""store 根保留旧出口顺序与对象身份，追加 S1 和只读监控接口。"""
 
 import sys
 from types import ModuleType
@@ -37,6 +37,7 @@ OLD_EXPORTS = (
     "update_game_cache",
 )
 NEW_EXPORTS = ("showmatch", "showmatch_audit")
+READ_EXPORTS = ("LlmCallQuery", "read_llm_call_page", "redact_dialogue")
 OLD_LEAVES = (
     "pkddz.store.calls",
     "pkddz.store.db",
@@ -49,7 +50,7 @@ OLD_LEAVES = (
 
 
 def test_store_export_delta_and_original_objects():
-    assert tuple(store.__all__) == (*OLD_EXPORTS, *NEW_EXPORTS)
+    assert tuple(store.__all__) == (*OLD_EXPORTS, *NEW_EXPORTS, *READ_EXPORTS)
     assert len(store.__all__) == len(set(store.__all__))
     for name in OLD_EXPORTS:
         assert_original_object(name)
@@ -58,6 +59,14 @@ def test_store_export_delta_and_original_objects():
 def assert_original_object(name):
     assert any(
         getattr(store, name) is vars(sys.modules[leaf]).get(name) for leaf in OLD_LEAVES
+    )
+
+
+@pytest.mark.parametrize("name", READ_EXPORTS)
+def test_readonly_monitor_exports_are_original_leaf_objects(name):
+    leaves = ("pkddz.store.calls", "pkddz.store.dialogue_redact")
+    assert any(
+        getattr(store, name) is vars(sys.modules[leaf]).get(name) for leaf in leaves
     )
 
 

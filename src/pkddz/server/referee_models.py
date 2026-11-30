@@ -137,6 +137,7 @@ class RefereeResources:
     snapshot: Callable[[GameState], RefereeSnapshot]
     control: Control | None = None
     timeline: TimelineSource | None = None
+    agent_journals: Path | None = None
 
 
 @dataclass(frozen=True)
