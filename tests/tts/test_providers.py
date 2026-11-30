@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import pcm_wav
+from tests.tts.seed3_support import pcm_wav
 
 from pkddz.tts import (
     InvalidAudioError,

@@ -38,7 +38,7 @@ describe("standalone Arena large screen", () => {
     expect(api.status).not.toHaveBeenCalled();
     expect(
       view.container.querySelectorAll("button,input,select,a,nav,[role=button]"),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   });
   it("dispatches query mode with relative GET only and no controls", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => json(live()));
@@ -51,7 +51,7 @@ describe("standalone Arena large screen", () => {
     expect(fetcher.mock.calls[0]?.[1]?.method).toBe("GET");
     expect(
       view.container.querySelectorAll("button,input,select,a,nav,textarea"),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(fetcher.mock.calls.every((call) => call[1]?.method === "GET")).toBe(true);
   });

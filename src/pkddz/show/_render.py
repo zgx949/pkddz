@@ -42,6 +42,7 @@ class RenderInput:
     think_ms: int = 0
     speech: SpeechCue | None = None
     cards_left: int | None = None
+    speech_text: str = ""
 
 
 def clip(
@@ -109,7 +110,7 @@ def _thinking(data: RenderInput) -> tuple[Clip, ...]:
 
 def _action(data: RenderInput) -> tuple[Clip, ...]:
     event = data.event
-    if not isinstance(event, ActionPlayed) or data.speech is None:
+    if not isinstance(event, ActionPlayed):
         return ()
     seat = event.payload.seat
     animation = "play_card"
@@ -155,9 +156,17 @@ def _emotion(data: RenderInput, duration: int) -> tuple[Clip, ...]:
 def _media(data: RenderInput) -> tuple[Clip, ...]:
     event = data.event
     speech = data.speech
-    if not isinstance(event, ActionPlayed) or speech is None:
+    if not isinstance(event, ActionPlayed):
         return ()
     offset = _scaled(SPEECH_OFFSET_MS, data.plan)
+    if speech is None:
+        subtitle = clip(
+            event,
+            "subtitle",
+            _scaled(ACTION_MS, data.plan),
+            {"seat": int(event.payload.seat), "text": data.speech_text},
+        )
+        return (subtitle.model_copy(update={"start_ms": offset}),)
     audio = clip(
         event,
         cast(Track, f"audio:{event.payload.seat}"),

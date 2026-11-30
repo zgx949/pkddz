@@ -8,6 +8,7 @@ from pkddz.show._models import (
     TimelineError,
 )
 from pkddz.show._plan import Overrides
+from pkddz.show._speech_plan import DEFAULT_VOICE_PROFILES
 from pkddz.show.export import (
     AudioSource,
     ExportError,
@@ -21,6 +22,7 @@ from pkddz.show.overrides import apply_overrides
 from pkddz.show.timeline import compile_timeline
 
 __all__ = [
+    "DEFAULT_VOICE_PROFILES",
     "AudioSource",
     "Clip",
     "ExportError",

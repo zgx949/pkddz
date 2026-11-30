@@ -15,7 +15,13 @@ from pkddz.server.referee_store import _require_database
 from pkddz.show import Overrides as ShowOverrides
 from pkddz.show import SeatPresentation, Timeline, apply_overrides, compile_timeline
 from pkddz.store import JsonObject, StoreError, read_events, read_game
-from pkddz.tts import SpeechAudio, TTSProvider
+from pkddz.tts import (
+    SpeechAudio,
+    SpeechRequest,
+    TTSProvider,
+    supports_expression,
+    synthesize_speech,
+)
 
 _EVENTS = TypeAdapter(list[Event])
 _SEATS = TypeAdapter(tuple[SeatPresentation, ...])
@@ -27,9 +33,15 @@ class _CollectingTTSProvider:
     def __init__(self, provider: TTSProvider) -> None:
         self._provider = provider
         self.audios: list[SpeechAudio] = []
+        self.expressive = supports_expression(provider)
 
     async def synthesize(self, text: str, voice_id: str) -> SpeechAudio:
         audio = await self._provider.synthesize(text, voice_id)
+        self.audios.append(audio)
+        return audio
+
+    async def synthesize_expressive(self, request: SpeechRequest) -> SpeechAudio:
+        audio = await synthesize_speech(self._provider, request)
         self.audios.append(audio)
         return audio
 
@@ -47,12 +59,15 @@ class ShowTimelineSource:
         seats: Callable[[GameState], Sequence[SeatPresentation]],
         tts: TTSProvider | Callable[[GameState], TTSProvider],
         media_registry: MediaRegistry | None = None,
+        *,
+        best_effort_tts: bool = False,
     ) -> None:
         """保存已存在库路径、可信座位回调、显式 TTS 和可选媒体能力库。"""
         self._database = database
         self._seats = seats
         self._tts = tts
         self._media_registry = media_registry
+        self._best_effort_tts = best_effort_tts
 
     async def read(self, game_id: str, overrides: Overrides | None) -> JsonObject:
         """读取单事务快照并关闭连接，再公开 fold/完整重编译和登记。"""
@@ -92,10 +107,17 @@ class ShowTimelineSource:
         document: Overrides | None,
     ) -> Timeline:
         if document is None:
-            return await compile_timeline(events, seats, collector)
+            return await compile_timeline(
+                events, seats, collector, best_effort_tts=self._best_effort_tts
+            )
         converted = ShowOverrides.model_validate_json(document.model_dump_json())
         return await apply_overrides(
-            events, seats, collector, converted, expected_base_rev=document.base_rev
+            events,
+            seats,
+            collector,
+            converted,
+            expected_base_rev=document.base_rev,
+            best_effort_tts=self._best_effort_tts,
         )
 
 

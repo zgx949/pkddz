@@ -24,7 +24,7 @@ from pkddz.show._overlay import SnapshotPoint, overlay_clips
 from pkddz.show._plan import EventPlan, compress_think
 from pkddz.show._render import RenderInput, clip, render
 from pkddz.show._snapshot import snapshot
-from pkddz.show._speech import resolve_speech
+from pkddz.show._speech import resolve_speech, speech_request
 from pkddz.tts import TTSProvider
 
 
@@ -37,10 +37,15 @@ class CompileRequest:
     provider: TTSProvider
     plans: Mapping[int, EventPlan]
     rev: int = 1
+    best_effort_tts: bool = False
 
 
 async def compile_timeline(
-    events: Sequence[Event], seats: Sequence[SeatPresentation], provider: TTSProvider
+    events: Sequence[Event],
+    seats: Sequence[SeatPresentation],
+    provider: TTSProvider,
+    *,
+    best_effort_tts: bool = False,
 ) -> Timeline:
     """从 seq=0 的事件前缀生成独立演出；错误事件在调用 TTS 前拒绝。
 
@@ -48,7 +53,9 @@ async def compile_timeline(
     座位配置必须与建局 seat_map 完全一致，失败抛 TimelineError/FoldError；
     媒体失败原样传播 TTSError，取消原样传播，不生成不完整的成功结果。
     """
-    return await compile_request(CompileRequest(events, seats, provider, {}))
+    return await compile_request(
+        CompileRequest(events, seats, provider, {}, best_effort_tts=best_effort_tts)
+    )
 
 
 async def compile_request(request: CompileRequest) -> Timeline:
@@ -64,11 +71,12 @@ async def compile_request(request: CompileRequest) -> Timeline:
     cursor = 0
     current = None
     for event in request.events:
+        previous = current
         current = apply(current, event)
         plan = request.plans.get(event.seq, EventPlan())
         cursor = _pause(clips, event, cursor, plan.before_ms, "before")
         points.append(SnapshotPoint(event, cursor, snapshot(current)))
-        data = await _render_input(request, current, plan, think)
+        data = await _render_input(request, current, plan, think, previous)
         local = _ensure_camera(render(data), data)
         clips.extend(_position(local, cursor))
         markers.extend(_markers(plan, cursor))
@@ -127,20 +135,40 @@ def _think_durations(events: Sequence[Event]) -> Mapping[int, int]:
 
 
 async def _render_input(
-    request: CompileRequest, state: GameState, plan: EventPlan, think: Mapping[int, int]
+    request: CompileRequest,
+    state: GameState,
+    plan: EventPlan,
+    think: Mapping[int, int],
+    previous: GameState | None,
 ) -> RenderInput:
     event = state.events[-1]
     speech = None
     remaining = None
+    text = ""
     if isinstance(event, ActionPlayed):
         presentation = _presentation(request.seats, int(event.payload.seat))
         spoken_event = _with_taunt(event, plan)
-        speech = await resolve_speech(
-            spoken_event, request.provider, presentation.voice
-        )
         if state.hands is not None:
             remaining = len(state.hands[event.payload.seat])
-    return RenderInput(event, plan, think.get(event.seq, 0), speech, remaining)
+        before = None
+        if previous is not None and previous.hands is not None:
+            before = len(previous.hands[event.payload.seat])
+        spoken = speech_request(
+            spoken_event,
+            request.provider,
+            presentation.voice,
+            prev_hand_count=before,
+            next_hand_count=remaining,
+        )
+        text = spoken.text
+        speech = await resolve_speech(
+            spoken_event,
+            request.provider,
+            presentation.voice,
+            request=spoken,
+            best_effort_tts=request.best_effort_tts,
+        )
+    return RenderInput(event, plan, think.get(event.seq, 0), speech, remaining, text)
 
 
 def _presentation(seats: Sequence[SeatPresentation], seat: int) -> SeatPresentation:

@@ -68,20 +68,20 @@ describe("fixed audible Arena transport", () => {
       act(() => { h.player.seek(0); h.player.toggle(); });
       await act(settle);
       expect(h.result.current.view.seekCommandId).toBe(1);
-      expect(h.runtime.load).toHaveBeenCalledTimes(2);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       act(() => { h.player.seek(0); h.player.toggle(); });
       await act(settle);
       expect(h.result.current.view.seekCommandId).toBe(2);
-      expect(h.runtime.load).toHaveBeenCalledTimes(3);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       act(() => h.player.follow()); await act(settle);
       expect(h.result.current.view.seekCommandId).toBe(3);
-      expect(h.runtime.load).toHaveBeenCalledTimes(4);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       const next = audioTimeline(); next.rev++;
       act(() => h.player.accept(next)); await act(settle);
-      expect(h.runtime.load).toHaveBeenCalledTimes(5);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       const other = structuredClone(next); other.game_id = "new-game";
       act(() => h.player.accept(other)); await act(settle);
-      expect(h.runtime.load).toHaveBeenCalledTimes(6);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       expect(h.result.current.view.seekCommandId).toBe(3);
     });
   it("resets only for effective speed changes and returns to silent catchup",
@@ -90,7 +90,7 @@ describe("fixed audible Arena transport", () => {
       act(() => h.player.speed(1)); await act(settle);
       expect(h.runtime.load).toHaveBeenCalledTimes(1);
       act(() => h.player.speed(2)); await act(settle);
-      expect(h.runtime.load).toHaveBeenCalledTimes(2);
+      expect(h.runtime.load).toHaveBeenCalledTimes(1);
       expect(h.requests[1]!.rate).toBe(2);
       act(() => h.result.current.audio.mute());
       expect(h.result.current.view.presentationRate).toBe(8);

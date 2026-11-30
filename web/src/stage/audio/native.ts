@@ -4,6 +4,7 @@ import { cueNotes, type Note } from "./synthesis";
 import type {
   AudioRuntime, CueName, DecodedAudio, SoundHandle, VoiceRequest,
 } from "./types";
+import { audioVolume } from "./types";
 
 const RESUME_TIMEOUT_MS = 5000;
 const RESUME_POLL_MS = 20;
@@ -133,7 +134,7 @@ function startVoice(
   const gain = context.createGain();
   source.buffer = data.buffer;
   source.playbackRate.value = request.rate;
-  gain.gain.value = request.volume * 0.22;
+  gain.gain.value = audioVolume(request.volume) * 0.72;
   source.connect(gain); gain.connect(context.destination);
   const handle = sourceHandle(source, gain, () => { source.buffer = null; });
   try { source.start(context.currentTime, request.offset, request.duration); }

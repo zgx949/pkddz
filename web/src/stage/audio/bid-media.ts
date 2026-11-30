@@ -1,11 +1,25 @@
-/** Only four build-bound local WAVs may enter the additional byte loader. */
-import call from "./assets/bid-call.wav?inline";
-import noCall from "./assets/bid-no-call.wav?inline";
-import rob from "./assets/bid-rob.wav?inline";
-import noRob from "./assets/bid-no-rob.wav?inline";
+/** Twelve build-bound voices; inline bytes never depend on static WAV routes. */
+import call from "./assets/bid-seat0-call.wav?inline";
+import noCall from "./assets/bid-seat0-no_call.wav?inline";
+import rob from "./assets/bid-seat0-rob.wav?inline";
+import noRob from "./assets/bid-seat0-no_rob.wav?inline";
+import call1 from "./assets/bid-seat1-call.wav?inline";
+import noCall1 from "./assets/bid-seat1-no_call.wav?inline";
+import rob1 from "./assets/bid-seat1-rob.wav?inline";
+import noRob1 from "./assets/bid-seat1-no_rob.wav?inline";
+import call2 from "./assets/bid-seat2-call.wav?inline";
+import noCall2 from "./assets/bid-seat2-no_call.wav?inline";
+import rob2 from "./assets/bid-seat2-rob.wav?inline";
+import noRob2 from "./assets/bid-seat2-no_rob.wav?inline";
 import { readLocalAudio } from "./media";
 const ASSETS: Readonly<Record<string, string>> = Object.freeze({
   "bid:call": call, "bid:no_call": noCall, "bid:rob": rob, "bid:no_rob": noRob,
+  "bid:0:call": call, "bid:0:no_call": noCall,
+  "bid:0:rob": rob, "bid:0:no_rob": noRob,
+  "bid:1:call": call1, "bid:1:no_call": noCall1,
+  "bid:1:rob": rob1, "bid:1:no_rob": noRob1,
+  "bid:2:call": call2, "bid:2:no_call": noCall2,
+  "bid:2:rob": rob2, "bid:2:no_rob": noRob2,
 });
 const MAX_BYTES = 65536;
 export function validBidWave(bytes: ArrayBuffer): boolean {
@@ -18,15 +32,17 @@ export function validBidWave(bytes: ArrayBuffer): boolean {
   let offset = 12;
   let format = false;
   let data = 0;
+  let rate = 0;
   while (offset + 8 <= bytes.byteLength) {
     const size = view.getUint32(offset + 4, true);
     if (offset + 8 + size > bytes.byteLength) return false;
     if (word(offset) === "fmt ") {
       if (size < 16) return false;
+      rate = view.getUint32(offset + 12, true);
       format = view.getUint16(offset + 8, true) === 1
         && view.getUint16(offset + 10, true) === 1
-        && view.getUint32(offset + 12, true) === 24000
-        && view.getUint32(offset + 16, true) === 48000
+        && [16000, 24000].includes(rate)
+        && view.getUint32(offset + 16, true) === rate * 2
         && view.getUint16(offset + 20, true) === 2
         && view.getUint16(offset + 22, true) === 16;
     }
@@ -34,7 +50,7 @@ export function validBidWave(bytes: ArrayBuffer): boolean {
     offset += 8 + size + size % 2;
   }
   return format && offset === bytes.byteLength && data > 0
-    && data % 2 === 0 && data / 48000 <= .58;
+    && data % 2 === 0 && data / (rate * 2) <= 1.2;
 }
 function inlineBytes(binding: string): ArrayBuffer {
   const prefix = /^data:audio\/(?:wav|x-wav|wave);base64,/.exec(binding);

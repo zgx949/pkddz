@@ -6,6 +6,8 @@ import { ReadOnlyShowmatch } from "./readonly";
 import { useShowmatchPlayback } from "./use-showmatch";
 import { ShowmatchTable } from "./ShowmatchTable";
 import { SHOW_STATUS, ShowmatchThinking } from "./ShowmatchInfo";
+import { useShowmatchAudio } from "./use-showmatch-audio";
+import { StageAudioControl } from "../../stage/audio/StageAudioControl";
 import "./showmatch.css";
 export function ShowmatchStageView({ search, api }: {
   search: string; api?: Pick<ShowmatchApi, "live">;
@@ -16,6 +18,8 @@ export function ShowmatchStageView({ search, api }: {
   const snapshot = useSyncExternalStore(reader.subscribe, reader.getSnapshot);
   const { view } = useShowmatchPlayback(snapshot.live?.timeline ?? null,
     { connected: !snapshot.error && snapshot.live?.status !== "paused" });
+  const audio = useShowmatchAudio(view,
+    !snapshot.error && snapshot.live?.status !== "paused");
   useEffect(() => { reader.start(); return reader.stop; }, [reader]);
   let note = "正在获取叫抢画面";
   if (!game) note = "未指定有效对局，请从叫抢首页打开本局大屏";
@@ -24,6 +28,7 @@ export function ShowmatchStageView({ search, api }: {
   return <main className="arena-screen showmatch-screen" aria-label="叫抢只读大屏">
     <ShowmatchTable view={view} />
     <div className="arena-screen-status" aria-live="polite"><p>{note}</p>
+      <StageAudioControl audio={audio} />
       {!snapshot.error && <ShowmatchThinking live={snapshot.live} />}
       {snapshot.live && <span>模型调用 {snapshot.live.calls} 次</span>}
     </div>

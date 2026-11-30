@@ -16,28 +16,35 @@ _LABELS = {
 
 
 def arena_presentations(
-    game_id: str, seat_map: Mapping[str, str]
+    game_id: str,
+    seat_map: Mapping[str, str],
+    seat_voices: Mapping[int, str] | None = None,
 ) -> tuple[SeatPresentation, ...] | None:
     """只识别 Arena 建局器写入的完整三席身份；前缀本身不授予展示配置。"""
     if not game_id.startswith("arena-") or set(seat_map) != {"0", "1", "2"}:
         return None
     if not all(_arena_seat(seat, seat_map[str(int(seat))]) for seat in Seat):
         return None
-    return tuple(_presentation(seat, seat_map[str(int(seat))]) for seat in Seat)
+    return tuple(
+        _presentation(
+            seat, seat_map[str(int(seat))], (seat_voices or {}).get(int(seat), "")
+        )
+        for seat in Seat
+    )
 
 
 def _arena_seat(seat: Seat, agent_id: str) -> bool:
     return agent_id in {f"arena-{int(seat)}-{kind}" for kind in _LABELS}
 
 
-def _presentation(seat: Seat, agent_id: str) -> SeatPresentation:
+def _presentation(seat: Seat, agent_id: str, voice: str = "") -> SeatPresentation:
     kind = agent_id.removeprefix(f"arena-{int(seat)}-")
     return SeatPresentation(
         seat=seat,
         agent_id=agent_id,
         display_name=_LABELS[kind],
         character="local",
-        voice="",
+        voice=voice,
     )
 
 

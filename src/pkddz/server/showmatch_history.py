@@ -1,6 +1,7 @@
 """server 层只读双流快照和启动对账；GET 不恢复 writer/SDK/账户。"""
 
 import sqlite3
+from collections.abc import Mapping
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
@@ -58,7 +59,9 @@ def read_facts(
 
 
 def presentations(
-    config: ShowmatchConfig, game: GameRecord
+    config: ShowmatchConfig,
+    game: GameRecord,
+    seat_voices: Mapping[int, str] | None = None,
 ) -> tuple[SeatPresentation, ...]:
     """动态席位只来自可信 journal 的一次映射，不能回落静态假模型名。"""
     journal = showmatch.read_showmatch_journal(journal_path(config, game.id))
@@ -67,7 +70,9 @@ def presentations(
     if mapping is None or state.header.game_id != game.id:
         raise ValueError("动态席位未锁定")
     result = tuple(
-        _presentation(index, state.header.roster[physical])
+        _presentation(
+            index, state.header.roster[physical], (seat_voices or {}).get(physical, "")
+        )
         for index, physical in enumerate(mapping)
     )
     if {str(item.seat.value): item.agent_id for item in result} != game.seat_map:
@@ -83,13 +88,15 @@ def validate_presentations(config: ShowmatchConfig, game: GameRecord) -> None:
         return
 
 
-def _presentation(index: int, seat: bid_events.RosterSeat) -> SeatPresentation:
+def _presentation(
+    index: int, seat: bid_events.RosterSeat, voice: str = ""
+) -> SeatPresentation:
     return SeatPresentation(
         seat=Seat(index),
         agent_id=seat.participant_id,
         display_name=seat.display_name,
         character="local",
-        voice="",
+        voice=voice,
     )
 
 

@@ -1,6 +1,6 @@
 /** Local presentation audio boundary; no wire or scoring types are changed. */
 import type { SfxClip } from "../../shared/types";
-import type { Immutable, StageState } from "../../timeline/state";
+import type { AudioClip, Immutable, StageState } from "../../timeline/state";
 
 export type CueName =
   | "deal" | "play" | "pass" | "tick" | "bomb"
@@ -13,6 +13,7 @@ export interface AudioFrame {
   readonly rate: number;
   /** Increment on every explicit seek/replay, including a seek to the same time. */
   readonly seekId: string | number;
+  readonly prefetch?: readonly Immutable<AudioClip>[];
 }
 
 export interface AudioSnapshot {

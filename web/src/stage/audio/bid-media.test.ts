@@ -10,7 +10,7 @@ beforeEach(() => {
 afterEach(() => {
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
-  vi.doUnmock("./assets/bid-call.wav?inline");
+  vi.doUnmock("./assets/bid-seat0-call.wav?inline");
   vi.resetModules();
 });
 
@@ -46,13 +46,13 @@ function inlineWave(data: ArrayBuffer, mime = "audio/wav"): string {
 
 async function boundReader(binding: string) {
   vi.resetModules();
-  vi.doMock("./assets/bid-call.wav?inline", () => ({ default: binding }));
+  vi.doMock("./assets/bid-seat0-call.wav?inline", () => ({ default: binding }));
   return (await import("./bid-media")).readShowmatchAudio;
 }
 
 it.each([
-  ["bid:call", "call"], ["bid:no_call", "no-call"],
-  ["bid:rob", "rob"], ["bid:no_rob", "no-rob"],
+  ["bid:call", "seat0-call"], ["bid:no_call", "seat0-no_call"],
+  ["bid:rob", "seat0-rob"], ["bid:no_rob", "seat0-no_rob"],
 ])("decodes the real inline asset for %s without fetch", async (key, name) => {
   const data = await readShowmatchAudio(key, new AbortController().signal);
   expect(data).toBeInstanceOf(ArrayBuffer);

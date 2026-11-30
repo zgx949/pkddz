@@ -1,6 +1,6 @@
 """server 层唯一showmatch装配；借同Arena账本/准入/原controller。"""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Protocol
@@ -53,6 +53,7 @@ class ShowmatchAssembly:
         self.policy, self.timeout, self.port = policy, limits.timeout, limits.port
         self.session: ShowmatchSession | None = None
         self.source: ShowmatchSource | None = None
+        self.seat_voices: Mapping[int, str] | None = None
 
     def bind(self, controller: RuntimeController) -> None:
         """唯一controller创建后绑定；历史检查只封锁，不恢复owner。"""
@@ -79,16 +80,18 @@ class ShowmatchAssembly:
                 return agent
         return self.arena.agent(runtime, seat, boundary)
 
-    def attach(
+    def attach(  # noqa: PLR0913, PLR0917 -- shared resources and physical voice map
         self,
         app: FastAPI,
         auth: RefereeAuth,
         provider: TTSProvider,
         media: MediaRegistry,
         arena_tts: TTSProvider | None,
+        seat_voices: Mapping[int, str] | None = None,
     ) -> None:
         """旧Arena接线等价抽取；只有opt-in挂新路由。"""
-        self.arena.attach(media, arena_tts, auth.token)
+        self.seat_voices = seat_voices
+        self.arena.attach(media, arena_tts, auth.token, seat_voices)
         app.include_router(create_arena_router(self.arena, self.port))
         session = self.session
         if session is None:
@@ -101,6 +104,7 @@ class ShowmatchAssembly:
                 session.metadata,
                 provider,
                 media,
+                seat_voices,
             )
         )
         app.include_router(
@@ -116,7 +120,7 @@ class ShowmatchAssembly:
         )
         if facts.game is None:
             raise ValueError("缺少canonical动态席位")
-        return presentations(self.config, facts.game)
+        return presentations(self.config, facts.game, self.seat_voices)
 
     def close_hooks(
         self, after: Callable[[], Awaitable[None]]

@@ -17,7 +17,7 @@ it("does not resume a paused picture on a fresh same-rev packet", async () => {
   expect(h.result.current.view).toMatchObject({ time: 100, playing: false });
   expect(h.handles[0]!.stop).toHaveBeenCalledOnce();
   act(() => h.player.toggle()); await act(settle);
-  expect(h.requests[1]!.offset).toBe(0.1);
+  expect(h.requests[1]!.offset).toBe(0);
   h.rerender({ audible: false }); h.advance(100);
   expect(h.handles[1]!.stop).toHaveBeenCalledOnce();
   const count = h.requests.length; h.advance(100);
@@ -56,15 +56,15 @@ it("pagehide closes sound and pageshow returns to explicit muted unlock", async 
   expect(h.result.current.audio.snapshot.mode).toBe("muted");
   expect(h.factory).toHaveBeenCalledOnce();
 });
-it("a media failure stays redacted, muted and releases the fixed clock", async () => {
+it("a media failure stays redacted and keeps later voices enabled", async () => {
   const h = audioHarness();
   vi.mocked(h.runtime.load).mockRejectedValue(new Error("secret URL /private/path"));
   await h.enable();
   expect(h.result.current.audio.snapshot).toEqual({
-    mode: "muted", issue: AUDIO_FAILURE,
+    mode: "enabled", issue: AUDIO_FAILURE,
   });
-  expect(h.player.getSnapshot().presentationRate).toBe(8);
-  expect(h.runtime.close).toHaveBeenCalledOnce();
+  expect(h.player.getSnapshot().presentationRate).toBe(1);
+  expect(h.runtime.close).not.toHaveBeenCalled();
 });
 it("an interrupted context releases fixed policy without another unlock", async () => {
   const h = audioHarness(); await h.enable();

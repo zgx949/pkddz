@@ -91,7 +91,7 @@ class BotProvider:
                     "submit_action",
                     {
                         "cards": decision.text,
-                        "taunt": "本地策略出牌",
+                        "taunt": None,
                     },
                 ),
             ),

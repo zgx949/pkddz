@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { AudioFrame, AudioOptions } from "../stage/audio/types";
 import { useStageAudio } from "../stage/audio/useStageAudio";
+import { upcomingAudio } from "../stage/audio/prefetch";
 import type { ArenaPlayback, ArenaPlaybackState } from "./playback";
 
 const EMPTY_IDENTITY = Object.freeze({ gameId: "", revision: 0 });
@@ -18,6 +19,7 @@ export function arenaAudioFrame(view: ArenaPlaybackState, ready: boolean): Audio
   if (synchronized) rate = view.presentationRate;
   return {
     identity, state, rate, seekId: view.seekCommandId,
+    prefetch: upcomingAudio(view.timeline?.clips ?? [], view.time),
     playing: synchronized && view.playing && !!view.timeline
       && view.time < view.timeline.duration_ms,
   };
@@ -29,8 +31,7 @@ export function useArenaAudio(view: ArenaPlaybackState, playback: ArenaPlayback,
   const [synchronized, setSynchronized] = useState(false);
   const audio = useStageAudio(arenaAudioFrame(view, audible && synchronized), options);
   useLayoutEffect(() => {
-    const enabled = audio.snapshot.mode === "enabled" && !audio.snapshot.issue;
-    if (audio.snapshot.mode === "enabled" && audio.snapshot.issue) audio.mute();
+    const enabled = audio.snapshot.mode === "enabled";
     playback.audioSync(enabled);
     setSynchronized(enabled);
   }, [audio.snapshot.mode, audio.snapshot.issue, audio.mute, playback]);

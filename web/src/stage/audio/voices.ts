@@ -1,5 +1,6 @@
 /** In-flight resources belong to one active clip and one transport generation. */
-import type { ActiveAudio } from "../../timeline/state";
+import type { ActiveAudio, AudioClip, Immutable } from "../../timeline/state";
+import { DecodedCache } from "./decoded-cache";
 import { localAudioPath } from "./media";
 import type { AudioRuntime, SoundHandle } from "./types";
 
@@ -29,11 +30,30 @@ function voiceKey(audio: ActiveAudio): string {
   ]);
 }
 
-/** No decoded-buffer cache survives a clip, a transport reset, or disposal. */
+/** Sources are generation-local; decoded buffers are bounded and reused by src. */
 export class VoiceBank {
   private readonly entries = new Map<string, Entry>();
+  private readonly cache: DecodedCache;
+  private generation = 0;
+  private readonly prefetched = new Set<string>();
 
-  constructor(private readonly settings: VoiceSettings) {}
+  constructor(private readonly settings: VoiceSettings) {
+    this.cache = new DecodedCache(settings.runtime);
+  }
+
+  prefetch(clips: readonly Immutable<AudioClip>[]): void {
+    const generation = this.generation;
+    clips.forEach((clip) => {
+      const path = localAudioPath(clip.payload.src, this.settings.origin);
+      if (!path) return;
+      this.prefetched.add(path);
+      if (this.prefetched.size > 128)
+        this.prefetched.delete(this.prefetched.values().next().value!);
+      void this.cache.load(path).catch(() => {
+        if (generation === this.generation) this.settings.fail();
+      });
+    });
+  }
 
   sync(audio: readonly ActiveAudio[]): void {
     const desired = new Set(audio.slice(0, 3).map(voiceKey));
@@ -44,11 +64,13 @@ export class VoiceBank {
     audio.slice(0, 3).forEach((item) => { this.ensure(item); });
   }
 
-  clear(): void {
+  clear(cancelPending = true): void {
+    ++this.generation;
     this.entries.forEach((entry) => {
       entry.abort.abort(); entry.handle?.stop();
     });
     this.entries.clear();
+    if (cancelPending) this.cache.cancelPending();
   }
 
   private ensure(audio: ActiveAudio): void {
@@ -63,12 +85,15 @@ export class VoiceBank {
 
   private async load(key: string, entry: Entry, path: string): Promise<void> {
     try {
-      const data = await this.settings.runtime.load(path, entry.abort.signal);
+      const data = await this.cache.load(path);
       if (entry.abort.signal.aborted || this.entries.get(key) !== entry) return;
       const position = this.settings.position();
       const audio = position.audio.find((item) => voiceKey(item) === key);
       if (!audio || this.settings.runtime.state !== "running") return;
-      const offset = (audio.offsetMs + position.elapsedMs) / 1000;
+      // A normal animation-frame crossing must retain the start of short words.
+      // Explicit mid-clip unlocks/seeks still preserve their requested offset.
+      const offset = this.prefetched.has(path) && audio.offsetMs <= 100
+        ? 0 : (audio.offsetMs + position.elapsedMs) / 1000;
       const clipEnd = audio.clip.duration_ms / 1000;
       const duration = Math.min(clipEnd, data.duration) - offset;
       if (duration <= 0 || !Number.isFinite(duration)) return;

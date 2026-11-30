@@ -1,7 +1,7 @@
 """Arena 建局与直播装配；复用唯一 registry/controller，不实现第二比赛引擎。"""
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -99,14 +99,25 @@ class ArenaSession:
             raise ValueError("Arena controller ownership conflict")
         self.controller = controller
 
-    def attach(self, media: MediaRegistry, tts: TTSProvider | None, token: str) -> None:
+    def attach(
+        self,
+        media: MediaRegistry,
+        tts: TTSProvider | None,
+        token: str,
+        seat_voices: Mapping[int, str] | None = None,
+    ) -> None:
         """同媒体能力库登记本地新语音；原 wav_import 映射不改动。"""
         if tts is None:
             tts = MacOSSayProvider(media.audio_dir)
         if not isinstance(tts, CachedSpeech):
             tts = CachedSpeech(tts)
+        self.seat_voices = seat_voices
         source = ShowTimelineSource(
-            self.registry.database.path, self.presentations, tts, media
+            self.registry.database.path,
+            self.presentations,
+            tts,
+            media,
+            best_effort_tts=True,
         )
         self.timeline = RefereeTimeline(
             _CachedTimeline(source, self.registry),
@@ -131,7 +142,9 @@ class ArenaSession:
     def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
         seats = arena_presentations(
-            state.created.game_id, state.created.payload.seat_map
+            state.created.game_id,
+            state.created.payload.seat_map,
+            getattr(self, "seat_voices", None),
         )
         if seats is None:
             raise ValueError("Invalid Arena seat identity")

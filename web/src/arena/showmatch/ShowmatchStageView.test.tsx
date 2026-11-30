@@ -15,7 +15,7 @@ it("only reads the selected live endpoint and has zero AudioContext IO", async (
   expect(service.create).not.toHaveBeenCalled();
   expect(service.control).not.toHaveBeenCalled();
   expect(context).not.toHaveBeenCalled();
-  expect(screen.queryByText("开启声音")).toBeNull();
+  expect(screen.queryByText("开启声音")).not.toBeNull();
   result.unmount();
 });
 it.each(["", "?game=one&game=two", "?game=../archive", "?game=a%2Fb"])(

@@ -1,6 +1,6 @@
 """server 层新双流只读观战/归档源；GET不附着或恢复任何运行时。"""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -30,7 +30,13 @@ from pkddz.show import (
     compile_showmatch_timeline,
 )
 from pkddz.store import JsonObject, StoreError, showmatch
-from pkddz.tts import SpeechAudio, TTSProvider
+from pkddz.tts import (
+    SpeechAudio,
+    SpeechRequest,
+    TTSProvider,
+    supports_expression,
+    synthesize_speech,
+)
 
 _OBJECT = TypeAdapter(JsonObject)
 
@@ -45,6 +51,7 @@ class ShowmatchReadResources:
     metadata: Callable[[str], tuple[str, str | None]]
     provider: TTSProvider
     media: MediaRegistry | None = None
+    seat_voices: Mapping[int, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -65,10 +72,17 @@ class CollectingSpeech:
         """不创建新TTS客户端或调用外部API。"""
         self.provider = provider
         self.audios: list[SpeechAudio] = []
+        self.expressive = supports_expression(provider)
 
     async def synthesize(self, text: str, voice_id: str) -> SpeechAudio:
         """委托显式注入提供方；离线验收只使用本地录音。"""
         audio = await self.provider.synthesize(text, voice_id)
+        self.audios.append(audio)
+        return audio
+
+    async def synthesize_expressive(self, request: SpeechRequest) -> SpeechAudio:
+        """Register the actual expressive output, preserving complete identity."""
+        audio = await synthesize_speech(self.provider, request)
         self.audios.append(audio)
         return audio
 
@@ -94,7 +108,12 @@ class ShowmatchSource:
         status, error = self.resources.metadata(state.header.game_id)
         try:
             collector = CollectingSpeech(self.resources.provider)
-            timeline = await compile_showmatch_timeline(facts, collector)
+            timeline = await compile_showmatch_timeline(
+                facts,
+                collector,
+                seat_voices=self.resources.seat_voices,
+                best_effort_tts=True,
+            )
             if self.resources.media is not None:
                 self.resources.media.register_all(collector.audios)
             view, thinking = _play_projection(facts, state, status)

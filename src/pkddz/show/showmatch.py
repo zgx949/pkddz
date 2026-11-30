@@ -1,5 +1,7 @@
 """show 层版本化双阶段compiler；play复用旧公开编译器，不复制出牌规则。"""
 
+from collections.abc import Mapping
+
 from pkddz.engine import Seat, bid_events, bid_observation, bid_reducer
 from pkddz.show._models import SeatPresentation
 from pkddz.show.showmatch_bid import compile_bid
@@ -13,7 +15,11 @@ from pkddz.tts import TTSProvider
 
 
 async def compile_showmatch_timeline(
-    facts: ShowmatchCompileInput, provider: TTSProvider
+    facts: ShowmatchCompileInput,
+    provider: TTSProvider,
+    *,
+    seat_voices: Mapping[int, str] | None = None,
+    best_effort_tts: bool = False,
 ) -> ShowmatchTimeline:
     """先验证实际前缀/桥，再渲染；Prepared未确认不输出play段。"""
     state = bid_reducer.fold_bid(facts.journal.records)
@@ -29,10 +35,16 @@ async def compile_showmatch_timeline(
         if mapping is None:
             raise ValueError("缺少已锁定映射")
         seats = tuple(
-            _seat(index, state.header.roster[physical])
+            _seat(
+                index,
+                state.header.roster[physical],
+                (seat_voices or {}).get(physical, ""),
+            )
             for index, physical in enumerate(mapping)
         )
-        timeline = await compile_timeline(facts.events, seats, provider)
+        timeline = await compile_timeline(
+            facts.events, seats, provider, best_effort_tts=best_effort_tts
+        )
         play = PlaySegment(
             start_ms=duration,
             duration_ms=timeline.duration_ms,
@@ -51,11 +63,13 @@ async def compile_showmatch_timeline(
     )
 
 
-def _seat(index: int, roster: bid_events.RosterSeat) -> SeatPresentation:
+def _seat(
+    index: int, roster: bid_events.RosterSeat, voice: str = ""
+) -> SeatPresentation:
     return SeatPresentation(
         seat=Seat(index),
         agent_id=roster.participant_id,
         display_name=roster.display_name,
         character="local",
-        voice="",
+        voice=voice,
     )
