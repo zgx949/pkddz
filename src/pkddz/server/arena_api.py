@@ -11,9 +11,10 @@ from starlette.responses import JSONResponse
 from pkddz.server.arena_budget import ArenaBudgetUpdate
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
 from pkddz.server.arena_cost import ArenaBudgetError
-from pkddz.server.arena_session import ArenaSession, _SpendingUnavailableError
+from pkddz.server.arena_session import ArenaSession
 from pkddz.server.local_api import LocalApiBoundary, read_document
 from pkddz.server.referee_models import RefereeError
+from pkddz.server.roster_admission import _SpendingUnavailableError
 from pkddz.store import JsonObject
 
 

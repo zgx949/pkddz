@@ -16,9 +16,13 @@ export function SpendingLock({ snapshot, controller }: {
 }
 export function SpendingLockNotice({ status, available, recover,
   label = "保守核销预留并解封 DeepSeek", automaticStop = false }: {
-  status: Pick<ArenaStatus, "reserved_usd" | "total_cap_usd">;
+  status: Pick<ArenaStatus, "reserved_usd" | "total_cap_usd"> & Partial<Pick<ArenaStatus, "error">>;
   available: boolean; recover(): Promise<void>; label?: string; automaticStop?: boolean;
 }) {
+  if (status.error?.includes("未定价")) return <div className="arena-spending-lock" role="status">
+    <p>存在未定价网关历史，费用未知；预算保护已开启，付费选手已封锁。</p>
+    <p>普通保守核销无法清除这类记录。可关闭预算继续测试，或由主人配置新账本。</p>
+  </div>;
   let guidance = "可直接选择三席本地 Bot。核销前请先停止当前对局。";
   if (automaticStop) guidance = "将先停止当前异常或挂起对局，确认请求已结束后再核销。";
   return (

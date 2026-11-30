@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from pkddz.agents.agent_cost import TokenPrice, Usage, add_cost
+from pkddz.agents.agent_cost import TokenPrice, Unpriced, Usage, add_cost
 from pkddz.agents.agent_errors import error_graph
 from pkddz.agents.agent_messages import safe_json
 from pkddz.agents.agent_types import (
@@ -37,7 +37,7 @@ class AuditConfig:
 
     connection: sqlite3.Connection
     identity: AgentIdentity
-    price: TokenPrice
+    price: TokenPrice | Unpriced
     timestamp: Callable[[], str]
     secrets: tuple[str, ...] = ()
     sink: AuditSink | None = None
@@ -45,7 +45,7 @@ class AuditConfig:
 
     def __post_init__(self) -> None:
         """缺少已确认价格时在任何供应商调用前拒绝启动。"""
-        if not isinstance(self.price, TokenPrice):
+        if not isinstance(self.price, (TokenPrice, Unpriced)):
             raise ValueError("必须显式注入模型价格")
         identity = self.identity
         values = (identity.game_id, identity.agent_id, identity.model_id)
@@ -130,7 +130,7 @@ class CallAudit:
     def _prepare_call(self, turn_id: int, record: AttemptRecord) -> LlmCall:
         usage = _usage(record)
         exact = None
-        if usage is not None:
+        if usage is not None and isinstance(self.config.price, TokenPrice):
             exact = str(self.config.price.cost(usage))
         response = _response(record)
         response["error"] = error_graph(record.error, self.config.secrets)
@@ -160,6 +160,13 @@ class CallAudit:
 
     def _accounting(self, exact: str | None) -> JsonObject:
         price = self.config.price
+        if isinstance(price, Unpriced):
+            return {
+                "complete": False,
+                "exact_cost_usd": None,
+                "usd_per_million": None,
+                "reason": price.reason,
+            }
         return {
             "complete": exact is not None,
             "exact_cost_usd": exact,
@@ -181,6 +188,7 @@ class CallAudit:
         cost = Decimal(0)
         if usage is not None:
             tokens = usage
+        if usage is not None and isinstance(self.config.price, TokenPrice):
             cost = self.config.price.cost(usage)
         identity = self.config.identity
         return LlmCall(

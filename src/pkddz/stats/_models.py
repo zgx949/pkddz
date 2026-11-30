@@ -53,7 +53,8 @@ class TeammateRate:
 class RecordedUsage:
     """冻结 LlmCall 标量的账面合计，不能证明 exact usage/费用完整性。
 
-    无记录时合计为 None；有记录时包括其原样零值，但 complete 恒为 False。
+    无记录时合计为 None；旧记录保留账面标量，显式未定价费用为 None。
+    complete 恒为 False。
     现有 store 没有冻结的完整性证据，不能把兼容零值当作已知实际零费用。
     """
 

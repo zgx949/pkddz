@@ -1,10 +1,11 @@
 """agents 层的精确 token 费用；价格只来自显式注入，不查询供应商。"""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, localcontext
 from fractions import Fraction
 from pathlib import Path
+from typing import Literal
 
 import yaml
 
@@ -13,6 +14,13 @@ _MILLION = 1_000_000
 
 class PricingError(ValueError):
     """模型缺价、价格无效或 usage 不可信，不能宣称费用完整。"""
+
+
+@dataclass(frozen=True)
+class Unpriced:
+    """显式网关的未知价格；不是零价格，不能用于严格预算。"""
+
+    reason: Literal["unpriced_gateway"] = field(default="unpriced_gateway", init=False)
 
 
 @dataclass(frozen=True)

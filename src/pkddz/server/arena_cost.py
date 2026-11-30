@@ -30,6 +30,7 @@ class _Game(BaseModel):
     calls: Annotated[StrictInt, Field(ge=0)] = 0
     reservations: dict[str, Amount] = Field(default_factory=dict)
     conservative: dict[str, Amount] = Field(default_factory=dict)
+    unpriced_attempts: dict[str, str] = Field(default_factory=dict)
 
 
 class _Ledger(BaseModel):
@@ -87,11 +88,15 @@ class ArenaLedger:
                 continue
             if game.cap <= 0 or game.cap > self.config.game_cap_usd:
                 raise ArenaBudgetError("Arena ledger cap conflict")
-            if _committed(game) > game.cap:
+            # A：关闭期间的历史超额不能让“开启保护”退回off；未知历史始终禁付。
+            if _committed(game) > game.cap and not self.has_unpriced:
                 raise ArenaBudgetError("Arena ledger overspent")
-        if self.limit_enabled and _sum(
-            _committed(game) for game in data.games.values()
-        ) > (self.config.total_cap_usd):
+        if (
+            self.limit_enabled
+            and not self.has_unpriced
+            and _sum(_committed(game) for game in data.games.values())
+            > (self.config.total_cap_usd)
+        ):
             raise ArenaBudgetError("Arena ledger total cap conflict")
 
     @property
@@ -102,7 +107,12 @@ class ArenaLedger:
     @property
     def spending_blocked(self) -> bool:
         """关闭限制时历史锁定没有准入效果。"""
-        return self.limit_enabled and self.data.blocked
+        return self.limit_enabled and (self.data.blocked or self.has_unpriced)
+
+    @property
+    def has_unpriced(self) -> bool:
+        """无可信金额的历史证据永久保留，不是可核销的有限预留。"""
+        return any(game.unpriced_attempts for game in self.data.games.values())
 
     @property
     def committed(self) -> Decimal:
@@ -117,7 +127,7 @@ class ArenaLedger:
     @property
     def spent(self) -> Decimal | None:
         """未知结算时返回 None，仍保留最坏预留参与 cap。"""
-        if self.spending_blocked:
+        if self.spending_blocked or self.has_unpriced:
             return None
         return _sum(game.spent for game in self.data.games.values())
 
@@ -150,7 +160,7 @@ class ArenaLedger:
         self._require_open()
         game = self.data.games[game_id]
         amount = self.worst_case
-        if self.data.blocked or attempt in game.reservations:
+        if self.data.blocked or attempt in game.reservations or self.has_unpriced:
             raise ArenaBudgetError("Arena spending requires trusted reconciliation")
         if (
             _sum((_committed(game), amount)) > game.cap
@@ -191,6 +201,17 @@ class ArenaLedger:
         self._save()
         self._unlimited_pending.add((game_id, attempt))
 
+    def start_unpriced(self, game_id: str, attempt: str, model_id: str) -> None:
+        """先持久化未定价事实再发送，审计/IO失败不能静默视为已执行。"""
+        self._require_open()
+        if self.limit_enabled:
+            raise ArenaBudgetError("未定价选手需要先关闭预算限制")
+        game = self.data.games[game_id]
+        if attempt in game.unpriced_attempts:
+            raise ArenaBudgetError("未定价调用身份重复")
+        game.unpriced_attempts[attempt] = model_id
+        self.start_unlimited(game_id, attempt)
+
     def finish_unlimited(
         self, game_id: str, attempt: str, amount: Decimal = Decimal(0)
     ) -> None:
@@ -227,11 +248,15 @@ class ArenaLedger:
             enabled = budget.limit_enabled
         if enabled and self._unlimited_pending:
             raise ValueError("请等待在途模型调用结束后开启预算限制")
-        if enabled and (
-            self.committed > budget.total_cap_usd
-            or any(
-                _committed(game) > budget.game_cap_usd
-                for game in self.data.games.values()
+        if (
+            enabled
+            and not self.has_unpriced
+            and (
+                self.committed > budget.total_cap_usd
+                or any(
+                    _committed(game) > budget.game_cap_usd
+                    for game in self.data.games.values()
+                )
             )
         ):
             raise ValueError("预算不能低于已支出与在途预留")
@@ -245,6 +270,8 @@ class ArenaLedger:
     def reconcile_conservative(self) -> None:
         """调用方锁内确认无活跃/在途局后，将未知预留全额计入已花并解封。"""
         self._require_open()
+        if self.has_unpriced:
+            raise ArenaBudgetError("未定价历史没有可信金额，无法保守核销")
         if not self.data.blocked and not any(
             game.reservations for game in self.data.games.values()
         ):
@@ -269,6 +296,8 @@ class ArenaLedger:
         """只读单局调用数、诚实已花费、未释放预留、单局上限。"""
         game = self.data.games[game_id]
         spent: Decimal | None = game.spent
+        if game.unpriced_attempts:
+            spent = None
         if game.reservations and self.spending_blocked:
             spent = None
         return game.calls, spent, _reserved(game), game.cap

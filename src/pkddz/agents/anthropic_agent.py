@@ -14,6 +14,7 @@ from pkddz.agents.agent_types import (
     RetryableProviderError,
     ToolInvocation,
 )
+from pkddz.agents.gateway_usage import gateway_usage
 from pkddz.agents.schema_export import export_anthropic_tools
 from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
@@ -143,7 +144,11 @@ class AnthropicProvider:
             )
             if bool(calls) != (raw.get("stop_reason") == "tool_use"):
                 raise ValueError("工具与终止原因不匹配")
-            usage = anthropic_usage(self.http.capture.response)
+            usage = None
+            if self.session.config.gateway is not None:
+                usage = gateway_usage("messages", self.http.capture.response)
+            else:
+                usage = anthropic_usage(self.http.capture.response)
             if usage is None:
                 return self.session.invalid(raw)
             return ProviderResponse(text, calls, usage, self.session.raw(raw))

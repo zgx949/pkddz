@@ -8,6 +8,8 @@ from pkddz.store import JsonObject
 
 def deepseek_tools(config: SDKConfig) -> list[JsonObject]:
     """DeepSeek 是首版唯一支持 bid-v1 的供应商。"""
+    if config.gateway is not None:
+        raise ValueError("DeepSeek 不接受网关凭证")
     if config.tool_profile == "bid-v1":
         return export_bid_openai_tools()
     require_play_profile(config)
@@ -16,5 +18,7 @@ def deepseek_tools(config: SDKConfig) -> list[JsonObject]:
 
 def require_play_profile(config: SDKConfig) -> None:
     """在凭据读取、HTTP 绑定及客户端构造前静态拒绝非 play-v1。"""
+    if config.gateway is not None:
+        raise ValueError("官方适配器不接受网关凭证")
     if config.tool_profile != "play-v1":
         raise ValueError("此供应商仅支持 play-v1")

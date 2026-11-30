@@ -55,6 +55,14 @@ def call_entry(call: LlmCall, identifier: int, seq: int, phase: str) -> JsonObje
     }
     if _unknown_usage(call, response, accounting):
         entry.update(input_tokens=None, output_tokens=None, cost_usd=None)
+    if accounting.get("reason") == "unpriced_gateway" and isinstance(
+        response.get("usage"), dict
+    ):
+        entry.update(
+            input_tokens=call.input_tokens,
+            output_tokens=call.output_tokens,
+            cost_usd=None,
+        )
     if phase == "bid":
         entry.update(physical_seat=call.seat, decision_id=call.turn_id)
     return entry
@@ -157,7 +165,7 @@ def request_view(raw: JsonValue) -> JsonObject:
         "system": data.get("system"),
         "messages": messages,
         "prompt": data.get("prompt"),
-        "tools": [_tool_name(tool) for tool in tools],
+        "tools": _tool_names(tools),
         "raw": raw,
     }
 
@@ -166,7 +174,25 @@ def _tool_name(tool: JsonValue) -> JsonValue:
     if isinstance(tool, str):
         return tool
     data = object_value(tool)
-    return data.get("name", object_value(data.get("function")).get("name"))
+    name = data.get("name", object_value(data.get("function")).get("name"))
+    if name is None:
+        return "工具声明已隐藏"
+    return name
+
+
+def _tool_names(tools: list[JsonValue]) -> list[JsonValue]:
+    names: list[JsonValue] = []
+    for tool in tools:
+        declarations = object_value(tool).get("functionDeclarations")
+        if isinstance(declarations, list):
+            names.extend(_declaration_names(declarations))
+        else:
+            names.append(_tool_name(tool))
+    return names
+
+
+def _declaration_names(declarations: list[JsonValue]) -> list[JsonValue]:
+    return [_tool_name(item) for item in declarations]
 
 
 def response_view(raw: JsonValue) -> JsonObject:

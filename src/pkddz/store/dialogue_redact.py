@@ -9,7 +9,7 @@ from pydantic import JsonValue, TypeAdapter
 from pkddz.store.redact import REDACTED, redact
 
 _ASSIGNMENT = re.compile(
-    r"(?i)((?:api[_-]?key|authorization|x-api-key|token|secret|password)"
+    r"(?i)((?:api[_-]?key|authorization|x-goog-api-key|x-api-key|token|secret|password)"
     r"[\"']?\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|(?:Bearer\s+)?[^\s,;}\]]+)"
 )
 _BEARER = re.compile(r"(?i)\bBearer\s+([A-Za-z0-9._~+/-]+=*)")

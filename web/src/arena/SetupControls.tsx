@@ -1,17 +1,16 @@
 /** Three seats and two understandable presets; settings apply to the next game. */
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { ALL_DEEPSEEK, MIXED, SEAT_NAMES, type Players, type SeatKind } from "./types";
+import { ROSTER, isConfigured, isGateway, isModel } from "./roster";
 
 const choices: { value: SeatKind; label: string }[] = [
-  { value: "deepseek", label: "DeepSeek" },
-  { value: "greedy_bot", label: "greedy · 贪心策略" },
-  { value: "random_bot", label: "random · 随机策略" },
+  ...Object.entries(ROSTER).map(([value, label]) => ({ value: value as SeatKind, label })),
 ];
-function ChoiceOptions() {
+function ChoiceOptions({ snapshot }: { snapshot: ArenaSnapshot }) {
   return (
     <>
       {choices.map(({ value, label }) => (
-        <option key={value} value={value}>
+        <option key={value} value={value} disabled={!isConfigured(snapshot.status, value)}>
           {label}
         </option>
       ))}
@@ -21,9 +20,11 @@ function ChoiceOptions() {
 function Seats({
   players,
   change,
+  snapshot,
 }: {
   players: Players;
   change(players: Players): void;
+  snapshot: ArenaSnapshot;
 }) {
   function select(index: number, kind: SeatKind) {
     const next: Players = [...players];
@@ -43,7 +44,7 @@ function Seats({
             value={players[index]}
             onChange={(event) => select(index, event.target.value as SeatKind)}
           >
-            <ChoiceOptions />
+            <ChoiceOptions snapshot={snapshot} />
           </select>
         </label>
       ))}
@@ -59,9 +60,9 @@ export function canStart(snapshot: ArenaSnapshot, players: Players): boolean {
     status !== null &&
     status.enabled &&
     !["running", "paused", "error"].includes(status.status) &&
-    (!players.includes("deepseek") ||
-      (status.deepseek_configured
-        && (status.budget_limit_enabled === false || !status.spending_blocked)))
+    players.every((kind) => isConfigured(status, kind)) &&
+    (!players.some(isModel) || status.budget_limit_enabled === false ||
+      (!status.spending_blocked && !players.some(isGateway)))
   );
 }
 interface SetupProps {
@@ -72,12 +73,16 @@ interface SetupProps {
 }
 export function SetupControls({ players, change, snapshot, controller }: SetupProps) {
   const needsModel =
-    players.includes("deepseek") && !snapshot.status?.deepseek_configured;
+    players.some((kind) => !isConfigured(snapshot.status, kind));
   let help = "选手设置仅用于下一局。";
   let startLabel = "开始新一局";
-  if (needsModel) help = "DeepSeek 尚未由服务配置，可选择本地策略选手。";
+  if (needsModel) help = "所选模型尚未由服务配置，可选择本地策略选手。";
+  if (players.some(isGateway) && snapshot.status?.budget_limit_enabled !== false)
+    help = "网关模型价格未知，需要先明确关闭预算限制才可开始。";
   if (snapshot.status?.spending_blocked && snapshot.status.budget_limit_enabled !== false)
     help = "付费模型因未结预留安全锁定；可直接选择三席本地 Bot，或停止本局后保守核销解封。";
+  if (snapshot.status?.spending_blocked && snapshot.status.error?.includes("未定价"))
+    help = "存在未定价历史，费用未知；预算已开启并封锁付费选手，普通核销不能清除。";
   if (snapshot.busy) startLabel = "正在处理…";
   return (
     <section className="arena-setup" aria-labelledby="arena-setup-heading">
@@ -89,7 +94,7 @@ export function SetupControls({ players, change, snapshot, controller }: SetupPr
         <button onClick={() => change([...MIXED])}>混合对局</button>
         <button onClick={() => change([...ALL_DEEPSEEK])}>全 DeepSeek</button>
       </div>
-      <Seats players={players} change={change} />
+      <Seats players={players} change={change} snapshot={snapshot} />
       <button
         className="arena-start"
         disabled={!canStart(snapshot, players)}

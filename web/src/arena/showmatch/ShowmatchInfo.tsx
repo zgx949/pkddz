@@ -4,6 +4,7 @@ import type { ShowmatchSnapshot } from "./controller";
 import type { ShowmatchController } from "./controller";
 import { BudgetSettings } from "../BudgetSettings";
 import { SpendingLockNotice } from "../SpendingLock";
+import { usd } from "../SessionInfo";
 export const SHOW_STATUS = {
   running: "对局进行中", paused: "对局已暂停", finished: "本局已结束",
   stopped: "本场已停止", error: "服务异常", history_readonly: "历史只读",
@@ -26,6 +27,7 @@ export function ShowmatchInfo({ snapshot, controller }: {
   let message = snapshot.error;
   if (snapshot.controlError) message = snapshot.controlError;
   else if (snapshot.connection === "failed") message = "叫抢服务连接失败，请点击重新核对连接";
+  else if (blocked && config?.error?.includes("未定价")) message = config.error;
   else if (blocked) message = "共享账本待核销，请点击下方按钮停止挂起对局并解封，然后开始新一局";
   else if (message.includes("Showmatch"))
     message = "本场已异常中止，请停止本场后开始新一局；若连接中断可重新核对连接";
@@ -33,8 +35,8 @@ export function ShowmatchInfo({ snapshot, controller }: {
     <h2>实时服务 · {status}</h2>
     <p role="status">{message}</p>
     <ShowmatchThinking live={live} />
-    {live && <p>模型调用 {live.calls} 次 · 本局费用 ${live.cost_usd ?? "待核对"}
-      <br />共享预留 ${live.reserved_usd} · 已支出 ${live.spent_usd ?? "待核对"}</p>}
+    {live && <p>模型调用 {live.calls} 次 · 本局费用 {usd(live.cost_usd)}
+      <br />共享预留 {usd(live.reserved_usd)} · 已支出 {usd(live.spent_usd)}</p>}
     {config && <p>服务模型 {config.model_id}</p>}
     {config && limited && <p>每局上限 ${config.game_cap_usd}
       · 总上限 ${config.total_cap_usd}</p>}

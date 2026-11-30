@@ -49,6 +49,9 @@ def _accounting(call: LlmCall) -> None:
     exact = accounting.get("exact_cost_usd")
     if type(complete) is not bool:
         raise StoreError("审计缺少费用完整性")
+    if accounting.get("reason") == "unpriced_gateway":
+        _unpriced(call, response, accounting)
+        return
     _prices(accounting)
     if not complete:
         if exact is not None or call.cost_usd != 0 or response.get("usage") is not None:
@@ -63,6 +66,22 @@ def _accounting(call: LlmCall) -> None:
     if not amount.is_finite() or amount < 0 or float(amount) != call.cost_usd:
         raise StoreError("审计精确费用冲突")
     _usage(call, response)
+
+
+def _unpriced(call: LlmCall, response: JsonObject, accounting: JsonObject) -> None:
+    required = {"complete", "exact_cost_usd", "usd_per_million", "reason"}
+    if (
+        not required <= accounting.keys()
+        or accounting.get("complete") is not False
+        or accounting.get("exact_cost_usd") is not None
+        or accounting.get("usd_per_million") is not None
+        or call.cost_usd != 0
+    ):
+        raise StoreError("未定价费用不能冒充已知费用")
+    if response.get("usage") is not None:
+        _usage(call, response)
+    elif call.input_tokens != 0 or call.output_tokens != 0:
+        raise StoreError("未知usage不能伪造计数")
 
 
 def _usage(call: LlmCall, response: JsonObject) -> None:

@@ -11,7 +11,7 @@ const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: tru
 ajv.addSchema(schema, "arena-public");
 const referee = ajv.compile<RefereeView>({ $ref: "arena-public#/$defs/RefereeView" });
 const statuses = ["idle", "running", "paused", "finished", "stopped", "error"];
-const kinds = ["deepseek", "greedy_bot", "random_bot"];
+const kinds = ["deepseek", "openai", "claude", "gemini", "greedy_bot", "random_bot"];
 const moneyPattern = /^(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
 
 export class ArenaError extends Error {
@@ -60,6 +60,9 @@ export function decodeStatus(value: unknown): ArenaStatus {
   if (
     typeof data.enabled !== "boolean" ||
     typeof data.deepseek_configured !== "boolean" ||
+    (data.configured_players !== undefined &&
+      (!Array.isArray(data.configured_players) ||
+        !data.configured_players.every((kind) => typeof kind === "string" && kinds.includes(kind)))) ||
     typeof data.model_id !== "string" ||
     !(data.active_game_id === null || isGameId(data.active_game_id)) ||
     !gameStatus(data.status) ||

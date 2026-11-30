@@ -175,6 +175,7 @@ def _play_entry(call: LlmCall, mapping: tuple[int, ...]) -> JsonObject:
     identifier = call.id or 0
     entry = call_entry(call, PLAY_OFFSET + identifier, identifier, "play")
     entry["seat"] = mapping[call.seat]
+    entry["physical_seat"] = mapping[call.seat]
     entry["engine_seat"] = call.seat
     return entry
 

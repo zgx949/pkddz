@@ -9,6 +9,8 @@ _PRIVATE = frozenset(("hands", "seed", "deal_seed", "referee", "seat_map"))
 _CREDENTIALS = frozenset(
     (
         "apikey",
+        "xapikey",
+        "xgoogapikey",
         "authorization",
         "credential",
         "credentials",

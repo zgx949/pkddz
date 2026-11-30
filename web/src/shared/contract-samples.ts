@@ -3624,6 +3624,7 @@ export const showmatch_live = {
   },
   "budget_limit_enabled": true,
   "calls": 0,
+  "configured_players": [],
   "cost_usd": "0",
   "cursor": {
     "engine_seq": 1,

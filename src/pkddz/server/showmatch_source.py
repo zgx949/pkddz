@@ -54,6 +54,7 @@ class ShowmatchReadResources:
     provider: TTSProvider
     media: MediaRegistry | None = None
     seat_voices: Mapping[int, str] | None = None
+    configured_players: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,7 @@ class ShowmatchSource:
                 "total_cap_usd": format(ledger.config.total_cap_usd, "f"),
                 "spent_usd": _money(ledger.spent),
                 "spending_blocked": ledger.spending_blocked,
+                "configured_players": list(self.resources.configured_players),
                 "budget_limit_enabled": ledger.limit_enabled,
                 "thinking_physical_seat": snapshot.thinking,
                 "error": snapshot.error,

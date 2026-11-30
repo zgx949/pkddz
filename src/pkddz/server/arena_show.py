@@ -14,6 +14,9 @@ from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _LABELS = {
     "deepseek": "DeepSeek",
+    "openai": "OpenAI",
+    "claude": "Claude",
+    "gemini": "Gemini",
     "greedy_bot": "Greedy Bot",
     "random_bot": "Random Bot",
 }

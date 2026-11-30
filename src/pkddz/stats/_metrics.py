@@ -126,11 +126,23 @@ def _agent_calls(agent: str, game: ValidatedGame) -> tuple[LlmCall, ...]:
 def _usage(calls: Sequence[LlmCall]) -> RecordedUsage:
     if not calls:
         return RecordedUsage(0, None, None, None)
+    cost: float | None = fsum(call.cost_usd for call in calls)
+    if any(_unpriced(call) for call in calls):
+        cost = None
     return RecordedUsage(
         len(calls),
         sum(call.input_tokens for call in calls),
         sum(call.output_tokens for call in calls),
-        fsum(call.cost_usd for call in calls),
+        cost,
+    )
+
+
+def _unpriced(call: LlmCall) -> bool:
+    if not isinstance(call.response, dict):
+        return False
+    accounting = call.response.get("accounting")
+    return (
+        isinstance(accounting, dict) and accounting.get("reason") == "unpriced_gateway"
     )
 
 

@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal
 
-from pkddz.agents.agent_cost import add_cost
+from pkddz.agents.agent_cost import Unpriced, add_cost
 from pkddz.agents.agent_messages import model_object, safe_json
 from pkddz.agents.agent_types import ProviderRequest, ProviderResponse, ToolInvocation
 from pkddz.agents.sdk_config import SDKConfig, credential, validate_config
@@ -49,6 +49,8 @@ class SDKSession:
         """固定模型/参数/schema；预算保护开启时拒绝未知费用或耗尽。"""
         enabled = self.config.budget_limit_enabled
         limited = enabled is None or enabled()
+        if limited and isinstance(self.config.price, Unpriced):
+            raise SDKError("未定价选手不能在预算保护开启时调用")
         if self.is_closed or self.is_busy or (limited and self.is_incomplete):
             raise SDKError("会话已关闭、正在执行或费用不完整")
         if self.config.tool_profile != self._profile or self.tools != self._tools:
@@ -57,9 +59,8 @@ class SDKSession:
             raise SDKError("请求模型不匹配固定会话")
         if request.params != self.config.params or list(request.tools) != self._tools:
             raise SDKError("请求参数或工具不匹配固定配置")
-        if (
-            self.attempts >= self.config.call_budget
-            or (limited and self.cost >= self.config.cost_cap_usd)
+        if self.attempts >= self.config.call_budget or (
+            limited and self.cost >= self.config.cost_cap_usd
         ):
             raise SDKError("会话声明的调用或费用预算已耗尽")
         finite_object(request.params)
@@ -95,8 +96,10 @@ class SDKSession:
         if safe_json(list(blocks), (self.key,)) != blocks:
             response = self.invalid(response.raw)
             blocks = []
-        self.is_incomplete = response.usage is None
-        if response.usage is not None:
+        self.is_incomplete = response.usage is None or isinstance(
+            self.config.price, Unpriced
+        )
+        if response.usage is not None and not isinstance(self.config.price, Unpriced):
             self.cost = add_cost(self.cost, self.config.price.cost(response.usage))
         normalized: JsonObject = {
             "role": "assistant",

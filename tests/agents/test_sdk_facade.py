@@ -10,17 +10,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = (
     "SDKHTTP",
+    "GatewayProfile",
     "SDKConfig",
     "SDKError",
     "create_anthropic_provider",
     "create_deepseek_provider",
+    "create_gateway_provider",
     "create_gemini_provider",
     "create_openai_provider",
+    "gateway_tools",
+    "protocol_tools",
 )
 SOURCES = (
     ("SDKHTTP", "sdk_http"),
     ("SDKConfig", "sdk_config"),
     ("SDKError", "sdk_json"),
+    ("GatewayProfile", "gateway_profile"),
+    ("create_gateway_provider", "gateway_factory"),
+    ("gateway_tools", "gateway_tools"),
+    ("protocol_tools", "gateway_tools"),
     ("create_openai_provider", "openai_agent"),
     ("create_anthropic_provider", "anthropic_agent"),
     ("create_deepseek_provider", "deepseek_agent"),

@@ -6,6 +6,9 @@ export interface AgentLog {
   kind: string;
   turn_id: number;
   seat: number;
+  physical_seat?: number;
+  engine_seat?: number;
+  decision_id?: number;
   agent_id: string;
   model_id: string | null;
   ts: string;

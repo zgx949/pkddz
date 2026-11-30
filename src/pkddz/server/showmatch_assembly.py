@@ -105,6 +105,7 @@ class ShowmatchAssembly:
                 provider,
                 media,
                 seat_voices,
+                tuple(self.arena.configured_players),
             )
         )
         app.include_router(

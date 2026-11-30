@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from pkddz.engine import Event, bid_events
-from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
+from pkddz.server.arena_config import DEFAULT_PLAYERS, Players, SeatKind
 from pkddz.show import DramaCue, ShowmatchTimeline
 from pkddz.store import GameRecord, JsonObject, LlmCall, showmatch
 
@@ -92,6 +92,7 @@ class ShowmatchLive(ShowmatchStatus):
     spent_usd: Amount | None
     budget_limit_enabled: StrictBool = True
     spending_blocked: StrictBool
+    configured_players: tuple[SeatKind, ...] = ()
     thinking_physical_seat: bid_events.PhysicalSeat | None
     error: str | None
     drama_cues: tuple[DramaCue, ...] = ()

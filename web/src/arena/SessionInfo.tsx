@@ -5,6 +5,7 @@ import type { ArenaController, ArenaSnapshot } from "./controller";
 import { SEAT_NAMES, type ArenaLive } from "./types";
 import { SpendingLock } from "./SpendingLock";
 import { BudgetSettings } from "./BudgetSettings";
+import { isModel } from "./roster";
 
 export function usd(value: string | null | undefined): string {
   if (value == null) return "未知";
@@ -87,7 +88,8 @@ function ConnectionStatus({ snapshot, controller }: Omit<SessionProps, "state">)
     failed: "对局服务连接失败",
   };
   let configured = "尚未配置";
-  if (status?.deepseek_configured) configured = "服务已配置";
+  if (status?.deepseek_configured || status?.configured_players?.some(isModel))
+    configured = "服务已配置";
   const uncertain = snapshot.uncertainCreate || snapshot.error.includes("结果不确定");
   const reconcile = uncertain || Boolean(snapshot.error);
   let reconnectLabel = "重新连接";

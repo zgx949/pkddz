@@ -13,6 +13,7 @@ from pkddz.agents.agent_types import (
     RetryableProviderError,
     ToolInvocation,
 )
+from pkddz.agents.gateway_usage import gateway_usage
 from pkddz.agents.schema_export import export_gemini_tools
 from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
@@ -136,7 +137,11 @@ class GeminiProvider:
             blocks = objects(content.get("parts"))
             text = "".join(_text(block) for block in blocks)
             calls = self._calls(request, blocks)
-            usage = gemini_usage(self.http.capture.response)
+            usage = None
+            if self.session.config.gateway is not None:
+                usage = gateway_usage("generateContent", self.http.capture.response)
+            else:
+                usage = gemini_usage(self.http.capture.response)
             if usage is None:
                 return self.session.invalid(raw), []
             response = ProviderResponse(text, calls, usage, self.session.raw(raw))

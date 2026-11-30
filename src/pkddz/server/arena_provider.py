@@ -21,6 +21,7 @@ from pkddz.agents import (
     RetryableProviderError,
     TokenPrice,
     ToolInvocation,
+    Unpriced,
     Usage,
     export_openai_tools,
     greedy_bot,
@@ -34,6 +35,8 @@ from pkddz.core import RulesConfig, classify, legal_moves, parse
 from pkddz.engine import Seat, build_observation
 from pkddz.server.arena_config import ArenaConfig, Players
 from pkddz.server.arena_cost import ArenaBudgetError, ArenaLedger
+from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS, PROTOCOLS, gateway_params
+from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.store import JsonObject
 
@@ -217,6 +220,11 @@ class ConfiguredProviders:
         self.ledger = ledger
         self.utc = utc
         self.key = key
+        self.gateway = GatewayModels(_config.gateway, ledger)
+        self.configured_players = ["greedy_bot", "random_bot"]
+        if key is not None:
+            self.configured_players.append("deepseek")
+        self.configured_players.extend(self.gateway.credentials.keys)
         self.games: dict[str, Players] = {}
         self.owned: list[_OwnedProvider] = []
         self._cleanups: list[_OwnedCleanup] = []
@@ -234,6 +242,8 @@ class ConfiguredProviders:
             raise ValueError("Arena provider ownership conflict")
         if "deepseek" in players and self.key is None:
             raise ValueError("DeepSeek unavailable")
+        if any(kind not in self.configured_players for kind in players):
+            raise ValueError("选手尚未配置")
         self.games[game_id] = players
 
     def agent(
@@ -245,15 +255,20 @@ class ConfiguredProviders:
         model_id: str = kind
         if kind == "deepseek":
             model_id = self.config.model_id
+        if kind in GATEWAY_KINDS:
+            model_id = MODELS[kind]
         identity = AgentIdentity(game_id, seat, f"arena-{int(seat)}-{kind}", model_id)
         rules = RulesConfig(
             **runtime.engine.state.created.payload.rules_config.model_dump()
         )
-        price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
+        price: TokenPrice | Unpriced = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
         provider: Provider = BotProvider(kind, rules, self.persona_seat(int(seat)))
         if kind == "deepseek":
             price = _price(self.config)
             provider = self._deepseek(identity, price)
+        if kind in GATEWAY_KINDS:
+            price = Unpriced()
+            provider = self._gateway(identity, kind)
         audit = AuditConfig(
             runtime.database.connection,
             identity,
@@ -263,8 +278,18 @@ class ConfiguredProviders:
             on_failure=self.ledger.uncertain,
         )
         return BaseAgent(
-            provider, boundary, audit, self._settings(runtime, seat, rules)
+            provider, boundary, audit, self._settings(runtime, seat, rules, kind)
         )
+
+    def _gateway(self, identity: AgentIdentity, kind: str) -> Provider:
+        config = self.gateway.config(identity, kind, "play-v1")
+        provider = sdk.create_gateway_provider(config)
+        self.owned.append(provider)
+        close_inner = None
+        if provider.http.owned:
+            close_inner = provider.http.transport.inner.aclose
+        self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
+        return UnpricedProvider(provider, self.ledger, identity.game_id, None)
 
     def _deepseek(self, identity: AgentIdentity, price: TokenPrice) -> Provider:
         config = sdk.SDKConfig(
@@ -285,7 +310,7 @@ class ConfiguredProviders:
         return BudgetedProvider(provider, self.ledger, identity.game_id, price)
 
     def _settings(
-        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig
+        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig, kind: str
     ) -> ModelSettings:
         turn = runtime.turn_runtime()
         budget = turn.budget.snapshot()
@@ -296,9 +321,14 @@ class ConfiguredProviders:
                 runtime.engine.game_id, turn.turn_id, seat, rules, budget
             ),
         )
+        params: JsonObject = {"max_output_tokens": self.config.max_tokens}
+        tools = export_openai_tools()
+        if kind in GATEWAY_KINDS:
+            params = gateway_params(kind, self.config.max_tokens)
+            tools = sdk.protocol_tools(PROTOCOLS[kind], "play-v1")
         return ModelSettings(
-            {"max_output_tokens": self.config.max_tokens},
-            tuple(export_openai_tools()),
+            params,
+            tuple(tools),
             (
                 {
                     "role": "system",
@@ -315,9 +345,10 @@ class ConfiguredProviders:
         return None
 
     def _secrets(self) -> tuple[str, ...]:
+        keys = self.gateway.credentials.secrets()
         if self.key is None:
-            return ()
-        return (self.key,)
+            return keys
+        return (self.key, *keys)
 
     async def aclose(self) -> None:
         """controller 已终止全部任务后关闭自有 SDK；取消可重试。"""

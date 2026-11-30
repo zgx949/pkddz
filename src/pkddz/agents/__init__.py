@@ -6,6 +6,7 @@ from pkddz.agents.agent_clock import TurnRuntime, provider_deadline_expired
 from pkddz.agents.agent_cost import (
     PricingError,
     TokenPrice,
+    Unpriced,
     Usage,
     load_prices,
     require_price,
@@ -111,6 +112,7 @@ __all__ = [
     "TurnOutcome",
     "TurnRuntime",
     "UncertainExecutionError",
+    "Unpriced",
     "Usage",
     "basic_content_filter",
     "dispatch",

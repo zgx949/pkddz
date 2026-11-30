@@ -1,8 +1,8 @@
 /** Arena-only service boundary; shared referee and show contracts stay unchanged. */
-import type { RefereeView, SeatIndex, Timeline } from "../shared/types";
+import type { RefereeView, SeatIndex, Timeline, ShowmatchSeatKind } from "../shared/types";
 import type { DramaCue } from "../stage/overlay/drama";
 
-export type SeatKind = "deepseek" | "greedy_bot" | "random_bot";
+export type SeatKind = ShowmatchSeatKind;
 export type Players = [SeatKind, SeatKind, SeatKind];
 export type GameStatus =
   "idle" | "running" | "paused" | "finished" | "stopped" | "error";
@@ -13,6 +13,7 @@ export interface BudgetInput {
 export interface ArenaStatus {
   enabled: boolean;
   deepseek_configured: boolean;
+  configured_players?: readonly SeatKind[];
   model_id: string;
   active_game_id: string | null;
   status: GameStatus;

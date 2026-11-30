@@ -2520,6 +2520,13 @@
         "calls": {
           "$ref": "#/$defs/ShowmatchNatural"
         },
+        "configured_players": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ShowmatchSeatKind"
+          },
+          "type": "array"
+        },
         "cost_usd": {
           "anyOf": [
             {
@@ -2841,6 +2848,9 @@
     "ShowmatchSeatKind": {
       "enum": [
         "deepseek",
+        "openai",
+        "claude",
+        "gemini",
         "greedy_bot",
         "random_bot"
       ],

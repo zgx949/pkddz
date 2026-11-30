@@ -48,7 +48,7 @@ function Entry({ item }: { item: AgentLog }) {
     <summary><strong>{item.phase === "bid" ? "叫抢" : "出牌"} · {item.seat}号位 · {item.agent_id}</strong>
       <span>{kind} · 决策 / 回合 {item.turn_id} · {item.model_id ?? "模型未记录"}</span>
       <time>{item.ts}</time>
-      <span>{item.latency_ms ?? "—"} ms · 输入 {item.input_tokens ?? "—"} / 输出 {item.output_tokens ?? "—"} tokens · ${item.cost_usd ?? "—"}</span>
+      <span>{item.latency_ms ?? "—"} ms · 输入 {item.input_tokens ?? "—"} / 输出 {item.output_tokens ?? "—"} tokens · {costText(item.cost_usd)}</span>
       {item.error && <b className="agent-error-label">调用出错：{item.error.summary}</b>}
     </summary>
     {expanded && <div className="agent-entry-body"><div className="agent-entry-actions">
@@ -63,3 +63,8 @@ function Entry({ item }: { item: AgentLog }) {
   </details>;
 }
 export const AgentLogEntry = memo(Entry);
+
+function costText(value: number | null) {
+  if (value === null) return "费用未知";
+  return `$${value}`;
+}

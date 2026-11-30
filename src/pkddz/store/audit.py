@@ -43,11 +43,22 @@ def _llm_record(call: LlmCall) -> AuditRecord:
             "input_tokens": call.input_tokens,
             "output_tokens": call.output_tokens,
         },
-        "cost_usd": call.cost_usd,
+        "cost_usd": _visible_cost(call),
         "latency_ms": call.latency_ms,
         "error": call.error,
     }
     return AuditRecord("llm_call", utc_timestamp(call.ts), data)
+
+
+def _visible_cost(call: LlmCall) -> float | None:
+    if isinstance(call.response, dict):
+        accounting = call.response.get("accounting")
+        if (
+            isinstance(accounting, dict)
+            and accounting.get("reason") == "unpriced_gateway"
+        ):
+            return None
+    return call.cost_usd
 
 
 def _timestamp(record: AuditRecord) -> datetime:

@@ -35,10 +35,16 @@ from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
 from pkddz.server.arena_show import arena_drama, arena_presentations
+from pkddz.server.arena_status import game_status
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.referee_timeline import RefereeTimeline
+from pkddz.server.roster_admission import (
+    _SpendingUnavailableError,
+    configured_players,
+    require_roster,
+)
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
@@ -49,10 +55,6 @@ from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
 _TERMINAL = (GameStatus.FINISHED, GameStatus.FORFEITED)
-
-
-class _SpendingUnavailableError(RefereeError):
-    """只标记锁内、任何建局写入之前已确定的 blocked 模型准入拒绝。"""
 
 
 class ArenaSession:
@@ -87,6 +89,9 @@ class ArenaSession:
             self.configured = key is not None
             factory = provider_factory()
             self.providers = factory(config, self.ledger, utc, key)
+            self.configured_players = configured_players(
+                self.providers, deepseek=self.configured
+            )
         except BaseException:
             self.ledger.close()
             raise
@@ -163,6 +168,9 @@ class ArenaSession:
         async with self.lock:
             controller = self._controller()
             self.admission.require_idle()
+            require_roster(
+                players, self.configured_players, limited=self.ledger.limit_enabled
+            )
             if "deepseek" in players and not self.configured:
                 raise RefereeError(503, "DeepSeek unavailable")
             if "deepseek" in players and self.ledger.limit_enabled:
@@ -241,16 +249,7 @@ class ArenaSession:
     def _status(self, game_id: str) -> str:
         game = self.games[game_id]
         state = self.registry.game(game_id).engine.state
-        if state.status in _TERMINAL:
-            return "finished"
-        if game.stopped:
-            return "stopped"
-        if state.status == GameStatus.SUSPENDED:
-            return "paused"
-        status = "running"
-        if game.error is not None or (game.started.is_set() and game.task.done()):
-            status = "error"
-        return status
+        return game_status(state, game)
 
     def status(self, game_id: str | None = None) -> JsonObject:
         """诚实报告真实模型调用与共享费用；未知支出返回 null。"""
@@ -268,9 +267,12 @@ class ArenaSession:
             players, status, error = game.players, self._status(game_id), game.error
             if cost is None:
                 error = "Arena spending paused; trusted reconciliation required"
+        if self.ledger.has_unpriced:
+            error = "存在未定价网关历史，费用未知；预算开启时付费选手封锁"
         return {
             "enabled": True,
             "deepseek_configured": self.configured,
+            "configured_players": list(self.configured_players),
             "model_id": self.config.model_id,
             "active_game_id": game_id,
             "status": status,

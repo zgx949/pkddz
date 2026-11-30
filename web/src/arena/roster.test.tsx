@@ -1,0 +1,67 @@
+/** The selectors use only configured types; fixtures never contact an upstream. */
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ArenaPage } from "./ArenaPage";
+import { fakeApi, settled, status } from "./test-support";
+import { ShowmatchPage } from "./showmatch/ShowmatchPage";
+import { api } from "./showmatch/test-support";
+import { CHIBIS, chibiFor } from "../stage/scene/chibi-assets";
+import type { SeatPresentation } from "../shared/types";
+
+vi.mock("../stage/scene/SceneBackground", () => ({ SceneBackground: () => null }));
+beforeEach(() => { vi.useFakeTimers(); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+const configured = ["deepseek", "openai", "claude", "gemini", "greedy_bot", "random_bot"] as const;
+async function ready() { await act(async () => settled()); }
+
+it("creates classic independent Codex/Claude/Gemini seats only with explicit budget off", async () => {
+  const service = fakeApi(status({ deepseek_configured: false,
+    configured_players: ["openai", "claude", "gemini", "greedy_bot", "random_bot"], budget_limit_enabled: false }));
+  render(<ArenaPage api={service} />); await ready();
+  expect(screen.getByText(/服务已配置/)).toBeTruthy();
+  ["openai", "claude", "gemini"].forEach((value, index) => {
+    fireEvent.change(screen.getByRole("combobox", { name: ["地主选手", "农民甲选手", "农民乙选手"][index] }), { target: { value } });
+  });
+  fireEvent.click(screen.getByRole("button", { name: /开始新一局/ })); await ready();
+  expect(service.create).toHaveBeenCalledExactlyOnceWith(["openai", "claude", "gemini"], expect.any(AbortSignal));
+});
+
+it("disables unconfigured gateway options and explains strict unknown pricing", async () => {
+  const service = fakeApi(status({ configured_players: ["deepseek", "claude", "greedy_bot", "random_bot"] }));
+  render(<ArenaPage api={service} />); await ready();
+  const seat = screen.getByRole("combobox", { name: "地主选手" });
+  expect(seat.querySelector('option[value="openai"]')).toHaveProperty("disabled", true);
+  expect(seat.querySelector('option[value="claude"]')).toHaveProperty("disabled", false);
+  fireEvent.change(seat, { target: { value: "claude" } });
+  expect(screen.getByRole("button", { name: /开始新一局/ })).toHaveProperty("disabled", true);
+  expect(screen.getByText(/网关模型价格未知/)).toBeTruthy();
+  expect(service.create).not.toHaveBeenCalled();
+});
+
+it("creates the same independent roster in happy-call-rob", async () => {
+  const service = api();
+  service.config = vi.fn(async () => status({ configured_players: configured, budget_limit_enabled: false }));
+  render(<ShowmatchPage api={service} />); await ready();
+  ["openai", "claude", "gemini"].forEach((value, index) => {
+    fireEvent.change(screen.getByRole("combobox", { name: ["下方席", "左方席", "右方席"][index] }), { target: { value } });
+  });
+  fireEvent.click(screen.getByRole("button", { name: "开始新一局" })); await ready();
+  expect(service.create).toHaveBeenCalledExactlyOnceWith({ mode_id: "happy-call-rob/v1", players: ["openai", "claude", "gemini"] }, expect.any(AbortSignal));
+});
+
+it("maps the gateway identities to the five existing portraits", () => {
+  expect(CHIBIS).toEqual(["deepseek", "openai", "claude", "gemini", "bot"]);
+  for (const kind of ["openai", "claude", "gemini"])
+    expect(chibiFor({ seat: 0, agent_id: "arena-0-" + kind, display_name: kind,
+      character: kind, voice: "" } as SeatPresentation)).toBe(kind);
+});
+
+it("shows the saved-on unknown lock without promising zero-cost reconciliation", async () => {
+  const service = fakeApi(status({ configured_players: configured, spending_blocked: true,
+    budget_limit_enabled: true, error: "存在未定价网关历史，费用未知" }));
+  render(<ArenaPage api={service} />); await ready();
+  expect(screen.getByRole("switch")).toHaveProperty("ariaChecked", "true");
+  expect(screen.getByText(/普通保守核销无法清除/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /保守核销/ })).toBeNull();
+  expect(screen.getAllByText("未知").length).toBeGreaterThan(0);
+});

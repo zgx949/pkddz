@@ -32,6 +32,7 @@ from pkddz.agents import (
 )
 from pkddz.core import RulesConfig
 from pkddz.engine import Dealt, GameCreated, GameState, Seat
+from pkddz.server.gateway_config import GatewayConfig
 from pkddz.server.referee_models import Overrides, RefereeError
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
@@ -49,7 +50,9 @@ from pkddz.tts import (
 if TYPE_CHECKING:
     from pkddz.server.arena_cost import ArenaLedger
 
-type SeatKind = Literal["deepseek", "greedy_bot", "random_bot"]
+type SeatKind = Literal[
+    "deepseek", "openai", "claude", "gemini", "greedy_bot", "random_bot"
+]
 type Players = tuple[SeatKind, SeatKind, SeatKind]
 SPEECH_CACHE_SIZE = 512
 type Money = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
@@ -91,6 +94,7 @@ class ArenaConfig(BaseModel):
     budget_limit_enabled: StrictBool = True
     deal_animation_ms: Annotated[StrictInt, Field(ge=0, le=5000)] = 0
     env_file: Path | None = None
+    gateway: GatewayConfig | None = None
     api_key_env: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$")] = (
         "DEEPSEEK_API_KEY"
     )

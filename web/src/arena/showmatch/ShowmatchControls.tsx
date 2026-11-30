@@ -2,19 +2,20 @@
 import { useState } from "react";
 import type { ShowmatchPlayers, ShowmatchSeatKind } from "../../shared/types";
 import type { ShowmatchController, ShowmatchSnapshot } from "./controller";
+import { ROSTER, isConfigured, isGateway, isModel } from "../roster";
 const SEATS = ["下方席", "左方席", "右方席"];
 const OPTIONS: Record<ShowmatchSeatKind, string> = {
-  deepseek: "DeepSeek", greedy_bot: "贪心 Bot", random_bot: "随机 Bot",
+  ...ROSTER, greedy_bot: "贪心 Bot", random_bot: "随机 Bot",
 };
 function canCreate(snapshot: ShowmatchSnapshot, players: ShowmatchPlayers): boolean {
   const active = snapshot.service?.active;
   if (snapshot.connection !== "ready" || snapshot.busy || snapshot.uncertain)
     return false;
   if (active && ["running", "paused", "error"].includes(active.status)) return false;
-  if (players.includes("deepseek") && !snapshot.config?.deepseek_configured)
+  if (!players.every((kind) => isConfigured(snapshot.config, kind)))
     return false;
-  if (players.includes("deepseek") && snapshot.config?.budget_limit_enabled !== false
-    && snapshot.config?.spending_blocked) return false;
+  if (players.some(isModel) && snapshot.config?.budget_limit_enabled !== false
+    && (snapshot.config?.spending_blocked || players.some(isGateway))) return false;
   return true;
 }
 export function ShowmatchControls({ snapshot, controller }: {
@@ -33,7 +34,7 @@ export function ShowmatchControls({ snapshot, controller }: {
           return next;
         })}>
         {Object.entries(OPTIONS).map(([kind, label]) => <option key={kind} value={kind}
-          disabled={kind === "deepseek" && !snapshot.config?.deepseek_configured}>
+          disabled={!isConfigured(snapshot.config, kind as ShowmatchSeatKind)}>
           {label}</option>)}
       </select>
     </label>)}
@@ -43,6 +44,8 @@ export function ShowmatchControls({ snapshot, controller }: {
     <ServiceButtons snapshot={snapshot} controller={controller} />
     <button disabled={snapshot.busy} onClick={controller.reconnect}>重新核对连接</button>
     <p>选手自行叫抢，三家不叫将重发；最多三副。</p>
+    {players.some(isGateway) && snapshot.config?.budget_limit_enabled !== false &&
+      <p>网关模型价格未知，需要先明确关闭预算限制才可开始。</p>}
   </section>;
 }
 function ServiceButtons({ snapshot, controller }: {

@@ -13,7 +13,9 @@ from pkddz.agents import DriverPolicy
 from pkddz.engine import bid_events, bid_game
 from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession
+from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS
 from pkddz.server.referee_models import RefereeError
+from pkddz.server.roster_admission import require_roster
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.showmatch_config import ShowmatchConfig
 from pkddz.server.showmatch_control import ShowmatchControl
@@ -80,6 +82,11 @@ class ShowmatchSession:
             if self.closing:
                 raise RefereeError(503, "Showmatch unavailable")
             self.admission.require_idle()
+            require_roster(
+                request.players,
+                self.arena.configured_players,
+                limited=self.ledger.limit_enabled,
+            )
             cap = self._cap(request)
             if "deepseek" in request.players:
                 if self.ledger.limit_enabled:
@@ -173,6 +180,8 @@ class ShowmatchSession:
         actor_kind, model_id = "bot", None
         if kind == "deepseek":
             actor_kind, model_id = "model", self.arena.config.model_id
+        if kind in GATEWAY_KINDS:
+            actor_kind, model_id = "model", MODELS[kind]
         return bid_events.RosterSeat.model_validate(
             {
                 "physical_seat": index,

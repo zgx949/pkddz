@@ -18,6 +18,7 @@ from pkddz.agents import (
     ProviderResponse,
     SubmissionBinding,
     TokenPrice,
+    Unpriced,
     bid_prompts,
     bid_schema,
     bid_tools,
@@ -31,6 +32,8 @@ from pkddz.engine import Seat, build_observation
 from pkddz.server.arena_config import read_credential
 from pkddz.server.arena_provider import BotProvider, BudgetedProvider
 from pkddz.server.arena_session import ArenaSession
+from pkddz.server.gateway_config import GATEWAY_KINDS, PROTOCOLS, gateway_params
+from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.server.showmatch_audit import BidAuditSink, PlayAuditSink
 from pkddz.server.showmatch_runtime import ShowmatchGame
@@ -88,9 +91,11 @@ class ShowmatchProviders:
         self.closed = False
         self.close_task: asyncio.Task[None] | None = None
         self.secrets: tuple[str, ...] = ()
+        self.gateway = GatewayModels(arena.config.gateway, arena.ledger)
+        self.secrets = self.gateway.credentials.secrets()
         key = read_credential(arena.config)
         if key is not None:
-            self.secrets = (key,)
+            self.secrets = (key, *self.secrets)
 
     def register(self, game: ShowmatchGame) -> None:
         """新局只登记一次；重发和桥接不重置资源或费用。"""
@@ -100,7 +105,7 @@ class ShowmatchProviders:
 
     def blocked(self) -> bool:
         """公开 ledger 投影为 None 即全局封锁，不读内部可变字典。"""
-        return self.arena.ledger.spent is None
+        return self.arena.ledger.spending_blocked
 
     def pending(self) -> bool:
         """保留所有未完成审计，不因换决策或换阶段清空。"""
@@ -125,8 +130,8 @@ class ShowmatchProviders:
         )
         sink = BidAuditSink(game, self.arena.ledger, seat)
         self.bid_sinks[game.game_id, seat] = sink
-        price = self.price()
-        provider = self._model(identity, "bid-v1", sink.on_reserved)
+        price = self.price(roster.provider)
+        provider = self._model(identity, "bid-v1", sink.on_reserved, roster.provider)
         audit = AuditConfig(
             self.arena.registry.database.connection,
             identity,
@@ -136,8 +141,8 @@ class ShowmatchProviders:
             sink,
         )
         settings = ModelSettings(
-            self.params(),
-            tuple(bid_schema.export_bid_openai_tools()),
+            self.params(roster.provider),
+            self.tools(roster.provider, "bid-v1"),
             bid_prompts.bid_initial_messages(
                 boundary.observation(), persona_seat=self.persona_seat(seat)
             ),
@@ -165,15 +170,15 @@ class ShowmatchProviders:
         rules = RulesConfig(
             **runtime.engine.state.created.payload.rules_config.model_dump()
         )
-        price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
+        price: TokenPrice | Unpriced = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
         provider: Provider = BotProvider(
             roster.provider,
             rules,
             self.persona_seat(state.engine_to_physical[int(seat)]),
         )
         if roster.actor_kind == "model":
-            price = self.price()
-            provider = self._model(identity, "play-v1", None)
+            price = self.price(roster.provider)
+            provider = self._model(identity, "play-v1", None, roster.provider)
         sink = PlayAuditSink(
             runtime.database.connection, self.arena.ledger, game.game_id
         )
@@ -182,7 +187,10 @@ class ShowmatchProviders:
             runtime.database.connection, identity, price, self.utc, self.secrets, sink
         )
         return BaseAgent(
-            provider, boundary, audit, self._play_settings(runtime, seat, rules)
+            provider,
+            boundary,
+            audit,
+            self._play_settings(runtime, seat, rules, roster.provider),
         )
 
     def _model(
@@ -190,33 +198,42 @@ class ShowmatchProviders:
         identity: AgentIdentity,
         profile: Literal["play-v1", "bid-v1"],
         hook: Callable[[ProviderRequest], None] | None,
+        kind: str,
     ) -> Provider:
         config = self.arena.config
+        if kind in GATEWAY_KINDS:
+            checked = self.gateway.config(identity, kind, profile)
+            gateway = sdk.create_gateway_provider(checked)
+            self._own(gateway)
+            return UnpricedProvider(gateway, self.arena.ledger, identity.game_id, hook)
         checked = sdk.SDKConfig(
             identity,
             self.params(),
             config.api_key_env,
             Decimal("1000"),
-            self.price(),
+            self.price("deepseek"),
             1000,
             tool_profile=profile,
             budget_limit_enabled=lambda: self.arena.ledger.limit_enabled,
         )
         provider = sdk.create_deepseek_provider(checked)
-        inner = None
-        if provider.http.owned:
-            inner = provider.http.transport.inner.aclose
-        self.cleanups.append(ProviderCleanup(provider.aclose, inner))
+        self._own(provider)
         return BudgetedProvider(
             provider,
             self.arena.ledger,
             identity.game_id,
-            self.price(),
+            self.deepseek_price(),
             on_reserved=hook,
         )
 
+    def _own(self, provider: OwnedProvider) -> None:
+        inner = None
+        if provider.http.owned:
+            inner = provider.http.transport.inner.aclose
+        self.cleanups.append(ProviderCleanup(provider.aclose, inner))
+
     def _play_settings(
-        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig
+        self, runtime: GameRuntime, seat: Seat, rules: RulesConfig, kind: str
     ) -> ModelSettings:
         turn = runtime.turn_runtime()
         budget = turn.budget.snapshot()
@@ -243,14 +260,26 @@ class ShowmatchProviders:
             + json.dumps(public, ensure_ascii=False)
         )
         return ModelSettings(
-            self.params(),
-            tuple(export_openai_tools()),
+            self.params(kind),
+            self.tools(kind, "play-v1"),
             ({"role": "system", "content": content},),
         )
 
-    def params(self) -> JsonObject:
+    def params(self, kind: str = "deepseek") -> JsonObject:
         """原可信输出上限，不接受模型传入资源参数。"""
+        if kind in GATEWAY_KINDS:
+            return gateway_params(kind, self.arena.config.max_tokens)
         return {"max_output_tokens": self.arena.config.max_tokens}
+
+    def tools(
+        self, kind: str, profile: Literal["play-v1", "bid-v1"]
+    ) -> tuple[JsonObject, ...]:
+        """每家原生工具包装，同一冻结输入schema与工具运行时。"""
+        if kind in GATEWAY_KINDS:
+            return tuple(sdk.protocol_tools(PROTOCOLS[kind], profile))
+        if profile == "bid-v1":
+            return tuple(bid_schema.export_bid_openai_tools())
+        return tuple(export_openai_tools())
 
     def persona_seat(self, seat: int) -> int | None:
         """Both stages use the same physical voice identity."""
@@ -265,7 +294,13 @@ class ShowmatchProviders:
             raise ValueError("尚未锁定映射")
         return self.persona_seat(mapping[int(seat)])
 
-    def price(self) -> TokenPrice:
+    def price(self, kind: str = "deepseek") -> TokenPrice | Unpriced:
+        """未定价网关不沿用DeepSeek费率。"""
+        if kind in GATEWAY_KINDS:
+            return Unpriced()
+        return self.deepseek_price()
+
+    def deepseek_price(self) -> TokenPrice:
         """沿用 Arena 最高费率，不改变费率或费用算法。"""
         config = self.arena.config
         return TokenPrice(

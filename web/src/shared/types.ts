@@ -224,7 +224,8 @@ export type ShowmatchPlayers = [
   ShowmatchSeatKind,
   ShowmatchSeatKind,
 ];
-export type ShowmatchSeatKind = "deepseek" | "greedy_bot" | "random_bot";
+export type ShowmatchSeatKind =
+  "deepseek" | "openai" | "claude" | "gemini" | "greedy_bot" | "random_bot";
 export type ShowmatchPhysicalSeat = 0 | 1 | 2;
 export type ShowmatchNatural = number;
 export type ShowmatchAction = "call" | "no_call" | "rob" | "no_rob";
@@ -787,6 +788,7 @@ export interface ShowmatchLive {
   bid_view: ShowmatchBidOverlayView | null;
   budget_limit_enabled?: boolean;
   calls: ShowmatchNatural;
+  configured_players?: ShowmatchSeatKind[];
   cost_usd: ShowmatchAmount | null;
   cursor: ShowmatchCursor | null;
   drama_cues?: ShowmatchDramaCue[];
