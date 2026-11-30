@@ -1,10 +1,14 @@
 """Agent 审计的展示投影；独立于冻结引擎/WS wire schema。"""
 
+import json
+
 from pydantic import JsonValue, TypeAdapter
 
-from pkddz.store import JsonObject, LlmCall, redact_dialogue
+from pkddz.store import REDACTED, JsonObject, LlmCall, redact, redact_dialogue
 
 _JSON = TypeAdapter(JsonValue)
+_VIEW_LIMIT = 262144
+_HIDDEN = "对话超出安全深度或体积限制，正文已隐藏"
 
 
 def object_value(value: JsonValue) -> JsonObject:
@@ -47,21 +51,65 @@ def call_entry(call: LlmCall, identifier: int, seq: int, phase: str) -> JsonObje
         "request": call.request,
         "response": call.response,
     }
-    if accounting.get("complete") is False:
+    if _unknown_usage(call, response, accounting):
         entry.update(input_tokens=None, output_tokens=None, cost_usd=None)
     if phase == "bid":
         entry.update(physical_seat=call.seat, decision_id=call.turn_id)
     return entry
 
 
+def _unknown_usage(call: LlmCall, response: JsonObject, accounting: JsonObject) -> bool:
+    if accounting.get("complete") is not None:
+        return accounting.get("complete") is False
+    usage = object_value(response.get("usage"))
+    complete = all(
+        type(usage.get(key)) is int and int(str(usage[key])) >= 0
+        for key in ("input_tokens", "output_tokens")
+    )
+    return "UNACCOUNTED_USAGE" in (call.error or "") and not complete
+
+
 def present(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     """先对全部原始字段一起脱敏，再提取气泡与工具参数，避免旁路泄露。"""
-    clean = object_value(redact_dialogue(entry, secrets))
+    value = redact_dialogue(entry, secrets)
+    if not isinstance(value, dict):
+        return _hidden_entry(entry, secrets)
+    clean = value
     clean["request"] = request_view(clean.get("request"))
     clean["response"] = response_view(clean.get("response"))
     error = clean.get("error")
     if error is not None:
         clean["error"] = {"summary": _summary(error), "details": error}
+    if len(json.dumps(clean)) > _VIEW_LIMIT:
+        return _hidden_entry(entry, secrets)
+    return clean
+
+
+def _hidden_entry(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
+    """正文失败封闭仍保留固定元数据，使前端能展示截断条目而非轮询失败。"""
+    fields = (
+        "id",
+        "seq",
+        "phase",
+        "kind",
+        "turn_id",
+        "seat",
+        "ts",
+        "latency_ms",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "engine_seat",
+        "physical_seat",
+        "decision_id",
+    )
+    clean = object_value(
+        redact({key: entry[key] for key in fields if key in entry}, secrets=secrets)
+    )
+    clean.update(agent_id=REDACTED, model_id=None)
+    clean["request"] = request_view(_HIDDEN)
+    clean["response"] = response_view(_HIDDEN)
+    clean["error"] = {"summary": _HIDDEN, "details": _HIDDEN}
     return clean
 
 

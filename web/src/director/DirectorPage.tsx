@@ -365,7 +365,7 @@ export function DirectorPage({
             selectEvent={setSelectedEvent}
           />
         </div>
-        <AgentLogPanel game={state.game || selectedGame || linkedGame}
+        <AgentLogPanel game={selectedGame || state.game || linkedGame}
           reader={state.connection === "disconnected" ? undefined : logAdapter?.agentLogs} />
         <footer className="workspace-footer">
           <span>PKDDZ / 导演工作台</span>
