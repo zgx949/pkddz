@@ -27,6 +27,7 @@ export function status(update: Partial<ArenaStatus> = {}): ArenaStatus {
     total_cap_usd: "2.00",
     spent_usd: null,
     spending_blocked: false,
+    budget_limit_enabled: true,
     error: null,
     ...update,
   };

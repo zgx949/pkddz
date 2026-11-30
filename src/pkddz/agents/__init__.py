@@ -1,5 +1,6 @@
 """选手接入：统一工具层、测试 bot、LLM 适配器、MCP。"""
 
+from pkddz.agents import personas
 from pkddz.agents.agent_calls import ModelSettings
 from pkddz.agents.agent_clock import TurnRuntime, provider_deadline_expired
 from pkddz.agents.agent_cost import (
@@ -139,3 +140,4 @@ __all__ += [
     "bid_schema",
     "bid_tools",
 ]
+__all__ += ["personas"]

@@ -99,7 +99,7 @@ def test_reconcile_persistence_failure_retains_unknown_and_blocks(
         ledger.reserve("game", "held")
         ledger.uncertain()
         saved = ledger.path.read_bytes()
-        monkeypatch.setattr("pkddz.server.arena_cost._replace", failed_write)
+        monkeypatch.setattr("pkddz.server.arena_ledger_file._replace", failed_write)
         with pytest.raises(ArenaBudgetError, match="persistence"):
             ledger.reconcile_conservative()
         assert ledger.data.blocked and ledger.spent is None

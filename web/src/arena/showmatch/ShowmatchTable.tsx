@@ -5,6 +5,7 @@ import { BiddingOverlay } from "../../stage/overlay/BiddingOverlay";
 import { BidMultiplier } from "../../stage/overlay/BidTop";
 import { bidScene } from "../../stage/overlay/bidding-presentation";
 import { showmatchHud } from "./hud";
+import { DramaOverlay } from "../../stage/overlay/drama";
 import type { ShowmatchPlaybackState } from "./playback";
 import "../../stage/stage.css";
 import "../table.css";
@@ -36,6 +37,10 @@ export function ShowmatchTable({ view }: { view: ShowmatchPlaybackState }) {
         <section className="stage-canvas" aria-label="1920 × 1080 叫抢画布">
           <div className="arena-table-brand">PKDDZ <span>欢乐叫抢</span></div>
           <Content view={view} />
+          {state && <DramaOverlay time={view.time} thinkingSeat={
+            state.kind === "bid" ? state.overlay.actor_seat
+              : state.state.characters.find((seat) => seat.active
+                && seat.anim === "think")?.seat ?? null} />}
           <p className="arena-table-note">叫抢地主<span>三席固定 · 正式分 ±2/±1</span></p>
         </section>
       </foreignObject>

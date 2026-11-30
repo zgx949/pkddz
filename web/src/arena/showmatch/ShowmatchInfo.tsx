@@ -20,8 +20,9 @@ export function ShowmatchInfo({ snapshot, controller }: {
   const config = snapshot.config;
   let status = "尚未开局";
   if (snapshot.service?.active) status = SHOW_STATUS[snapshot.service.active.status];
-  const blocked = config?.spending_blocked || live?.spending_blocked
-    || config?.spent_usd === null || live?.spent_usd === null;
+  const limited = config?.budget_limit_enabled ?? live?.budget_limit_enabled ?? true;
+  const blocked = limited && (config?.spending_blocked || live?.spending_blocked
+    || config?.spent_usd === null || live?.spent_usd === null);
   let message = snapshot.error;
   if (snapshot.controlError) message = snapshot.controlError;
   else if (snapshot.connection === "failed") message = "叫抢服务连接失败，请点击重新核对连接";
@@ -34,7 +35,8 @@ export function ShowmatchInfo({ snapshot, controller }: {
     <ShowmatchThinking live={live} />
     {live && <p>模型调用 {live.calls} 次 · 本局费用 ${live.cost_usd ?? "待核对"}
       <br />共享预留 ${live.reserved_usd} · 已支出 ${live.spent_usd ?? "待核对"}</p>}
-    {config && <p>服务模型 {config.model_id}<br />每局上限 ${config.game_cap_usd}
+    {config && <p>服务模型 {config.model_id}</p>}
+    {config && limited && <p>每局上限 ${config.game_cap_usd}
       · 总上限 ${config.total_cap_usd}</p>}
     {controller && <BudgetSettings status={config} save={controller.saveBudget}
       disabled={snapshot.busy || snapshot.connection !== "ready"} />}

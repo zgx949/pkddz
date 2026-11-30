@@ -22,6 +22,7 @@ from pkddz.agents import (
     bid_schema,
     bid_tools,
     export_openai_tools,
+    personas,
     prompts,
     sdk,
 )
@@ -103,6 +104,8 @@ class ShowmatchProviders:
 
     def pending(self) -> bool:
         """保留所有未完成审计，不因换决策或换阶段清空。"""
+        if not self.arena.ledger.limit_enabled:
+            return False
         return any(sink.pending for sink in self.bid_sinks.values()) or any(
             sink.pending for sink in self.play_sinks
         )
@@ -135,7 +138,9 @@ class ShowmatchProviders:
         settings = ModelSettings(
             self.params(),
             tuple(bid_schema.export_bid_openai_tools()),
-            bid_prompts.bid_initial_messages(boundary.observation()),
+            bid_prompts.bid_initial_messages(
+                boundary.observation(), persona_seat=self.persona_seat(seat)
+            ),
             SubmissionBinding("submit_bid", "decision_id"),
         )
         agent = BaseAgent(provider, boundary, audit, settings)
@@ -161,7 +166,11 @@ class ShowmatchProviders:
             **runtime.engine.state.created.payload.rules_config.model_dump()
         )
         price = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
-        provider: Provider = BotProvider(roster.provider, rules)
+        provider: Provider = BotProvider(
+            roster.provider,
+            rules,
+            self.persona_seat(state.engine_to_physical[int(seat)]),
+        )
         if roster.actor_kind == "model":
             price = self.price()
             provider = self._model(identity, "play-v1", None)
@@ -191,6 +200,7 @@ class ShowmatchProviders:
             self.price(),
             1000,
             tool_profile=profile,
+            budget_limit_enabled=lambda: self.arena.ledger.limit_enabled,
         )
         provider = sdk.create_deepseek_provider(checked)
         inner = None
@@ -228,6 +238,7 @@ class ShowmatchProviders:
         ]
         content = (
             rendered.system
+            + personas.persona_prompt(self.play_persona_seat(runtime, seat))
             + "\\n公开竞叫历史："
             + json.dumps(public, ensure_ascii=False)
         )
@@ -240,6 +251,19 @@ class ShowmatchProviders:
     def params(self) -> JsonObject:
         """原可信输出上限，不接受模型传入资源参数。"""
         return {"max_output_tokens": self.arena.config.max_tokens}
+
+    def persona_seat(self, seat: int) -> int | None:
+        """Both stages use the same physical voice identity."""
+        if self.arena.config.personas_enabled:
+            return seat
+        return None
+
+    def play_persona_seat(self, runtime: GameRuntime, seat: Seat) -> int | None:
+        """Resolve locked rotation without leaking any private bid history."""
+        mapping = self.games[runtime.engine.game_id].bid.state.engine_to_physical
+        if mapping is None:
+            raise ValueError("尚未锁定映射")
+        return self.persona_seat(mapping[int(seat)])
 
     def price(self) -> TokenPrice:
         """沿用 Arena 最高费率，不改变费率或费用算法。"""

@@ -6,7 +6,7 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from pkddz.engine import Event, bid_events
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players
-from pkddz.show import ShowmatchTimeline
+from pkddz.show import DramaCue, ShowmatchTimeline
 from pkddz.store import GameRecord, JsonObject, LlmCall, showmatch
 
 type SessionStatus = Literal[
@@ -90,9 +90,11 @@ class ShowmatchLive(ShowmatchStatus):
     game_cap_usd: Amount
     total_cap_usd: Amount
     spent_usd: Amount | None
+    budget_limit_enabled: StrictBool = True
     spending_blocked: StrictBool
     thinking_physical_seat: bid_events.PhysicalSeat | None
     error: str | None
+    drama_cues: tuple[DramaCue, ...] = ()
 
 
 class CanonicalArchive(showmatch.ShowModel):

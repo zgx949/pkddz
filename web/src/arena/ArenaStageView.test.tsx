@@ -38,7 +38,9 @@ describe("standalone Arena large screen", () => {
     expect(api.status).not.toHaveBeenCalled();
     expect(
       view.container.querySelectorAll("button,input,select,a,nav,[role=button]"),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "开启声音" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "内心弹幕：开" })).toBeDefined();
     expect(screen.getByRole("checkbox", { name: "背景音乐" })).toBeDefined();
     expect(screen.getByRole("slider", { name: "音乐音量" })).toBeDefined();
   });
@@ -53,7 +55,11 @@ describe("standalone Arena large screen", () => {
     expect(fetcher.mock.calls[0]?.[1]?.method).toBe("GET");
     expect(
       view.container.querySelectorAll("button,input,select,a,nav,textarea"),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "开启声音" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "内心弹幕：开" })).toBeDefined();
+    expect(screen.getByRole("checkbox", { name: "背景音乐" })).toBeDefined();
+    expect(screen.getByRole("slider", { name: "音乐音量" })).toBeDefined();
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(fetcher.mock.calls.every((call) => call[1]?.method === "GET")).toBe(true);
   });

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from pkddz.agents import personas
 from pkddz.engine import (
     bid_events,
     bid_observation,
@@ -28,6 +29,7 @@ from pkddz.show import (
     ShowmatchCompileInput,
     ShowmatchTimeline,
     compile_showmatch_timeline,
+    showmatch_drama_cues,
 )
 from pkddz.store import JsonObject, StoreError, showmatch
 from pkddz.tts import (
@@ -157,9 +159,15 @@ class ShowmatchSource:
                 "game_cap_usd": format(cap, "f"),
                 "total_cap_usd": format(ledger.config.total_cap_usd, "f"),
                 "spent_usd": _money(ledger.spent),
-                "spending_blocked": ledger.spent is None,
+                "spending_blocked": ledger.spending_blocked,
+                "budget_limit_enabled": ledger.limit_enabled,
                 "thinking_physical_seat": snapshot.thinking,
                 "error": snapshot.error,
+                "drama_cues": showmatch_drama_cues(
+                    facts.events,
+                    snapshot.timeline,
+                    tuple(profile.name for profile in personas.PERSONAS),
+                ),
             }
         )
 

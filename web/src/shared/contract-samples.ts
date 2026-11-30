@@ -3622,12 +3622,14 @@ export const showmatch_live = {
     "rob_count": 2,
     "status": "PLAYING"
   },
+  "budget_limit_enabled": true,
   "calls": 0,
   "cost_usd": "0",
   "cursor": {
     "engine_seq": 1,
     "journal_seq": 16
   },
+  "drama_cues": [],
   "engine_to_physical": [
     1,
     2,

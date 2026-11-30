@@ -19,6 +19,7 @@ from pkddz.engine import (
     build_referee_view,
 )
 from pkddz.server.arena_admission import SessionAdmission
+from pkddz.server.arena_budget import money_text
 from pkddz.server.arena_config import (
     DEFAULT_PLAYERS,
     ArenaConfig,
@@ -33,7 +34,7 @@ from pkddz.server.arena_config import (
 from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
-from pkddz.server.arena_show import arena_presentations
+from pkddz.server.arena_show import arena_drama, arena_presentations
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -164,9 +165,9 @@ class ArenaSession:
             self.admission.require_idle()
             if "deepseek" in players and not self.configured:
                 raise RefereeError(503, "DeepSeek unavailable")
-            if "deepseek" in players:
+            if "deepseek" in players and self.ledger.limit_enabled:
                 self.admission.check_spending()
-            if "deepseek" in players and self.ledger.data.blocked:
+            if "deepseek" in players and self.ledger.spending_blocked:
                 raise _SpendingUnavailableError(503, "Arena spending unavailable")
             game_id = "arena-" + uuid4().hex
             self.admission.claim(game_id, partial(self._status, game_id))
@@ -195,7 +196,7 @@ class ArenaSession:
         exhausted = self.controller is not None and (
             self.controller.provider_exhausted(game_id)
         )
-        if not self.ledger.data.blocked and (
+        if not self.ledger.spending_blocked and (
             exhausted
             or (failed and isinstance(task.exception(), ArenaBudgetExhaustedError))
         ):
@@ -275,12 +276,13 @@ class ArenaSession:
             "status": status,
             "players": list(players),
             "calls": calls,
-            "cost_usd": _money(cost),
+            "cost_usd": money_text(cost),
             "reserved_usd": str(self.ledger.reserved),
             "game_cap_usd": str(cap),
             "total_cap_usd": str(self.config.total_cap_usd),
-            "spent_usd": _money(self.ledger.spent),
-            "spending_blocked": self.ledger.data.blocked,
+            "spent_usd": money_text(self.ledger.spent),
+            "spending_blocked": self.ledger.spending_blocked,
+            "budget_limit_enabled": self.ledger.limit_enabled,
             "error": error,
         }
 
@@ -313,7 +315,7 @@ class ArenaSession:
                 return self.status(game_id)
             if action == "resume":
                 if self._status(game_id) != "paused" or (
-                    "deepseek" in game.players and self.ledger.data.blocked
+                    "deepseek" in game.players and self.ledger.spending_blocked
                 ):
                     raise RefereeError(409, "Arena game cannot resume")
                 await self._resume(game_id, controller)
@@ -357,8 +359,7 @@ class ArenaSession:
 
     async def live(self, game_id: str) -> JsonObject:
         """seq 是最后已提交事实；同 seq 成本/状态可更新，timeline 不编造增长。"""
-        game = self._game(game_id)
-        async with game.live_lock:
+        async with self._game(game_id).live_lock:
             state = self.registry.game(game_id).engine.state
             snapshot = build_referee_view(
                 state,
@@ -385,6 +386,7 @@ class ArenaSession:
                 "cost_usd": status["cost_usd"],
                 "error": status["error"],
                 "thinking_seat": thinking,
+                "drama_cues": arena_drama(state, timeline),
             }
 
     async def aclose(self) -> None:
@@ -392,9 +394,3 @@ class ArenaSession:
         self.closing = True
         await self.providers.aclose()
         self.ledger.close()
-
-
-def _money(value: Decimal | None) -> str | None:
-    if value is None:
-        return None
-    return str(value)

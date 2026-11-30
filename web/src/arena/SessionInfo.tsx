@@ -63,10 +63,10 @@ function Metering({ snapshot }: { snapshot: ArenaSnapshot }) {
           <dd>{usd(cost)}</dd>
         </div>
       </dl>
-      <p>
+      {status?.budget_limit_enabled !== false && <p>
         服务硬上限 <strong>单局 {usd(status?.game_cap_usd)}</strong>
         <strong>总计 {usd(status?.total_cap_usd)}</strong>
-      </p>
+      </p>}
       <p>
         总费用 {usd(status?.spent_usd)} · 已预留 {usd(status?.reserved_usd)}
       </p>

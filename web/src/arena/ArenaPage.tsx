@@ -10,6 +10,7 @@ import { useArena } from "./use-arena";
 import { usePlayback } from "./use-playback";
 import { useHud } from "./use-hud";
 import { useArenaAudio } from "./use-arena-audio";
+import { DramaProvider, DramaToggle } from "../stage/overlay/drama";
 import "./arena.css";
 import "./transport.css";
 
@@ -56,12 +57,13 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
   const audio = useArenaAudio(view, playback, audible);
   const [players, setPlayers] = useState<Players>(() => [...MIXED]);
   return (
-    <main className="arena-shell">
+    <DramaProvider live={snapshot.live}><main className="arena-shell">
       <ArenaHeader game={snapshot.status?.active_game_id ?? null} />
       <Heading />
       <div className="arena-layout">
         <ArenaWatch view={view} playback={playback} hud={hud} audio={audio} />
         <aside className="arena-controls" aria-label="开局与实时信息">
+          <DramaToggle />
           <SetupControls
             players={players}
             change={setPlayers}
@@ -75,7 +77,7 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
       <footer className="arena-footer">
         选手按真实服务配置运行 · 每次点击只开始一局
       </footer>
-    </main>
+    </main></DramaProvider>
   );
 }
 

@@ -1,0 +1,39 @@
+/* Safe lanes: outside hands (y360–606, y838–1023), moves and top-right HUD. */
+.drama-overlay { position: absolute; inset: 0; pointer-events: none;
+  color: #fef4df; font-family: "PingFang SC", system-ui, sans-serif; }
+.drama-seat { position: absolute; left: 54px; top: 622px; width: 330px;
+  display: flex; flex-direction: column; gap: 12px; --drama-color: #f0ca76; }
+.drama-seat-2 { left: 1536px; }
+.drama-seat-0 { left: 500px; top: 306px; width: 920px;
+  flex-direction: row; align-items: flex-start; }
+.drama-seat[data-emotion="angry"] { --drama-color: #ff8b80; }
+.drama-seat[data-emotion="shocked"] { --drama-color: #cf9aff; }
+.drama-seat[data-emotion="sad"] { --drama-color: #92caff; }
+.drama-speech { position: relative; padding: 13px 19px; border-radius: 18px;
+  border: 3px solid var(--drama-color); color: #2b241d; background: #fff5dcf5;
+  box-shadow: 4px 6px 0 #0005; flex: 1; }
+.drama-speech::before { content: ""; position: absolute; top: -14px; left: 25px;
+  width: 18px; height: 18px; transform: rotate(45deg); background: #fff5dc;
+  border-top: 3px solid var(--drama-color); border-left: 3px solid var(--drama-color); }
+.drama-seat-0 .drama-speech::before { top: auto; bottom: -13px; transform: rotate(225deg); }
+.drama-speech p, .drama-thought p, .drama-thinking p { margin: 4px 0 0;
+  font-size: 23px; line-height: 1.35; overflow-wrap: anywhere; }
+.drama-speech small, .drama-thought small, .drama-thinking small { font-size: 16px; }
+.drama-thought { padding: 11px 17px; border: 2px dashed #d8cdf0aa;
+  border-radius: 35px; background: #283047df; flex: 1; }
+.drama-thought small { color: #dacaf3; }
+.drama-thinking { position: absolute; left: 62px; top: 305px; width: 404px;
+  padding: 7px 13px; background: #29354ace; border-radius: 25px; }
+.drama-thinking p { display: inline; font-size: 20px; margin-left: 12px; }
+.drama-thinking small { display: none; }
+.drama-thinking-2 { left: 1452px; }
+.drama-thinking-0 { left: 740px; top: 306px; width: 440px; }
+.drama-danmaku { position: absolute; top: 128px; left: 500px; width: 920px;
+  height: 32px; overflow: hidden; display: flex; gap: 20px; opacity: .85; }
+.drama-danmaku p { margin: 0; flex-shrink: 0; font-size: 19px; line-height: 32px;
+  padding: 0 18px; border-radius: 20px; background: #252d4499; }
+.drama-toggle { border: 1px solid #a99ac477; border-radius: 8px;
+  background: #252d44; color: #e8dafa; padding: 7px 12px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .drama-danmaku p { transform: none !important; }
+}

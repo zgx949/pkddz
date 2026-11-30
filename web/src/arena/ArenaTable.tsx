@@ -5,6 +5,7 @@ import type { HudFacts } from "../stage/overlay/hud-facts";
 import "../stage/stage.css";
 import type { ArenaPlaybackState } from "./playback";
 import { SEAT_NAMES } from "./types";
+import { DramaOverlay } from "../stage/overlay/drama";
 import "./table.css";
 
 const modes = { live: "直播画面", replay: "本局回放" };
@@ -66,6 +67,9 @@ export function ArenaTable({
               PKDDZ <span>斗地主擂台</span>
             </div>
             <ShowOverlay view={view} emptyNote={emptyNote} hud={hud} />
+            {state && <DramaOverlay time={view.time} thinkingSeat={
+              state.characters.find((seat) => seat.active && seat.anim === "think")?.seat
+              ?? null} />}
             <p className="arena-table-note">
               {modes[view.mode]}
               <span>三席手牌 · 动作 · 字幕 · 比分</span>

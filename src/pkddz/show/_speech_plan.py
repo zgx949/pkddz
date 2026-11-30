@@ -191,7 +191,10 @@ def clean_taunt(text: str | None) -> str:
         if updated == clean:
             break
         clean = updated
-    return clean.replace("[", "").replace("]", "").strip()
+    clean = clean.replace("[", "").replace("]", "").strip()
+    if clean in {"本地策略出牌", "本地策略", "本地策略不出", "本地策略过牌"}:
+        return ""
+    return clean
 
 
 def _remaining(

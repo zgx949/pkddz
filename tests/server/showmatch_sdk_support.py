@@ -71,7 +71,11 @@ class ScriptedSDK:
         if self.session is not None:
             game = self.session.games[observation["game_id"]]
             journal = showmatch.read_showmatch_journal(game.owner.path)
-            assert self.session.ledger.game(game.game_id)[2] > 0
+            reserved = self.session.ledger.game(game.game_id)[2]
+            if self.session.ledger.limit_enabled:
+                assert reserved > 0
+            else:
+                assert reserved == 0
             self.http_prefixes.append(
                 (game.game_id, journal.records[-1].seq, observation["my_seat"])
             )

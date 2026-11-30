@@ -40,7 +40,9 @@ it("uses read-only connectivity and an explicit silent audio entry", async () =>
   window.history.replaceState(null, "", "/?arena=stage&game=t30_bot_public");
   const page = render(<ArenaPage api={api} />); await ready();
   expect(screen.getByRole("img", { name: /行动剩余 12 秒/ })).toBeDefined();
-  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(3);
+  expect(page.container.querySelectorAll("button,input,select")).toHaveLength(4);
+  expect(screen.getByRole("button", { name: "开启声音" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "内心弹幕：开" })).toBeDefined();
   expect(screen.getByRole("checkbox", { name: "背景音乐" })).toBeDefined();
   expect(screen.getByRole("slider", { name: "音乐音量" })).toBeDefined();
   vi.mocked(api.live).mockRejectedValue(new Error("synthetic offline"));

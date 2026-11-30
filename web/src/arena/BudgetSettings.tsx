@@ -17,12 +17,16 @@ function useBudgetSave(save: SaveBudget) {
       setMessage("每局须为 $0.10–$1,000，总上限须不少于每局且不超过 $10,000");
       return;
     }
+    await update({ game_cap_usd: game.trim(), total_cap_usd: total.trim() });
+  }
+  async function update(input: BudgetInput) {
+    if (pending.current) return;
     const request = new AbortController();
     pending.current = request;
     const timer = setTimeout(() => request.abort(), 10000);
     setBusy(true); setMessage("");
     try {
-      await save({ game_cap_usd: game.trim(), total_cap_usd: total.trim() }, request.signal);
+      await save(input, request.signal);
       setMessage("预算已保存，当前局与新局立即生效");
     } catch (error) {
       let text = "预算保存未确认，请核对连接与当前上限";
@@ -32,7 +36,7 @@ function useBudgetSave(save: SaveBudget) {
       clearTimeout(timer); pending.current = null; setBusy(false);
     }
   }
-  return { busy, message, clear: () => setMessage(""), submit };
+  return { busy, message, clear: () => setMessage(""), submit, update };
 }
 export function BudgetSettings({ status, save, disabled = false }: {
   status: ArenaStatus | null; save: SaveBudget; disabled?: boolean;
@@ -40,7 +44,7 @@ export function BudgetSettings({ status, save, disabled = false }: {
   const [open, setOpen] = useState(false);
   const [game, setGame] = useState("");
   const [total, setTotal] = useState("");
-  const { busy, message, clear, submit } = useBudgetSave(save);
+  const { busy, message, clear, submit, update } = useBudgetSave(save);
   function toggle() {
     if (!open) {
       setGame(status?.game_cap_usd ?? "2"); setTotal(status?.total_cap_usd ?? "20");
@@ -50,7 +54,15 @@ export function BudgetSettings({ status, save, disabled = false }: {
   }
   let label = "保存生效";
   if (busy) label = "保存中…";
+  let limitLabel = "预算限制：已开启";
+  if (status?.budget_limit_enabled === false) limitLabel = "预算限制：已关闭";
   return <div className="arena-budget-settings">
+    <button className="arena-budget-toggle" disabled={!status || disabled || busy} role="switch"
+      aria-checked={status?.budget_limit_enabled ?? true}
+      onClick={() => void update({ budget_limit_enabled: !status?.budget_limit_enabled })}>
+      {limitLabel}</button>
+    {status?.budget_limit_enabled === false
+      && <p className="arena-budget-unlimited">预算限制已关闭（不限额 · 测试畅通）</p>}
     <button disabled={!status || disabled || busy} aria-expanded={open}
       onClick={toggle}>调预算</button>
     {open && <form onSubmit={(event) => void submit(event, game, total)} aria-label="预算设置">
@@ -64,8 +76,8 @@ export function BudgetSettings({ status, save, disabled = false }: {
       <label>总上限 (USD)<input type="number" min="0.10" max="10000" step="any"
         required value={total} disabled={busy} onChange={(event) => setTotal(event.target.value)} /></label>
       <button type="submit" disabled={busy || disabled}>{label}</button>
-      <p role="status">{message}</p>
-      <small>保留已支出，不能调低到已支出与在途预留以下。重启后继续使用。</small>
+      <small>保留已支出；开启限制时，上限须覆盖已支出与在途预留。重启后继续使用。</small>
     </form>}
+    {message && <p role="status">{message}</p>}
   </div>;
 }

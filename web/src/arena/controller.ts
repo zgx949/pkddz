@@ -248,7 +248,10 @@ export class ArenaController {
     this.patch({ busy: true });
     try {
       const status = await this.api.budget(input, signal);
-      if (this.current(generation)) this.patch({ status });
+      if (this.current(generation)) {
+        if (!status.budget_limit_enabled) this.rejectedNotice = "";
+        this.patch({ status, error: this.writeMessage(status) });
+      }
       return status;
     } finally {
       if (this.current(generation)) {

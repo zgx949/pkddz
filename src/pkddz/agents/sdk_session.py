@@ -46,8 +46,10 @@ class SDKSession:
         self.is_incomplete = False
 
     def begin(self, request: ProviderRequest) -> None:
-        """固定模型/参数/schema；未知费用或耗尽后禁止下一次请求。"""
-        if self.is_closed or self.is_busy or self.is_incomplete:
+        """固定模型/参数/schema；预算保护开启时拒绝未知费用或耗尽。"""
+        enabled = self.config.budget_limit_enabled
+        limited = enabled is None or enabled()
+        if self.is_closed or self.is_busy or (limited and self.is_incomplete):
             raise SDKError("会话已关闭、正在执行或费用不完整")
         if self.config.tool_profile != self._profile or self.tools != self._tools:
             raise SDKError("禁止切换固定 profile 或工具声明")
@@ -57,7 +59,7 @@ class SDKSession:
             raise SDKError("请求参数或工具不匹配固定配置")
         if (
             self.attempts >= self.config.call_budget
-            or self.cost >= self.config.cost_cap_usd
+            or (limited and self.cost >= self.config.cost_cap_usd)
         ):
             raise SDKError("会话声明的调用或费用预算已耗尽")
         finite_object(request.params)

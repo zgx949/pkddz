@@ -11,6 +11,7 @@ import { useHud } from "./use-hud";
 import { useArenaAudio } from "./use-arena-audio";
 import { StageAudioControl } from "../stage/audio/StageAudioControl";
 import "./hud-integration.css";
+import { DramaProvider, DramaToggle } from "../stage/overlay/drama";
 
 export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi }) {
   const game = stageGame(search);
@@ -36,9 +37,10 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
   let thinking = snapshot.live;
   if (snapshot.error) thinking = null;
   return (
-    <main className="arena-screen" aria-label="Arena 只读大屏">
+    <DramaProvider live={snapshot.live}><main className="arena-screen" aria-label="Arena 只读大屏">
       <ArenaTable view={view} hud={hud} emptyNote="尚未获取到本局画面" />
       <div className="arena-screen-status" aria-live="polite">
+        <DramaToggle />
         <StageAudioControl audio={audio} />
         <p>{note}</p>
         <Thinking live={thinking} />
@@ -48,6 +50,6 @@ export function ArenaStageView({ search, api }: { search: string; api?: ArenaApi
           </span>
         )}
       </div>
-    </main>
+    </main></DramaProvider>
   );
 }
