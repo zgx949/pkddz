@@ -28,12 +28,12 @@
 .happy-crown { position: absolute; top: -35px; left: 120px; font-size: 78px; color: #ffd65e; text-shadow: 0 3px #b05d13, 0 0 10px #fff4be; transform: rotate(-10deg); }
 .happy-idle-name { position: absolute; bottom: 12px; left: 25px; right: 25px; background: #31251ccf; border: 2px solid #e2bc6c; border-radius: 12px; padding: 10px; text-align: center; font-size: 23px; }
 .happy-idle-name small { display: block; color: #ffda83; font-size: 18px; }
-.happy-invite { position: absolute; top: 575px; left: 500px; width: 920px; text-align: center; color: #67451e; text-shadow: 0 2px #ffe4ac8a; }
+.happy-invite { position: absolute; top: 690px; left: 500px; width: 920px; text-align: center; color: #67451e; text-shadow: 0 2px #ffe4ac8a; }
 .happy-invite small { letter-spacing: .28em; font-size: 24px; }
 .happy-invite h1 { font-size: 58px; margin: 8px 0; font-weight: 900; }
 .happy-invite p { font-size: 23px; }
 #happy-table-canvas .happy-invite button { margin-top: 22px; padding: 12px 35px; font-size: 24px; background: linear-gradient(#ffd875, #f6a82e 55%, #c5701d); border: 2px solid #fff0ad; color: #5b310a; box-shadow: 0 4px #8a4c1e, 0 8px 16px #603d2244; }
-.happy-table-engraving { position: absolute; top: 536px; left: 600px; width: 720px; text-align: center; color: #80552e88; font-size: 23px; font-weight: 700; text-shadow: 0 1px #ffe9ad88; letter-spacing: .1em; }
+.happy-table-engraving { position: absolute; top: 650px; left: 780px; width: 360px; text-align: center; color: #80552e88; font-size: 20px; line-height: 24px; font-weight: 700; text-shadow: 0 1px #ffe9ad88; letter-spacing: .1em; }
 #happy-table-canvas .hud-bottom { left: 813px; top: 37px; width: 294px; height: 113px; display: flex; justify-content: center; align-items: center; padding: 10px; gap: 10px; border: 2px solid #e5bc6e; border-radius: 18px; background: #35271ddc; box-shadow: 0 5px 12px #34201344; }
 #happy-table-canvas .hud-bottom > span, #happy-table-canvas .hud-bottom > small { display: none; }
 #happy-table-canvas .hud-backs { display: flex; gap: 8px; }
@@ -47,10 +47,10 @@
 #happy-table-canvas .stage-seat.hud-seat { position: absolute; left: 320px; top: 190px; width: 545px; height: 220px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #happy-table-canvas .stage-seat.hud-seat-2 { left: 1055px; }
 #happy-table-canvas .stage-seat.hud-seat-0 { left: 330px; top: 805px; width: 1520px; height: 265px; }
-#happy-table-canvas .hud-seat-heading { position: absolute; left: -295px; top: 330px; width: 260px; height: 70px; padding: 8px 10px 26px; border: 2px solid #d6af65; border-radius: 12px; background: #31271edb; justify-content: center; }
+#happy-table-canvas .hud-seat-heading { position: absolute; left: -295px; top: 330px; width: 260px; height: 76px; padding: 8px 10px 32px; border: 2px solid #d6af65; border-radius: 12px; background: #31271edb; justify-content: center; }
 #happy-table-canvas .hud-seat-2 .hud-seat-heading { left: 575px; }
-#happy-table-canvas .hud-seat-0 .hud-seat-heading { left: -315px; top: 207px; width: 265px; height: 57px; padding-bottom: 8px; }
-#happy-table-canvas .hud-seat-heading h2 { font-size: 25px; text-align: center; flex: initial; }
+#happy-table-canvas .hud-seat-0 .hud-seat-heading { left: -315px; top: 194px; width: 265px; height: 76px; }
+#happy-table-canvas .hud-seat-heading h2 { font-size: 25px; line-height: 30px; text-align: center; flex: initial; }
 #happy-table-canvas .stage-role { display: none; }
 #happy-table-canvas .hud-seat-heading:has(.is-landlord) { border-color: #ffda72; }
 #happy-table-canvas .hud-remaining { position: absolute; top: -16px; right: -96px; font-size: 0; width: 62px; height: 82px; border: 4px solid #cce7ff; background: repeating-linear-gradient(45deg, #3862a0 0 4px, #4978b1 4px 6px); box-shadow: 0 4px 8px #0004; border-radius: 6px; display: grid; place-items: center; }
@@ -62,9 +62,9 @@
 #happy-table-canvas .hud-seat-footer { position: absolute; top: 376px; left: -282px; width: 240px; bottom: auto; font-size: 0; justify-content: center; }
 #happy-table-canvas .hud-seat-footer > :first-child { display: none; }
 #happy-table-canvas .hud-seat-2 .hud-seat-footer { left: 587px; }
-#happy-table-canvas .hud-seat-0 .hud-seat-footer { top: 245px; left: -270px; width: 210px; }
-#happy-table-canvas .hud-score { font-size: 18px; color: #ffe1a3; }
-#happy-table-canvas .hud-score strong { font-size: 23px; }
+#happy-table-canvas .hud-seat-0 .hud-seat-footer { top: 239px; left: -270px; width: 210px; }
+#happy-table-canvas .hud-score { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; line-height: 26px; font-size: 18px; color: #ffe1a3; }
+#happy-table-canvas .hud-score strong { display: block; margin-left: 0; line-height: 26px; font-size: 23px; }
 #happy-table-canvas .hud-seat > .hud-cards { position: relative; display: grid; grid-template-columns: repeat(10, 51px); grid-auto-rows: 89px; justify-content: start; align-items: start; gap: 3px; width: 545px; }
 #happy-table-canvas .hud-card { width: 51px; height: 89px; margin: 0; background: linear-gradient(115deg, white, #f4f2ec); border: 1px solid #aba79f; border-radius: 6px; box-shadow: 0 3px 4px #38251444; color: #17212b; }
 #happy-table-canvas .hud-card b { font-family: Georgia, serif; font-size: 35px; top: 4px; left: 5px; font-weight: 900; }
@@ -122,8 +122,8 @@
 #happy-table-canvas .drama-thinking { top: 156px; left: 335px; width: 470px; padding: 4px 12px; background: #faf0ffcc; color: #58416b; border: 1px dashed #9176a0; }
 #happy-table-canvas .drama-thinking-2 { left: 1115px; }
 #happy-table-canvas .drama-thinking-0 { top: 772px; left: 440px; width: 700px; }
-#happy-table-canvas .drama-danmaku { top: 155px; left: 825px; width: 270px; height: 29px; opacity: .8; }
-#happy-table-canvas .drama-danmaku p { background: #fff6dca8; color: #564067; font-size: 17px; line-height: 29px; }
+#happy-table-canvas .drama-danmaku { top: 155px; left: 810px; width: 300px; height: 29px; opacity: .8; }
+#happy-table-canvas .drama-danmaku p { background: #fff6dca8; color: #564067; font-size: 17px; line-height: 29px; flex: 0 0 100%; min-width: 0; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transform: none !important; }
 .happy-statusbar { position: absolute; inset: auto 0 0; height: 60px; z-index: 6; display: flex; gap: 15px; justify-content: space-between; align-items: center; padding: 6px 18px; background: linear-gradient(#3b2c20e8, #221c17f2); border-top: 1px solid #f1d09c99; box-shadow: 0 -3px 16px #3d241833; }
 .happy-totals, .happy-status-right, .happy-action-dock { display: flex; align-items: center; gap: 8px; }
 .happy-totals > span { font-size: 13px; white-space: nowrap; }
@@ -207,7 +207,7 @@
 #happy-table-canvas .drama-speech small, #happy-table-canvas .drama-thought small { font-size: 14px; line-height: 17px; }
 #happy-table-canvas .drama-seat-0 { top: 550px; width: 220px; }
 #happy-table-canvas .drama-seat-0 .drama-speech p, #happy-table-canvas .drama-seat-0 .drama-thought p { font-size: 18px; line-height: 23px; max-height: 46px; }
-#happy-table-canvas .happy-bid-display { top: 660px; }
+#happy-table-canvas .happy-bid-display { top: 690px; }
 #happy-table-canvas .drama-thinking { height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #happy-table-canvas .drama-thinking-0 { top: 750px; }
 #happy-table-canvas .hud-subtitles { top: 220px; left: 875px; right: 875px; }
@@ -222,3 +222,14 @@
 #happy-table-canvas .hud-remaining { top: 140px; right: -75px; }
 #happy-table-canvas .hud-seat-2 .hud-remaining { left: -75px; }
 #happy-table-canvas .happy-bid-display > p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Reserve the warm tabletop inscription lane without crowding cards below. */
+#happy-table-canvas .happy-bid-display > p { top: -90px; }
+#happy-table-canvas .happy-bid-pill { padding-block: 17px; }
+#happy-table-canvas .happy-alarm { width: 110px; height: 110px; }
+#happy-table-canvas .happy-alarm i { font-size: 58px; line-height: 68px; }
+#happy-table-canvas .happy-alarm small { font-size: 16px; }
+#happy-table-canvas .hud-last-move, #happy-table-canvas .hud-last-move[data-seat="0"] { top: 695px; }
+#happy-table-canvas .hud-last-move .hud-move-source { height: 22px; line-height: 22px; margin: 0 0 4px !important; }
+#happy-table-canvas .hud-last-move .hud-card { height: 80px; }
+#happy-table-canvas .happy-move-lane { top: 695px; height: 100px; }
