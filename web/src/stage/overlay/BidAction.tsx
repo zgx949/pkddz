@@ -1,7 +1,9 @@
 /** Bubble history and transient subtitle are driven only by bid.action clips. */
 import type { BidStageState } from "../../timeline/showmatch-state";
 import { BID_WORDS } from "./bidding-presentation";
+import { useSpectator, visualSeat } from "./spectator";
 export function BidAction({ state }: { state: BidStageState }) {
+  const { perspectiveSeat } = useSpectator();
   const action = state.actions.at(-1);
   let subtitle = null;
   if (action) {
@@ -15,7 +17,8 @@ export function BidAction({ state }: { state: BidStageState }) {
   }
   return <>
     {state.recent.map((item) => <div key={item.key}
-      className={`bid-bubble bid-bubble-${item.clip.payload.physical_seat}`}
+      className={`bid-bubble bid-bubble-${visualSeat(item.clip.payload.physical_seat, perspectiveSeat)}`}
+      data-seat={item.clip.payload.physical_seat}
       data-active={state.actions.some((current) => current.key === item.key)}
       data-source={item.clip.source.seq} data-attempt={item.attempt}>
       {BID_WORDS[item.clip.payload.action]}

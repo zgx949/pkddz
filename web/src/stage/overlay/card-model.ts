@@ -37,6 +37,22 @@ export function cardFaces(text: string, ids?: readonly number[] | null): CardFac
   }
   return [...sortedRanks(text)].map((rank) => ({ rank, suit: "" }));
 }
+/** Exact evidence wins; rank-only snapshots consume a deterministic multiset. */
+export function selectedCards(faces: readonly CardFace[], text: string,
+  ids?: readonly number[] | null): number[] {
+  if (!text || text === "PASS") return [];
+  if (ids && matchesHand(ids, text) && faces.every((face) => face.id !== undefined)) {
+    const selected = new Set(ids);
+    return faces.flatMap((face, index) => selected.has(face.id!) ? [index] : []);
+  }
+  const remaining = [...text];
+  return faces.flatMap((face, index) => {
+    const at = remaining.indexOf(face.rank);
+    if (at < 0) return [];
+    remaining.splice(at, 1);
+    return [index];
+  });
+}
 export function readHand(text: string): string {
   return [...text].map((rank) => RANK_NAMES[rank] ?? rank).join("、");
 }

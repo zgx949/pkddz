@@ -101,6 +101,15 @@ export class ArenaPlayback {
   speed = (rate: number): void => {
     if ([0.5, 1, 2, 4].includes(rate)) this.draw({ rate });
   };
+  /** Hidden opponents reveal only at landing; this skips a silent local beat,
+   * preserving mode, pause state and audio ownership (no seek command). */
+  finishSelection = (): void => {
+    const current = this.snapshot;
+    if (!current.playing) return;
+    const beat = current.timeline?.clips.find((clip) => clip.id.endsWith(":happy-lift")
+      && clip.start_ms <= current.time && current.time < clip.start_ms + clip.duration_ms);
+    if (beat) this.draw({ time: beat.start_ms + beat.duration_ms });
+  };
   /** Enabled audio uses a fixed presentation clock, including silent gaps. */
   audioSync = (enabled = false): void => {
     if (this.synchronizedAudio === enabled) return;

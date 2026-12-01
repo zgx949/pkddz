@@ -1,5 +1,5 @@
 /** Minimal Chinese entry point: a visible table and a single game setup panel. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { HappyLayout } from "./happy/HappyLayout";
 import { HappyTable } from "./happy/HappyTable";
 import { PlaybackControls } from "./PlaybackControls";
@@ -16,13 +16,21 @@ import { useArenaAudio } from "./use-arena-audio";
 import { DramaProvider } from "../stage/overlay/drama";
 import "./arena.css";
 import "./transport.css";
+import { happyTimeline, liftAt, sourceTime } from "./happy/timing";
+import { buildHudFacts } from "./hud-facts";
+import { evaluate } from "../timeline/evaluate";
 
 function ArenaHome({ api }: { api?: ArenaApi }) {
   const { snapshot, controller } = useArena(api);
-  const { view, playback } = usePlayback(snapshot.live?.timeline ?? null,
+  const timeline = useMemo(() => happyTimeline(snapshot.live?.timeline ?? null), [snapshot.live?.timeline]);
+  const { view, playback } = usePlayback(timeline,
     controller.createdGameId);
   const connected = snapshot.connection === "ready" && !snapshot.error;
   const hud = useHud(view, snapshot.live, { connected });
+  const lift = liftAt(view.timeline, view.time);
+  const selection = lift && view.timeline ? { ...lift,
+    ids: buildHudFacts({ ...view, time: lift.at,
+      state: evaluate(view.timeline, lift.at) }, snapshot.live).lastMoveCardIds } : null;
   const audible = connected && !snapshot.live?.error
     && !["paused", "stopped"].includes(snapshot.live?.status ?? "stopped");
   const audio = useArenaAudio(view, playback, audible);
@@ -33,7 +41,9 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
       active={["running", "paused", "error"].includes(snapshot.live?.status ?? snapshot.status?.status ?? "idle")}
       limited={snapshot.status?.budget_limit_enabled !== false}
       lineup={view.timeline?.seats.map((seat) => seat.display_name).join(" / ") ?? players.map((kind) => ROSTER[kind]).join(" / ")}
+      seatNames={view.timeline?.seats.map((seat) => seat.display_name) ?? players.map((kind) => ROSTER[kind])}
       score={String(view.state?.overlay.scores[0] ?? 0)}
+      scores={view.state?.overlay.scores}
       attention={Boolean(snapshot.error || snapshot.status?.spending_blocked)}
       settings={<>
         <SetupControls players={players} change={setPlayers} snapshot={snapshot} controller={controller} />
@@ -42,6 +52,7 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
         <PlaybackControls view={view} playback={playback} />
       </>}>
       <HappyTable mode="classic" state={view.state} seats={view.timeline?.seats}
+        selection={selection} dramaTime={sourceTime(view.timeline, view.time)} skipSelection={playback.finishSelection}
         duration={view.timeline?.duration_ms ?? 0} time={view.time} playing={view.playing}
         hud={hud} idleNames={players.map((kind) => kind)} />
     </HappyLayout>

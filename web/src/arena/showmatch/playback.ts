@@ -73,6 +73,15 @@ export class ShowmatchPlayback {
   };
   toggle = () => this.draw({ mode: "replay", playing: !this.snapshot.playing });
   speed = (rate: number) => { if ([0.5, 1, 2, 4].includes(rate)) this.draw({ rate }); };
+  finishSelection = () => {
+    const current = this.snapshot;
+    const play = current.timeline?.segments.find((segment) => segment.kind === "play");
+    if (!current.playing || play?.kind !== "play" || current.state?.kind !== "play") return;
+    const time = current.state.localTimeMs;
+    const beat = play.timeline.clips.find((clip) => clip.id.endsWith(":happy-lift")
+      && clip.start_ms <= time && time < clip.start_ms + clip.duration_ms);
+    if (beat) this.draw({ time: play.start_ms + beat.start_ms + beat.duration_ms });
+  };
   camera = (camera: CameraPreset | null) => this.draw({ camera });
   tick = () => {
     const view = this.snapshot;

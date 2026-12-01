@@ -96,9 +96,9 @@
 #happy-table-canvas .bid-bubble-2 { left: 1290px; }
 #happy-table-canvas .bid-bubble-0 { top: 735px; left: 870px; }
 #happy-table-canvas .hud-last-move { position: absolute; top: 580px; left: 750px; width: 420px; background: none; border: 0; padding: 0; text-align: center; }
-#happy-table-canvas .hud-last-move[data-seat="1"] { left: 390px; }
-#happy-table-canvas .hud-last-move[data-seat="2"] { left: 1110px; }
-#happy-table-canvas .hud-last-move[data-seat="0"] { top: 665px; }
+#happy-table-canvas .hud-last-move[data-position="1"] { left: 390px; }
+#happy-table-canvas .hud-last-move[data-position="2"] { left: 1110px; }
+#happy-table-canvas .hud-last-move[data-position="0"] { top: 665px; }
 #happy-table-canvas .hud-last-caption { display: none; }
 #happy-table-canvas .hud-move-source { font-size: 20px; color: #62401c; margin-bottom: 6px; }
 #happy-table-canvas .hud-last-move .hud-cards { justify-content: center; gap: 0; }
@@ -169,6 +169,7 @@
 .happy-move-lane[data-occupied="true"] { color: transparent; border-color: transparent; }
 #happy-table-canvas .hud-seat:not(.hud-seat-0) .hud-clock { display: block; left: 585px; top: 370px; color: #e9d08a; }
 #happy-table-canvas .hud-seat-2 .hud-clock { left: -150px; }
+#happy-table-canvas .hud-seat.hud-seat-2 .hud-clock { left: -150px; }
 #happy-table-canvas .hud-seat-0 .hud-clock { display: block; left: 580px; top: -245px; color: #e9d08a; }
 #happy-table-canvas .hud-clock circle { fill: #237db4; }
 #happy-table-canvas .bidding-overlay .hud-clock { display: none; }
@@ -186,9 +187,9 @@
 #happy-table-canvas .happy-bid-display > p { top: -42px; left: 200px; width: 370px; font-size: 18px; }
 #happy-table-canvas .hud-remaining { top: 40px; }
 #happy-table-canvas .hud-last-move { left: 780px; top: 650px; width: 360px; }
-#happy-table-canvas .hud-last-move[data-seat="0"] { left: 780px; top: 650px; }
-#happy-table-canvas .hud-last-move[data-seat="1"] { left: 360px; }
-#happy-table-canvas .hud-last-move[data-seat="2"] { left: 1200px; }
+#happy-table-canvas .hud-last-move[data-position="0"] { left: 780px; top: 650px; }
+#happy-table-canvas .hud-last-move[data-position="1"] { left: 360px; }
+#happy-table-canvas .hud-last-move[data-position="2"] { left: 1200px; }
 #happy-table-canvas .happy-move-lane { left: 360px; top: 650px; width: 360px; height: 140px; }
 #happy-table-canvas .happy-move-lane-0 { left: 780px; }
 #happy-table-canvas .happy-move-lane-2 { left: 1200px; }
@@ -229,7 +230,23 @@
 #happy-table-canvas .happy-alarm { width: 110px; height: 110px; }
 #happy-table-canvas .happy-alarm i { font-size: 58px; line-height: 68px; }
 #happy-table-canvas .happy-alarm small { font-size: 16px; }
-#happy-table-canvas .hud-last-move, #happy-table-canvas .hud-last-move[data-seat="0"] { top: 695px; }
+
+/* Physical identities rotate through the original three visual lanes. */
+#happy-table-canvas button.happy-portrait { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: pointer; }
+#happy-table-canvas button.happy-portrait:hover { background: transparent; }
+#happy-table-canvas button.happy-portrait:hover img { filter: drop-shadow(0 0 10px #ffe6a1); }
+#happy-table-canvas button.happy-portrait::after { content: "切换至此视角"; position: absolute; left: 50%; top: 35%; transform: translateX(-50%); opacity: 0; white-space: nowrap; padding: 7px 12px; background: #382919ee; border: 1px solid #ffe1a0; border-radius: 10px; font-size: 17px; pointer-events: none; }
+#happy-table-canvas button.happy-portrait:is(:hover, :focus-visible)::after { opacity: 1; }
+.happy-perspectives { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.happy-perspectives > span { font-size: 12px; }
+.happy-perspectives button { padding: 6px 9px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.happy-perspectives button[aria-pressed="true"] { color: #ffe19b; border-color: #ffe19b; }
+#happy-table-canvas .happy-card-back { display: grid; place-items: center; width: 51px; height: 89px; color: #c8dcff; font-size: 30px; border: 3px solid #e6efff; border-radius: 6px; background: repeating-linear-gradient(45deg, #3567ac 0 3px, #5285c1 3px 5px); box-shadow: inset 0 0 0 3px #1b4077, 0 3px 5px #0005; }
+#happy-table-canvas .hud-seat .hud-card[data-selected="true"] { translate: 0 -10px; outline: 3px solid #ffcf46; box-shadow: 0 0 15px 5px #ffd35499; z-index: 2; }
+#happy-table-canvas .hud-seat-0 .hud-card[data-selected="true"] { translate: 0 -20px; outline-width: 4px; box-shadow: 0 0 22px 6px #ffd354aa; }
+@media (max-width: 900px) { .happy-perspectives > span { display: none; } .happy-perspectives button { max-width: 100px; } }
+#happy-table-canvas .hud-last-move, #happy-table-canvas .hud-last-move[data-position="0"] { top: 695px; }
 #happy-table-canvas .hud-last-move .hud-move-source { height: 22px; line-height: 22px; margin: 0 0 4px !important; }
 #happy-table-canvas .hud-last-move .hud-card { height: 80px; }
 #happy-table-canvas .happy-move-lane { top: 695px; height: 100px; }
+.happy-table:not([data-perspective="0"]) #happy-table-canvas .hud-last-move[data-position="2"] { width: 350px; }

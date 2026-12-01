@@ -20,6 +20,7 @@ import { evaluate } from "../../timeline/evaluate";
 import prefixes from "../../director/fixtures/public-prefixes.json";
 import type { Timeline, ShowmatchDramaCue, SeatPresentation } from "../../shared/types";
 import { rankForId } from "../../stage/overlay/card-model";
+import { happyTimeline, liftAt, LIFT_SUFFIX } from "./timing";
 import "../../styles.css";
 
 if (!import.meta.env.DEV) throw new Error("Visual preview is development-only");
@@ -43,7 +44,11 @@ function Preview() {
   const locked = evaluateShowmatch(showmatch_timeline, 5200);
   if (locked.kind !== "play") throw new Error("Expected playing fixture");
   const source = (prefixes as unknown as Record<string, Timeline>)[scene === "hand20" ? "3" : "5"]!;
-  const play = evaluate(source, source.duration_ms);
+  const prepared = happyTimeline(source)!;
+  const beat = prepared.clips.find((clip) => clip.id.endsWith(LIFT_SUFFIX));
+  const time = scene === "bidding" ? 2200 : scene === "lift" && beat
+    ? beat.start_ms + 225 : source.duration_ms;
+  const play = evaluate(scene === "lift" ? prepared : source, time);
   // Synthetic, explicit suit fixture; the real rank-only bid protocol is unchanged.
   const deck = Array.from({ length: 54 }, (_, id) => id);
   const idsFor = (text: string) => [...text].map((rank) => {
@@ -54,7 +59,13 @@ function Preview() {
   const cardIdsBySeat = { "0": idsFor(play.overlay.hands["0"]),
     "1": idsFor(play.overlay.hands["1"]), "2": idsFor(play.overlay.hands["2"]) };
   const lastMoveCardIds = idsFor(play.overlay.last_move?.move.text ?? "");
-  const time = scene === "bidding" ? 2200 : source.duration_ms;
+  const lift = scene === "lift" ? liftAt(prepared, time) : null;
+  const pending = lift ? [...lift.text] : [];
+  const selectedIds = lift ? cardIdsBySeat[String(lift.seat) as "0" | "1" | "2"].filter((id) => {
+    const at = pending.indexOf(rankForId(id));
+    if (at < 0) return false;
+    pending.splice(at, 1); return true;
+  }) : null;
   const state = scene === "bidding" ? { ...bid, seats } : {
     ...locked, kind: "play" as const,
     timeMs: time, localTimeMs: time, seats, state: play,
@@ -79,6 +90,7 @@ function Preview() {
         <ShowmatchInfo snapshot={demoSnapshot} controller={controller} />
         <ShowmatchTransport view={view} audio={audio} hideAudio playback={{ toggle: noop, follow: noop, seek: noop, speed: noop, camera: noop } as never} /></>}>
       <HappyTable mode="happy" bid={state.kind === "bid" ? state : null}
+        selection={lift ? { ...lift, ids: selectedIds } : null}
         state={state.kind === "play" ? state.state : null} seats={seats}
         hud={state.kind === "play" ? { ...showmatchHud(state), cardIdsBySeat, lastMoveCardIds } : null}
         duration={60000} time={time} playing={false} idleNames={names} />

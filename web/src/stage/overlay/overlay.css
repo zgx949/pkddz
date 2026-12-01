@@ -206,3 +206,4 @@
   padding: 0;
   margin-left: 6px;
 }
+.hud-seat-heading h2 > .happy-seat-switch { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

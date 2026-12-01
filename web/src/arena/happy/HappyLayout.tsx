@@ -6,6 +6,7 @@ import { StageAudioControl } from "../../stage/audio/StageAudioControl";
 import type { AudioControl } from "../../stage/audio/useStageAudio";
 import background from "../../assets/happy-table-bg.jpg";
 import "./happy.css";
+import { SEATS, SpectatorProvider, useSpectator } from "../../stage/overlay/spectator";
 
 const DockContext = createContext<HTMLElement | null>(null);
 const SettingsContext = createContext<() => void>(() => {});
@@ -17,13 +18,19 @@ export function HappyDock({ children }: { children: ReactNode }) {
   const target = useContext(DockContext);
   return target ? createPortal(children, target) : <>{children}</>;
 }
-export function HappyLayout({ mode, game, connected, audio, children, settings,
-  limited, lineup, multiplier = 1, score = "0", attention = false, active = false }: {
+export function HappyLayout(props: Parameters<typeof Layout>[0]) {
+  return <SpectatorProvider><Layout {...props} /></SpectatorProvider>;
+}
+function Layout({ mode, game, connected, audio, children, settings,
+  limited, lineup, seatNames, multiplier = 1, score = "0", scores, attention = false, active = false }: {
   mode: "happy" | "classic"; game: string | null; connected: boolean;
   audio: AudioControl; children: ReactNode; settings: ReactNode;
-  limited: boolean; lineup: string; multiplier?: number; score?: string;
+  limited: boolean; lineup: string; multiplier?: number; score?: string; scores?: readonly number[];
+  seatNames?: readonly string[];
   attention?: boolean; active?: boolean;
 }) {
+  const { perspectiveSeat, choose, godMode, toggleGod } = useSpectator();
+  const names = seatNames ?? lineup.split(" / ");
   const [open, setOpen] = useState(false);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -40,6 +47,8 @@ export function HappyLayout({ mode, game, connected, audio, children, settings,
       <div className="happy-tools">
         <div className="happy-sound"><StageAudioControl audio={audio} /></div>
         <DramaToggle />
+        <button type="button" onClick={toggleGod} aria-pressed={godMode}
+          title="关闭后只显示当前视角的手牌与内心 OS">{godMode ? "上帝视角：开" : "隐藏对手牌"}</button>
         <a href={game ? `/director?game_id=${encodeURIComponent(game)}` : "/director"}>
           {mode === "classic" ? "专业导演台 ↗" : "导演台 ↗"}</a>
         <button ref={trigger} aria-expanded={open} aria-controls="happy-settings" onClick={() => setOpen(!open)}>☷ 选手与设置</button>
@@ -61,9 +70,15 @@ export function HappyLayout({ mode, game, connected, audio, children, settings,
       </aside>
     </DockContext.Provider>
     <footer className="happy-statusbar">
-      <div className="happy-totals"><span>本局 <b>{score}</b></span>
+      <div className="happy-totals"><span>本局 <b>{scores?.[perspectiveSeat] ?? score}</b></span>
         <button className="happy-lineup" onClick={() => setOpen(true)} title={lineup}>{lineup || "三席自由选人"}</button>
         <button onClick={() => setOpen(true)}>{limited ? "调预算" : "预算不限"}</button></div>
+      <div className="happy-perspectives" role="group" aria-label="观战视角">
+        <span>视角</span>{SEATS.map((seat) => <button type="button" key={seat}
+          aria-pressed={perspectiveSeat === seat} onClick={() => choose(seat)}
+          title={`切换至 ${names[seat] ?? `席位 ${seat}`} 视角`}>
+          {String.fromCharCode(65 + seat)}{perspectiveSeat === seat && ` · ${names[seat] ?? `席位 ${seat}`}`}</button>)}
+      </div>
       <div className="happy-action-dock" ref={setDock} />
       <div className="happy-status-right"><span className="happy-times">倍 <b>×{multiplier}</b></span>
         <button className="happy-chat" onClick={() => setOpen(true)} aria-label="选人快捷入口">☻ 选人</button></div>

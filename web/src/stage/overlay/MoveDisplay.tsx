@@ -4,6 +4,7 @@ import type { SeatIndex } from "../../shared/types";
 import type { StageState } from "../../timeline/state";
 import { Cards } from "./Cards";
 import type { HudFacts } from "./hud-facts";
+import { useSpectator, visualSeat } from "./spectator";
 export const PATTERNS: Record<string, string> = {
   single: "单张", pair: "对子", triple: "三张", triple_with_single: "三带一",
   triple_with_pair: "三带二", straight: "顺子", pair_straight: "连对", plane: "飞机",
@@ -12,14 +13,15 @@ export const PATTERNS: Record<string, string> = {
   bomb: "炸弹", rocket: "王炸", spring: "春天",
 };
 type Name = (seat: SeatIndex) => string;
-function moveStyle(state: StageState): CSSProperties {
+function moveStyle(state: StageState, perspective: SeatIndex, happy: boolean): CSSProperties {
   const last = state.overlay.last_move;
   if (!last) return {};
   const character = state.characters[last.seat];
   if (!character.active || character.anim !== "play_card") return {};
   const progress = Math.min(1, character.progress * 2.5);
-  const starts = [[0, 170], [-450, -160], [450, -160]] as const;
-  const [x, y] = starts[last.seat];
+  const starts = happy ? [[0, 170], [160, -480], [-160, -480]] as const
+    : [[0, 170], [-450, -160], [450, -160]] as const;
+  const [x, y] = starts[visualSeat(last.seat, perspective)];
   return { transform: `translate(${x * (1 - progress)}px, `
     + `${y * (1 - progress)}px) scale(${0.7 + progress * 0.3})` };
 }
@@ -56,15 +58,17 @@ function effectSymbol(kind: string): string {
   if (kind === "rocket") return "↑";
   return "✹";
 }
-export function MoveDisplay({ state, hud, name }: {
-  state: StageState; hud?: HudFacts | null; name: Name;
+export function MoveDisplay({ state, hud, name, happy = false }: {
+  state: StageState; hud?: HudFacts | null; name: Name; happy?: boolean;
 }) {
+  const { perspectiveSeat } = useSpectator();
   const last = state.overlay.last_move;
   return <>
-    <section className="hud-last-move" data-seat={last?.seat} aria-label="本手待压制牌">
+    <section className="hud-last-move" data-seat={last?.seat}
+      data-position={last ? visualSeat(last.seat, perspectiveSeat) : undefined} aria-label="本手待压制牌">
       <p className="hud-last-caption">本手待压制牌</p>
       {!last && <p className="hud-free-lead">无待压制牌</p>}
-      {last && <div style={moveStyle(state)}>
+      {last && <div style={moveStyle(state, perspectiveSeat, happy)}>
         <p className="hud-move-source">
           <span className="hud-move-name" title={name(last.seat)}>
             {name(last.seat)}</span>
@@ -76,7 +80,8 @@ export function MoveDisplay({ state, hud, name }: {
     {state.subtitles.filter(({ clip }) =>
       /^(要不起|不出|不要|PASS|过)$/i.test(clip.payload.text.trim()),
     ).map(({ clip, progress }) =>
-      <div className={`hud-pass hud-pass-${clip.payload.seat}`}
+      <div className={`hud-pass hud-pass-${visualSeat(clip.payload.seat, perspectiveSeat)}`}
+      data-seat={clip.payload.seat}
       key={clip.id}
       style={{ transform: `rotate(-8deg) scale(${1 + progress * 0.08})` }}
       aria-label={`${name(clip.payload.seat)} PASS`}><b>不要</b><span>PASS</span></div>)}

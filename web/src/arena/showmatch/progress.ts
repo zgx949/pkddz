@@ -9,7 +9,8 @@ export function showCues(timeline: ShowmatchTimeline): ShowCue[] {
       end: clip.start_ms + clip.duration_ms,
     }));
     return segment.timeline.clips.filter((clip) => clip.duration_ms > 0
-      && (clip.track === "subtitle" || clip.track.startsWith("anim:")))
+      && (clip.track === "subtitle" || clip.track.startsWith("anim:")
+        || clip.id.endsWith(":happy-lift")))
       .map((clip) => ({ key: `play:${clip.event_seq}:${clip.id}`,
         start: segment.start_ms + clip.start_ms,
         end: segment.start_ms + clip.start_ms + clip.duration_ms }));
@@ -21,7 +22,11 @@ export class ShowmatchProgress {
     this.seen.clear();
     if (!timeline || fromStart) return 0;
     const cues = showCues(timeline);
-    const time = cues.at(-1)?.start ?? timeline.duration_ms;
+    const latest = cues.at(-1);
+    const group = latest?.key.split(":").slice(0, 2).join(":");
+    const selection = cues.find((cue) => cue.key.startsWith(`${group}:`)
+      && cue.key.endsWith(":happy-lift"));
+    const time = selection?.start ?? latest?.start ?? timeline.duration_ms;
     cues.filter((cue) => cue.start < time).forEach((cue) => this.seen.add(cue.key));
     return time;
   }

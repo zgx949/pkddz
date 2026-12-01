@@ -25,6 +25,7 @@ export interface StageOverlayProps {
   durationMs: number;
   playing: boolean;
   hud?: HudFacts | null;
+  happy?: boolean;
 }
 function Round({ state, name }: {
   state: StageState; name: (seat: SeatIndex) => string;
@@ -41,13 +42,13 @@ function Round({ state, name }: {
   return <div className="hud-round"><p>{statuses[overlay.status]}</p>
     <h1>{heading}</h1><small>{acting}</small></div>;
 }
-function OverlayContent({ state, seats, hud }: StageOverlayProps) {
+function OverlayContent({ state, seats, hud, happy }: StageOverlayProps) {
   function name(seat: SeatIndex): string {
     return seats.find((item) => item.seat === seat)?.display_name || `座位 ${seat}`;
   }
   return <>
     <HudTop state={state} hud={hud} /><Round state={state} name={name} />
-    <MoveDisplay state={state} hud={hud} name={name} />
+    <MoveDisplay state={state} hud={hud} name={name} happy={happy} />
     {seats.map((presentation) => <SeatPanel key={presentation.seat}
       seat={presentation.seat} presentation={presentation} state={state} hud={hud} />)}
     <div className="stage-subtitles hud-subtitles" aria-label="字幕">

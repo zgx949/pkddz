@@ -14,7 +14,8 @@ function cues(timeline: Timeline): Clip[] {
         (clip.track === "subtitle" ||
           (clip.track.startsWith("anim:") &&
             "anim" in clip.payload &&
-            clip.payload.anim === "play_card")),
+            clip.payload.anim === "play_card") ||
+          (clip.track === "pause" && clip.id.endsWith(":happy-lift"))),
     )
     .sort(
       (left, right) =>
@@ -82,6 +83,8 @@ export class LiveProgress {
         this.mark(character.clip);
     });
     state.subtitles.forEach(({ clip }) => this.mark(clip));
+    state.pauses.filter(({ clip }) => clip.id.endsWith(":happy-lift"))
+      .forEach(({ clip }) => this.mark(clip));
   }
   /** A seek leaves the action already on screen; future actions stay pending. */
   dismiss(timeline: Timeline | null): void {
@@ -115,6 +118,8 @@ export class LiveProgress {
     return Math.min(target, next?.start_ms ?? target);
   }
   speed(timeline: Timeline, rate: number): number {
+    if (timeline.clips.some((clip) => clip.id.endsWith(":happy-lift")
+      && clip.start_ms <= this.time && this.time < clip.start_ms + clip.duration_ms)) return rate;
     return Math.max(rate, (timeline.duration_ms - this.time) / CATCH_UP_MS);
   }
 }

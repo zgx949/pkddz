@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { SeatIndex, ShowmatchDramaCue } from "../../shared/types";
 import "./drama.css";
+import { useSpectator, visualSeat } from "./spectator";
 
 export type DramaCue = ShowmatchDramaCue;
 interface DramaContextValue { cues: readonly DramaCue[]; enabled: boolean;
@@ -26,7 +27,8 @@ export function DramaToggle() {
 const names = ["傲娇俏皮", "TVB御姐", "安逸川妹"];
 const thinking = ["小俏正在疯狂算牌…", "阿姐正在优雅拆牌…", "川妹儿正在盘算，莫慌…"];
 function Bubble({ cue, enabled }: { cue: DramaCue; enabled: boolean }) {
-  return <div className={`drama-seat drama-seat-${cue.seat}`} data-seat={cue.seat}
+  const { perspectiveSeat } = useSpectator();
+  return <div className={`drama-seat drama-seat-${visualSeat(cue.seat, perspectiveSeat)}`} data-seat={cue.seat}
     data-emotion={cue.emotion}>
     {cue.taunt && <div className="drama-speech" aria-label="嘴炮气泡">
       <small>{cue.persona_name}</small><p>{cue.taunt}</p></div>}
@@ -38,6 +40,8 @@ export function DramaOverlay({ time, thinkingSeat = null }: {
   time: number; thinkingSeat?: SeatIndex | null;
 }) {
   const { cues, enabled } = useContext(DramaContext);
+  const { perspectiveSeat, godMode } = useSpectator();
+  const privateVisible = (seat: SeatIndex) => godMode || seat === perspectiveSeat;
   const active = cues.filter((cue) => cue.start_ms <= time
     && time < cue.start_ms + cue.duration_ms && (cue.taunt || cue.reason));
   const latest = new Map<SeatIndex, DramaCue>();
@@ -47,15 +51,16 @@ export function DramaOverlay({ time, thinkingSeat = null }: {
       || (cue.start_ms === previous.start_ms && cue.seq > previous.seq))
       latest.set(cue.seat, cue);
   }
-  const recent = cues.filter((cue) => cue.reason && cue.start_ms <= time
+  const recent = cues.filter((cue) => privateVisible(cue.seat) && cue.reason && cue.start_ms <= time
     && time < cue.start_ms + Math.max(6000, cue.duration_ms)).slice(-2);
   if (!active.some((cue) => cue.taunt || (enabled && cue.reason))
     && (!enabled || (!recent.length && thinkingSeat === null))) return null;
   return <div className="drama-overlay" aria-label="牌桌小剧场">
     {[...latest.values()].map((cue) => <Bubble key={`${cue.seq}:${cue.seat}`} cue={cue}
-      enabled={enabled} />)}
-    {enabled && thinkingSeat !== null && <div
-      className={`drama-thinking drama-thinking-${thinkingSeat}`} aria-label="人设思考中">
+      enabled={enabled && privateVisible(cue.seat)} />)}
+    {enabled && thinkingSeat !== null && privateVisible(thinkingSeat) && <div
+      className={`drama-thinking drama-thinking-${visualSeat(thinkingSeat, perspectiveSeat)}`}
+      data-seat={thinkingSeat} aria-label="人设思考中">
       <small>💭 {names[thinkingSeat]}</small><p>{thinking[thinkingSeat]}</p>
       <span aria-hidden="true">{"·".repeat(1 + Math.floor(time / 450) % 3)}</span>
     </div>}
