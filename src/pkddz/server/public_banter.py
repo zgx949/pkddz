@@ -11,11 +11,12 @@ from pkddz.store import JsonObject, showmatch
 class PublicBanter:
     """One bounded table buffer shared across bidding and rotated play seats."""
 
-    def __init__(self) -> None:
+    def __init__(self, names: tuple[str, ...] = ()) -> None:
         """Only public summaries and separate stream cursors survive a decision."""
         self.recent_taunts: deque[banter.PublicTaunt] = deque(
             maxlen=banter.HISTORY_LIMIT
         )
+        self.names = names
         self.play_seq = -1
         self.bid_seq = -1
 
@@ -28,7 +29,11 @@ class PublicBanter:
                 payload = bid_events.parse_record(record).typed_payload()
                 if isinstance(payload, bid_events.ActionAccepted):
                     self.recent_taunts.append(
-                        banter.public_taunt(payload.physical_seat, payload.action)
+                        banter.public_taunt(
+                            payload.physical_seat,
+                            payload.action,
+                            name=self._name(payload.physical_seat),
+                        )
                     )
             self.bid_seq = record.seq
         return banter.public_messages(tuple(self.recent_taunts), bidding=True)
@@ -48,7 +53,13 @@ class PublicBanter:
                         mapping[int(event.payload.seat)],
                         event.payload.move.kind,
                         event.payload.taunt,
+                        name=self._name(mapping[int(event.payload.seat)]),
                     )
                 )
             self.play_seq = event.seq
         return banter.public_messages(tuple(self.recent_taunts))
+
+    def _name(self, seat: int) -> str | None:
+        if self.names:
+            return self.names[seat]
+        return None

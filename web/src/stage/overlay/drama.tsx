@@ -6,15 +6,15 @@ import { useSpectator, visualSeat } from "./spectator";
 
 export type DramaCue = ShowmatchDramaCue;
 interface DramaContextValue { cues: readonly DramaCue[]; enabled: boolean;
-  toggle: () => void }
+  toggle: () => void; seatNames: readonly string[] | null }
 const DramaContext = createContext<DramaContextValue>({
-  cues: [], enabled: true, toggle: () => {},
+  cues: [], enabled: true, seatNames: null, toggle: () => {},
 });
 export function DramaProvider({ live, children }: {
-  live: { drama_cues?: readonly DramaCue[] } | null; children: ReactNode;
+  live: { drama_cues?: readonly DramaCue[]; role_labels?: readonly { display_name: string }[] | null } | null; children: ReactNode;
 }) {
   const [enabled, setEnabled] = useState(true);
-  return <DramaContext.Provider value={{ cues: live?.drama_cues ?? [], enabled,
+  return <DramaContext.Provider value={{ cues: live?.drama_cues ?? [], enabled, seatNames: live?.role_labels?.map((role) => role.display_name) ?? null,
     toggle: () => setEnabled((value) => !value) }}>{children}</DramaContext.Provider>;
 }
 export function DramaToggle() {
@@ -39,7 +39,7 @@ function Bubble({ cue, enabled }: { cue: DramaCue; enabled: boolean }) {
 export function DramaOverlay({ time, thinkingSeat = null }: {
   time: number; thinkingSeat?: SeatIndex | null;
 }) {
-  const { cues, enabled } = useContext(DramaContext);
+  const { cues, enabled, seatNames } = useContext(DramaContext);
   const { perspectiveSeat, godMode } = useSpectator();
   const privateVisible = (seat: SeatIndex) => godMode || seat === perspectiveSeat;
   const active = cues.filter((cue) => cue.start_ms <= time
@@ -61,7 +61,7 @@ export function DramaOverlay({ time, thinkingSeat = null }: {
     {enabled && thinkingSeat !== null && privateVisible(thinkingSeat) && <div
       className={`drama-thinking drama-thinking-${visualSeat(thinkingSeat, perspectiveSeat)}`}
       data-seat={thinkingSeat} aria-label="人设思考中">
-      <small>💭 {names[thinkingSeat]}</small><p>{thinking[thinkingSeat]}</p>
+      <small>💭 {seatNames?.[thinkingSeat] ?? names[thinkingSeat]}</small><p>{seatNames ? `${seatNames[thinkingSeat]}正在思考…` : thinking[thinkingSeat]}</p>
       <span aria-hidden="true">{"·".repeat(1 + Math.floor(time / 450) % 3)}</span>
     </div>}
     {enabled && recent.length > 0 && <div className="drama-danmaku"

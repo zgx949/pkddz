@@ -1,3 +1,4 @@
+import { defaultRoles } from "./role-plan";
 /** Test-only UI doubles never call a provider or create a fixture runtime route. */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +63,7 @@ describe("minimal Chinese Arena homepage", () => {
       view.container.querySelectorAll(
         "input:not([type=range]):not([type=checkbox]),textarea",
       ),
-    ).toHaveLength(0);
+    ).toHaveLength(3);
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: "背景音乐" })).toBeDefined();
     expect(view.container.textContent).not.toMatch(/token|deepseek-chat|已连接真实/);
@@ -79,6 +80,7 @@ describe("minimal Chinese Arena homepage", () => {
     expect(api.create).toHaveBeenCalledExactlyOnceWith(
       ALL_DEEPSEEK,
       expect.any(AbortSignal),
+      defaultRoles(),
     );
     fireEvent.click(screen.getByRole("button", { name: "混合对局" }));
     expect(api.create).toHaveBeenCalledTimes(1);

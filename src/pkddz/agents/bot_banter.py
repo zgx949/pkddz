@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from pkddz.agents.banter import PublicTaunt
+from pkddz.agents.personas import RolePerformance
 from pkddz.agents.tool_models import Observation
 from pkddz.core import Move
 from pkddz.store import JsonObject
@@ -64,10 +65,14 @@ def bot_drama(
     observation: Observation,
     seat: int | None,
     recent_taunts: Sequence[PublicTaunt] = (),
+    *,
+    role: RolePerformance | None = None,
 ) -> JsonObject:
     """Deterministic half-turn retorts keep decisions and randomness untouched."""
     if seat is None or move is None:
         return {}
+    if role is not None:
+        return _role_drama(move, observation, seat, recent_taunts, role)
     action = _action(move, len(observation.my_hand) - len(move.text))
     taunt = _LINES[action][seat]
     target = _target(recent_taunts, seat)
@@ -96,3 +101,30 @@ def _target(recent: Sequence[PublicTaunt], seat: int) -> PublicTaunt | None:
         if item.physical_seat != seat and (item.text or item.action == "抢地主"):
             return item
     return None
+
+
+def _role_drama(
+    move: Move,
+    observation: Observation,
+    seat: int,
+    recent: Sequence[PublicTaunt],
+    role: RolePerformance,
+) -> JsonObject:
+    """Local presets select fixed lines; custom/neutral honestly use a calm fallback."""
+    action = _action(move, len(observation.my_hand) - len(move.text))
+    if role.preset_index is None:
+        return {
+            "taunt": "稳住节奏，这手我来",
+            "reason": "观察公开局势，稳稳寻找出牌机会",
+            "emotion": "neutral",
+        }
+    index = role.preset_index
+    taunt = _LINES[action][index]
+    target = _target(recent, seat)
+    if target is not None and (observation.turn_id + seat) % 2 == 0:
+        taunt = f"{target.persona_name}，{_REPLIES[index]}"[:36]
+    return {
+        "taunt": taunt,
+        "reason": _CURSES[index] + _REASONS[action],
+        "emotion": "angry",
+    }

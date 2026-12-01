@@ -1,3 +1,5 @@
+import type { ArenaCreate, ShowmatchRoles } from "../shared/types";
+import { validRoles } from "./role-plan";
 /** Same-origin Arena transport: no addresses, keys, SDKs or automatic writes. */
 import { ArenaError, decodeLive, decodeStatus, isPlayers } from "./decode";
 import type { ArenaApi, Players } from "./types";
@@ -79,9 +81,12 @@ function gamePath(game: string) {
 export function createArenaApi(
   fetcher: typeof fetch = (...args) => fetch(...args),
 ): ArenaApi {
-  async function create(players: Players, signal: AbortSignal) {
+  async function create(players: Players, signal: AbortSignal, roles?: ShowmatchRoles) {
     if (!isPlayers(players)) throw new ArenaError("请选择三席选手");
-    return decodeStatus(await request(fetcher, "/games", signal, { players }));
+    if (roles !== undefined && !validRoles(roles)) throw new ArenaError("角色配置无效");
+    const input: ArenaCreate = { players };
+    if (roles !== undefined) input.roles = roles;
+    return decodeStatus(await request(fetcher, "/games", signal, input));
   }
   return {
     status: async (signal) => decodeStatus(await request(fetcher, "/status", signal)),

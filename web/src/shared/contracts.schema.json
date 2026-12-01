@@ -343,6 +343,56 @@
       ],
       "type": "object"
     },
+    "ArenaCreate": {
+      "additionalProperties": false,
+      "description": "Strict classic creation, with optional physical-seat performance choices.",
+      "properties": {
+        "cost_cap_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "players": {
+          "$ref": "#/$defs/ShowmatchPlayers",
+          "default": [
+            "deepseek",
+            "greedy_bot",
+            "greedy_bot"
+          ]
+        },
+        "roles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchRoles"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [],
+      "title": "ArenaCreate",
+      "type": "object"
+    },
     "Audio0Clip": {
       "additionalProperties": false,
       "properties": {
@@ -2392,6 +2442,17 @@
             "greedy_bot",
             "greedy_bot"
           ]
+        },
+        "roles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowmatchRoles"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2621,6 +2682,30 @@
         "reserved_usd": {
           "$ref": "#/$defs/ShowmatchAmount"
         },
+        "role_labels": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/ShowmatchRoleLabel"
+                },
+                {
+                  "$ref": "#/$defs/ShowmatchRoleLabel"
+                },
+                {
+                  "$ref": "#/$defs/ShowmatchRoleLabel"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "roster": {
           "$ref": "#/$defs/ShowmatchRoster"
         },
@@ -2712,6 +2797,17 @@
       "title": "ShowmatchNatural",
       "type": "integer"
     },
+    "ShowmatchPersonaId": {
+      "enum": [
+        "pepper",
+        "tvb",
+        "sichuan",
+        "neutral",
+        "custom"
+      ],
+      "title": "ShowmatchPersonaId",
+      "type": "string"
+    },
     "ShowmatchPhase": {
       "enum": [
         "call",
@@ -2779,6 +2875,101 @@
         }
       ],
       "title": "ShowmatchPlayers",
+      "type": "array"
+    },
+    "ShowmatchRoleLabel": {
+      "additionalProperties": false,
+      "description": "Only public names and voice selection leave the private snapshot.",
+      "properties": {
+        "display_name": {
+          "type": "string"
+        },
+        "voice_profile": {
+          "$ref": "#/$defs/ShowmatchVoiceProfile"
+        }
+      },
+      "required": [
+        "display_name",
+        "voice_profile"
+      ],
+      "title": "ShowmatchRoleLabel",
+      "type": "object"
+    },
+    "ShowmatchRoleOption": {
+      "additionalProperties": false,
+      "description": "One approved static option, without provider discovery.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "ShowmatchRoleOption",
+      "type": "object"
+    },
+    "ShowmatchRoleOptions": {
+      "additionalProperties": false,
+      "description": "Public capabilities are mechanically exported alongside the create model.",
+      "properties": {
+        "defaults": {
+          "$ref": "#/$defs/ShowmatchRoles"
+        },
+        "format": {
+          "const": "pkddz-role-options/v1",
+          "default": "pkddz-role-options/v1",
+          "type": "string"
+        },
+        "max_name_length": {
+          "default": 16,
+          "type": "integer"
+        },
+        "max_style_length": {
+          "default": 240,
+          "type": "integer"
+        },
+        "presets": {
+          "items": {
+            "$ref": "#/$defs/ShowmatchRoleOption"
+          },
+          "type": "array"
+        },
+        "voices": {
+          "items": {
+            "$ref": "#/$defs/ShowmatchRoleOption"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "defaults",
+        "format",
+        "presets",
+        "voices"
+      ],
+      "title": "ShowmatchRoleOptions",
+      "type": "object"
+    },
+    "ShowmatchRoles": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ShowmatchSeatRole"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchSeatRole"
+        },
+        {
+          "$ref": "#/$defs/ShowmatchSeatRole"
+        }
+      ],
+      "title": "ShowmatchRoles",
       "type": "array"
     },
     "ShowmatchRoster": {
@@ -2856,6 +3047,35 @@
       ],
       "title": "ShowmatchSeatKind",
       "type": "string"
+    },
+    "ShowmatchSeatRole": {
+      "additionalProperties": false,
+      "description": "An array position identifies the physical seat, never a rotating role.",
+      "properties": {
+        "custom_style": {
+          "default": "",
+          "maxLength": 240,
+          "type": "string"
+        },
+        "display_name": {
+          "maxLength": 16,
+          "minLength": 1,
+          "type": "string"
+        },
+        "persona_id": {
+          "$ref": "#/$defs/ShowmatchPersonaId"
+        },
+        "voice_profile": {
+          "$ref": "#/$defs/ShowmatchVoiceProfile"
+        }
+      },
+      "required": [
+        "display_name",
+        "persona_id",
+        "voice_profile"
+      ],
+      "title": "ShowmatchSeatRole",
+      "type": "object"
     },
     "ShowmatchSeats": {
       "maxItems": 3,
@@ -3020,6 +3240,15 @@
       ],
       "title": "ShowmatchTimeline",
       "type": "object"
+    },
+    "ShowmatchVoiceProfile": {
+      "enum": [
+        "playful",
+        "tvb",
+        "sichuan"
+      ],
+      "title": "ShowmatchVoiceProfile",
+      "type": "string"
     },
     "SlowmoEdit": {
       "additionalProperties": false,
@@ -3586,10 +3815,16 @@
       "$ref": "#/$defs/WsMessage"
     },
     {
+      "$ref": "#/$defs/ArenaCreate"
+    },
+    {
       "$ref": "#/$defs/ShowmatchCreate"
     },
     {
       "$ref": "#/$defs/ShowmatchLive"
+    },
+    {
+      "$ref": "#/$defs/ShowmatchRoleOptions"
     },
     {
       "$ref": "#/$defs/ShowmatchStatus"

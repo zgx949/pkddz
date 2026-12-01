@@ -1,3 +1,4 @@
+import type { ShowmatchRoles } from "../shared/types";
 /** One cancellable, sequential polling loop; mutations are never retried. */
 import { ArenaError } from "./decode";
 import { ArenaFacts } from "./facts";
@@ -237,8 +238,8 @@ export class ArenaController {
       };
     this.patch(update);
   }
-  create = (players: Players): Promise<void> =>
-    this.write((signal) => this.api.create([...players], signal), "create");
+  create = (players: Players, roles?: ShowmatchRoles): Promise<void> =>
+    this.write((signal) => this.api.create([...players], signal, roles), "create");
   reconcile = (): Promise<void> =>
     this.write((signal) => this.api.reconcile(signal), "reconcile");
   saveBudget = async (input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus> => {

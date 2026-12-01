@@ -1,5 +1,5 @@
 /** Arena-only service boundary; shared referee and show contracts stay unchanged. */
-import type { RefereeView, SeatIndex, Timeline, ShowmatchSeatKind } from "../shared/types";
+import type { RefereeView, SeatIndex, Timeline, ShowmatchSeatKind, ShowmatchRoles } from "../shared/types";
 import type { DramaCue } from "../stage/overlay/drama";
 
 export type SeatKind = ShowmatchSeatKind;
@@ -30,6 +30,7 @@ export interface ArenaStatus {
 }
 export interface ArenaLive {
   drama_cues?: readonly DramaCue[];
+  role_labels?: readonly { display_name: string; voice_profile: string }[] | null;
   game_id: string;
   status: GameStatus;
   state: RefereeView;
@@ -43,7 +44,7 @@ export interface ArenaLive {
 export interface ArenaApi {
   status(signal: AbortSignal): Promise<ArenaStatus>;
   live(game: string, signal: AbortSignal): Promise<ArenaLive>;
-  create(players: Players, signal: AbortSignal): Promise<ArenaStatus>;
+  create(players: Players, signal: AbortSignal, roles?: ShowmatchRoles): Promise<ArenaStatus>;
   control(game: string, action: Control, signal: AbortSignal): Promise<ArenaStatus>;
   reconcile(signal: AbortSignal): Promise<ArenaStatus>;
   budget(input: BudgetInput, signal: AbortSignal): Promise<ArenaStatus>;

@@ -6,6 +6,7 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from pkddz.engine import Event, bid_events
 from pkddz.server.arena_config import DEFAULT_PLAYERS, Players, SeatKind
+from pkddz.server.seat_roles import RoleLabel, Roles
 from pkddz.show import DramaCue, ShowmatchTimeline
 from pkddz.store import GameRecord, JsonObject, LlmCall, showmatch
 
@@ -26,6 +27,7 @@ class ShowmatchCreate(showmatch.ShowModel):
 
     mode_id: Literal["happy-call-rob/v1"] = "happy-call-rob/v1"
     players: Players = DEFAULT_PLAYERS
+    roles: Roles | None = None
     cost_cap_usd: StrictStr | None = None
 
 
@@ -96,6 +98,7 @@ class ShowmatchLive(ShowmatchStatus):
     thinking_physical_seat: bid_events.PhysicalSeat | None
     error: str | None
     drama_cues: tuple[DramaCue, ...] = ()
+    role_labels: tuple[RoleLabel, RoleLabel, RoleLabel] | None = None
 
 
 class CanonicalArchive(showmatch.ShowModel):

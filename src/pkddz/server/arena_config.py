@@ -356,7 +356,7 @@ class _CachedTimeline:
         revision = "base"
         if overrides is not None:
             revision = overrides.model_dump_json()
-        key = (game_id, state.events[-1].seq, revision)
+        key = (game_id, state.events[-1].seq, revision + self.source.identity(game_id))
         if key not in self.cache:
             result = await self.source.read(game_id, overrides)
             self.cache = {

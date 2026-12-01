@@ -28,6 +28,10 @@ const ALIASES: Readonly<Record<string, ChibiKind>> = {
 
 /** Only exact normalized identities match; prototypes and substrings never do. */
 export function chibiFor(seat: Immutable<SeatPresentation>): ChibiKind | null {
+  const classic = /^arena-[012]-(deepseek|openai|claude|gemini|greedy_bot|random_bot)$/.exec(seat.agent_id);
+  if (classic) return ({ deepseek: "deepseek", openai: "openai", claude: "claude",
+    gemini: "gemini", greedy_bot: "bot", random_bot: "bot" } as const)[classic[1] as
+      "deepseek" | "openai" | "claude" | "gemini" | "greedy_bot" | "random_bot"];
   for (const value of [seat.character, seat.agent_id, seat.display_name]) {
     const key = value.normalize("NFKC").trim().toLowerCase().replace(/[\s_]+/g, "-");
     if (Object.hasOwn(ALIASES, key)) return ALIASES[key]!;

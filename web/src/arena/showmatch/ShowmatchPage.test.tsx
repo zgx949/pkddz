@@ -1,3 +1,4 @@
+import { defaultRoles } from "../role-plan";
 import { act, fireEvent, render, renderHook, screen, waitFor }
   from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -18,7 +19,7 @@ it("reads config, defaults to bots, and writes once per click", async () => {
   fireEvent.click(screen.getByText("开始新一局"));
   await waitFor(() => expect(service.create).toHaveBeenCalledOnce());
   expect(vi.mocked(service.create).mock.calls[0]?.[0]).toEqual({
-    mode_id: "happy-call-rob/v1", players: ["greedy_bot", "greedy_bot", "random_bot"],
+    mode_id: "happy-call-rob/v1", players: ["greedy_bot", "greedy_bot", "random_bot"], roles: defaultRoles(),
   });
   expect(screen.getByText("开启声音").getAttribute("aria-pressed")).toBe("false");
 });

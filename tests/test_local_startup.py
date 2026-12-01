@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from pkddz.server.seat_roles import default_roles, resolve_snapshot
+from pkddz.server.seat_roles_store import DIRECTORY, read_snapshot, write_snapshot
 from pkddz.store import open_database
 
 REPO = Path(__file__).resolve().parent.parent
@@ -328,3 +330,57 @@ def test_stale_dependency_lock_gives_install_guidance_without_reinstall(installa
     assert result.returncode == 1
     assert "npm ci" in result.stderr
     assert (home / "data/facts.sqlite").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "damage", ["none", "hash", "game-id", "link", "directory-link", "parent-link"]
+)
+def test_migration_preserves_or_rejects_private_role_snapshots(installation, damage):
+    """Stopped migration validates roles under the same original source locks."""
+    source, connection = preview(installation)
+    database = source / "facts.sqlite"
+    snapshot = resolve_snapshot("arena-history", default_roles(), ("A", "B", "C"))
+    write_snapshot(database, snapshot)
+    path = source / DIRECTORY / "arena-history.json"
+    original = path.read_bytes()
+    damage_role_snapshot(source, path, original, damage)
+    try:
+        result = migrate_command(installation, source)
+        home = installation / ".local/pkddz"
+        if damage == "none":
+            assert result.returncode == 0, result.stderr
+            assert (
+                read_snapshot(home / "data/facts.sqlite", "arena-history") == snapshot
+            )
+            assert (
+                home / "data" / DIRECTORY / "arena-history.json"
+            ).read_bytes() == original
+        else:
+            assert result.returncode == 1, result.stderr
+            assert not home.exists()
+    finally:
+        connection.close()
+
+
+def damage_role_snapshot(source, path, original, damage):
+    """Damage one isolated migration source while preserving the original fixture."""
+    if damage == "hash":
+        raw = json.loads(original)
+        raw["roles"][0]["display_name"] = "tampered"
+        path.write_text(json.dumps(raw))
+    elif damage == "game-id":
+        path.rename(path.with_name("arena-wrong.json"))
+    elif damage == "link":
+        path.rename(source / "external.json")
+        path.symlink_to(source / "external.json")
+    elif damage == "directory-link":
+        path.parent.rename(source / "external-roles")
+        (source / DIRECTORY).symlink_to(
+            source / "external-roles", target_is_directory=True
+        )
+    elif damage == "parent-link":
+        alias = source / "alias"
+        alias.symlink_to(source, target_is_directory=True)
+        document = json.loads((source / "serve.json").read_text())
+        document["database"] = "alias/facts.sqlite"
+        (source / "serve.json").write_text(json.dumps(document))

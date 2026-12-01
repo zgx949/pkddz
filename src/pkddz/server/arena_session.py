@@ -1,7 +1,7 @@
 """Arena 建局与直播装配；复用唯一 registry/controller，不实现第二比赛引擎。"""
 
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -34,7 +34,11 @@ from pkddz.server.arena_config import (
 from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
-from pkddz.server.arena_show import arena_drama, arena_presentations
+from pkddz.server.arena_show import (
+    ArenaPresentations,
+    arena_drama,
+    persist_arena_roles,
+)
 from pkddz.server.arena_status import game_status
 from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_backups import BackupAuthority
@@ -48,8 +52,10 @@ from pkddz.server.roster_admission import (
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
+from pkddz.server.seat_roles import Roles
+from pkddz.server.seat_roles_service import public_labels
+from pkddz.server.seat_roles_store import read_snapshot
 from pkddz.server.show_source import ShowTimelineSource
-from pkddz.show import SeatPresentation
 from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
@@ -57,7 +63,7 @@ _JSON = TypeAdapter(JsonObject)
 _TERMINAL = (GameStatus.FINISHED, GameStatus.FORFEITED)
 
 
-class ArenaSession:
+class ArenaSession(ArenaPresentations):
     """同一服务的 Arena owner；外部门排干且 controller 关闭后释放自有资源。"""
 
     def __init__(
@@ -122,7 +128,7 @@ class ArenaSession:
         self.seat_voices = seat_voices
         source = ShowTimelineSource(
             self.registry.database.path,
-            self.presentations,
+            self._base_presentations,
             tts,
             media,
             best_effort_tts=True,
@@ -147,23 +153,14 @@ class ArenaSession:
             return self.fallback(runtime, seat, boundary)
         return None
 
-    def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
-        """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
-        seats = arena_presentations(
-            state.created.game_id,
-            state.created.payload.seat_map,
-            getattr(self, "seat_voices", None),
-        )
-        if seats is None:
-            raise ValueError("Invalid Arena seat identity")
-        return seats
-
     def _controller(self) -> RuntimeController:
         if self.closing or self.controller is None:
             raise RefereeError(503, "Arena unavailable")
         return self.controller
 
-    async def create(self, players: Players, seed: int, cap: Decimal) -> JsonObject:
+    async def create(
+        self, players: Players, seed: int, cap: Decimal, *, roles: Roles | None = None
+    ) -> JsonObject:
         """串行准入，一次只活跃一局；完整首事实与费用身份落盘后才 launch。"""
         async with self.lock:
             controller = self._controller()
@@ -178,6 +175,7 @@ class ArenaSession:
             if "deepseek" in players and self.ledger.spending_blocked:
                 raise _SpendingUnavailableError(503, "Arena spending unavailable")
             game_id = "arena-" + uuid4().hex
+            persist_arena_roles(self, game_id, players, roles)
             self.admission.claim(game_id, partial(self._status, game_id))
             self.ledger.create(game_id, cap)
             self.providers.configure(game_id, players)
@@ -388,7 +386,10 @@ class ArenaSession:
                 "cost_usd": status["cost_usd"],
                 "error": status["error"],
                 "thinking_seat": thinking,
-                "drama_cues": arena_drama(state, timeline),
+                "drama_cues": arena_drama(
+                    state, timeline, read_snapshot(self.registry.database.path, game_id)
+                ),
+                "role_labels": public_labels(self.registry.database.path, game_id),
             }
 
     async def aclose(self) -> None:

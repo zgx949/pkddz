@@ -17,6 +17,8 @@ from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.roster_admission import require_roster
 from pkddz.server.runtime_control import RuntimeController
+from pkddz.server.seat_roles import resolve_snapshot
+from pkddz.server.seat_roles_store import write_snapshot
 from pkddz.server.showmatch_config import ShowmatchConfig
 from pkddz.server.showmatch_control import ShowmatchControl
 from pkddz.server.showmatch_driver import ShowmatchDriver
@@ -111,6 +113,14 @@ class ShowmatchSession:
 
     async def _open(self, opening: ShowmatchOpening) -> None:
         opening.anchor()
+        snapshot = resolve_snapshot(
+            opening.game_id,
+            opening.request.roles,
+            opening.request.players,
+            voices=getattr(self.arena, "seat_voices", None),
+            enabled=self.arena.config.personas_enabled,
+        )
+        write_snapshot(self.arena.registry.database.path, snapshot)
         opening.stage = "ledger"
         self.ledger.create(opening.game_id, opening.cap)
         opening.stage = "header"
@@ -123,6 +133,7 @@ class ShowmatchSession:
         )
         game = ShowmatchGame(opening.owner, self.resources.clock)
         opening.game, self.games[opening.game_id] = game, game
+        game.banter.names = snapshot.names()
         opening.stage = "register"
         self.providers.register(game)
         opening.stage = "start"

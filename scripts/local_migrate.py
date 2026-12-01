@@ -15,6 +15,13 @@ from local_files import (
     write_document,
 )
 
+from pkddz.server.seat_roles import RoleSnapshot
+from pkddz.server.seat_roles_store import (
+    read_snapshot,
+    role_directory,
+    snapshot_names,
+    write_snapshot,
+)
 from pkddz.server.serve_config import ServeManifest
 
 
@@ -128,6 +135,7 @@ def snapshot_resources(model: ServeManifest, home: Path) -> dict:
     """Copy complete history sidecars while source writers remain excluded."""
     document = model.model_dump(mode="json")
     backup_database(model.database, home / "data/facts.sqlite")
+    copy_role_snapshots(model.database, home / "data/facts.sqlite")
     document["database"] = "data/facts.sqlite"
     document["web_dist"] = "web-dist"
     for name in ("audio_dir", "overrides_dir"):
@@ -162,3 +170,25 @@ def migrate(home: Path, source: Path, token: Path) -> None:
             write_document(home / "serve.json", document)
         finally:
             guard.rollback()
+
+
+def copy_role_snapshots(source: Path, target: Path) -> None:
+    """Validate and exclusively copy stopped role history under the caller's locks."""
+    try:
+        with role_directory(source) as descriptor:
+            names = snapshot_names(descriptor)
+            snapshots = tuple(_role_snapshot(source, name) for name in names)
+    except FileNotFoundError:
+        return
+    for snapshot in snapshots:
+        write_snapshot(target, snapshot)
+
+
+def _role_snapshot(database: Path, name: str) -> RoleSnapshot:
+    """Unknown files, links, hash damage and mismatched game IDs abort migration."""
+    if not name.endswith(".json"):
+        raise ValueError("Invalid role snapshot filename")
+    snapshot = read_snapshot(database, name.removesuffix(".json"))
+    if snapshot is None:
+        raise ValueError("Role snapshot disappeared")
+    return snapshot

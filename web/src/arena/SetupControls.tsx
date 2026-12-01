@@ -1,3 +1,4 @@
+import { RoleSettings, useRolePlan } from "./RoleSettings";
 import { HappyDock } from "./happy/HappyLayout";
 /** Three seats and two understandable presets; settings apply to the next game. */
 import type { ArenaController, ArenaSnapshot } from "./controller";
@@ -73,6 +74,7 @@ interface SetupProps {
   controller: ArenaController;
 }
 export function SetupControls({ players, change, snapshot, controller }: SetupProps) {
+  const plan = useRolePlan(players, change);
   const needsModel =
     players.some((kind) => !isConfigured(snapshot.status, kind));
   let help = "选手设置仅用于下一局。";
@@ -96,11 +98,12 @@ export function SetupControls({ players, change, snapshot, controller }: SetupPr
         <button onClick={() => change([...ALL_DEEPSEEK])}>全 DeepSeek</button>
       </div>
       <Seats players={players} change={change} snapshot={snapshot} />
+      <RoleSettings plan={plan} />
       <HappyDock><button
         className="arena-start happy-start"
-        disabled={!canStart(snapshot, players)}
+        disabled={!canStart(snapshot, players) || !plan.valid}
         onClick={() => {
-          void controller.create(players);
+          void controller.create(players, plan.roles);
         }}
       >
         {startLabel}

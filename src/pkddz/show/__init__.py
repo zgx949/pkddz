@@ -46,7 +46,11 @@ __all__ = [
 
 
 from pkddz.show.showmatch import compile_showmatch_timeline
-from pkddz.show.showmatch_models import ShowmatchCompileInput, ShowmatchTimeline
+from pkddz.show.showmatch_models import (
+    PlaySegment,
+    ShowmatchCompileInput,
+    ShowmatchTimeline,
+)
 from pkddz.show.showmatch_projection import to_physical_clip
 
 __all__ += [
@@ -55,3 +59,5 @@ __all__ += [
     "compile_showmatch_timeline",
     "to_physical_clip",
 ]
+
+__all__ += ["PlaySegment"]

@@ -7,8 +7,8 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from pkddz.agents import personas
 from pkddz.engine import (
+    Seat,
     bid_events,
     bid_observation,
     bid_reducer,
@@ -18,6 +18,9 @@ from pkddz.engine import (
 )
 from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.media_registry import MediaRegistry
+from pkddz.server.seat_roles import role_presentations
+from pkddz.server.seat_roles_service import drama_names
+from pkddz.server.seat_roles_store import read_snapshot
 from pkddz.server.showmatch_config import ShowmatchConfig
 from pkddz.server.showmatch_history import read_facts, read_play_calls
 from pkddz.server.showmatch_models import (
@@ -26,6 +29,8 @@ from pkddz.server.showmatch_models import (
     ShowmatchLive,
 )
 from pkddz.show import (
+    PlaySegment,
+    SeatPresentation,
     ShowmatchCompileInput,
     ShowmatchTimeline,
     compile_showmatch_timeline,
@@ -115,8 +120,12 @@ class ShowmatchSource:
                 facts,
                 collector,
                 seat_voices=self.resources.seat_voices,
+                seat_presentations=self._presentations(state),
                 best_effort_tts=True,
             )
+            roles = read_snapshot(self.resources.database, state.header.game_id)
+            if roles is not None and roles.customized:
+                timeline = _revision(timeline, roles.revision())
             if self.resources.media is not None:
                 self.resources.media.register_all(collector.audios)
             view, thinking = _play_projection(facts, state, status)
@@ -148,7 +157,7 @@ class ShowmatchSource:
                     "journal_seq": facts.journal.records[-1].seq,
                     "engine_seq": engine_seq,
                 },
-                "roster": state.header.roster,
+                "roster": _display_roster(state, self._presentations(state)),
                 "landlord_physical_seat": state.landlord_physical_seat,
                 "engine_to_physical": state.engine_to_physical,
                 "bid_view": _bid_view(state),
@@ -165,13 +174,36 @@ class ShowmatchSource:
                 "budget_limit_enabled": ledger.limit_enabled,
                 "thinking_physical_seat": snapshot.thinking,
                 "error": snapshot.error,
-                "drama_cues": showmatch_drama_cues(
-                    facts.events,
-                    snapshot.timeline,
-                    tuple(profile.name for profile in personas.PERSONAS),
-                ),
+                "role_labels": _labels(self.resources.database, state.header.game_id),
+                "drama_cues": self._drama(facts, state, snapshot),
             }
         )
+
+    def _drama(
+        self,
+        facts: ShowmatchCompileInput,
+        state: bid_state.BidState,
+        snapshot: CompiledSnapshot,
+    ) -> object:
+        return showmatch_drama_cues(
+            facts.events,
+            snapshot.timeline,
+            drama_names(read_snapshot(self.resources.database, state.header.game_id)),
+        )
+
+    def _presentations(self, state: bid_state.BidState) -> tuple[SeatPresentation, ...]:
+        snapshot = read_snapshot(self.resources.database, state.header.game_id)
+        seats = tuple(
+            SeatPresentation(
+                seat=Seat(index),
+                agent_id=seat.participant_id,
+                display_name=seat.display_name,
+                character="local",
+                voice=(self.resources.seat_voices or {}).get(index, ""),
+            )
+            for index, seat in enumerate(state.header.roster)
+        )
+        return role_presentations(snapshot, seats)
 
     async def archive(self, game_id: str) -> ShowmatchArchive:
         """调用方必须已通过原裁判认证；不将私有Header放入普通live。"""
@@ -244,3 +276,34 @@ def _play_projection(
     ):
         thinking = state.engine_to_physical[int(actual.next_seat)]
     return view, thinking
+
+
+def _display_roster(
+    state: bid_state.BidState, seats: tuple[SeatPresentation, ...]
+) -> tuple[bid_events.RosterSeat, ...]:
+    return tuple(
+        seat.model_copy(update={"display_name": seats[index].display_name})
+        for index, seat in enumerate(state.header.roster)
+    )
+
+
+def _labels(database: Path, game_id: str) -> object:
+    snapshot = read_snapshot(database, game_id)
+    if snapshot is not None:
+        return snapshot.labels()
+    return None
+
+
+def _revision(timeline: ShowmatchTimeline, revision: int) -> ShowmatchTimeline:
+    segments = tuple(
+        _segment_revision(segment, revision) for segment in timeline.segments
+    )
+    return timeline.model_copy(update={"rev": revision, "segments": segments})
+
+
+def _segment_revision(segment: object, revision: int) -> object:
+    if isinstance(segment, PlaySegment):
+        return segment.model_copy(
+            update={"timeline": segment.timeline.model_copy(update={"rev": revision})}
+        )
+    return segment

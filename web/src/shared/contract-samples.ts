@@ -3645,6 +3645,7 @@ export const showmatch_live = {
   "phase": "play",
   "play_view": null,
   "reserved_usd": "0",
+  "role_labels": null,
   "roster": [
     {
       "actor_kind": "bot",
@@ -4319,3 +4320,61 @@ export const showmatch_empty_service = {
   "active": null,
   "enabled": true
 } satisfies ShowmatchServiceStatus;
+
+export const roleOptions = {
+  "defaults": [
+    {
+      "custom_style": "",
+      "display_name": "团团",
+      "persona_id": "pepper",
+      "voice_profile": "playful"
+    },
+    {
+      "custom_style": "",
+      "display_name": "阿姐",
+      "persona_id": "tvb",
+      "voice_profile": "tvb"
+    },
+    {
+      "custom_style": "",
+      "display_name": "川妹儿",
+      "persona_id": "sichuan",
+      "voice_profile": "sichuan"
+    }
+  ],
+  "format": "pkddz-role-options/v1",
+  "max_name_length": 16,
+  "max_style_length": 240,
+  "presets": [
+    {
+      "id": "pepper",
+      "label": "暴躁炸毛小辣椒"
+    },
+    {
+      "id": "tvb",
+      "label": "毒舌暴脾气港风大姐头"
+    },
+    {
+      "id": "sichuan",
+      "label": "泼辣火爆川渝辣妹"
+    },
+    {
+      "id": "neutral",
+      "label": "冷静中性牌友"
+    }
+  ],
+  "voices": [
+    {
+      "id": "playful",
+      "label": "俏皮女声 3.0"
+    },
+    {
+      "id": "tvb",
+      "label": "TVB女声 3.0"
+    },
+    {
+      "id": "sichuan",
+      "label": "安逸川妹 3.0"
+    }
+  ]
+} satisfies import("./types").ShowmatchRoleOptions;

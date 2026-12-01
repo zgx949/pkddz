@@ -23,18 +23,20 @@ from pkddz.agents import (
     bid_schema,
     bid_tools,
     export_openai_tools,
-    personas,
     prompts,
     sdk,
 )
 from pkddz.core import RulesConfig
 from pkddz.engine import Seat, build_observation
 from pkddz.server.arena_config import read_credential
-from pkddz.server.arena_provider import BotProvider, BudgetedProvider
+from pkddz.server.arena_provider import BudgetedProvider
 from pkddz.server.arena_session import ArenaSession
 from pkddz.server.gateway_config import GATEWAY_KINDS, PROTOCOLS, gateway_params
 from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
 from pkddz.server.runtime_registry import GameRuntime
+from pkddz.server.seat_roles_bot import BotProvider
+from pkddz.server.seat_roles_service import performance, prompt
+from pkddz.server.seat_roles_store import read_snapshot
 from pkddz.server.showmatch_audit import BidAuditSink, PlayAuditSink
 from pkddz.server.showmatch_runtime import ShowmatchGame
 from pkddz.store import JsonObject
@@ -144,7 +146,12 @@ class ShowmatchProviders:
             self.params(roster.provider),
             self.tools(roster.provider, "bid-v1"),
             bid_prompts.bid_initial_messages(
-                boundary.observation(), persona_seat=self.persona_seat(seat)
+                boundary.observation(),
+                persona_seat=self.persona_seat(seat),
+                role=performance(
+                    read_snapshot(self.arena.registry.database.path, game.game_id), seat
+                ),
+                names=game.banter.names,
             ),
             SubmissionBinding("submit_bid", "decision_id"),
             public_context=lambda: self.bid_context(game),
@@ -168,14 +175,17 @@ class ShowmatchProviders:
         if roster.model_id is not None:
             model_id = roster.model_id
         identity = AgentIdentity(game.game_id, seat, roster.participant_id, model_id)
-        rules = RulesConfig(
-            **runtime.engine.state.created.payload.rules_config.model_dump()
-        )
+        rules = play_rules(runtime)
         price: TokenPrice | Unpriced = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
         provider: Provider = BotProvider(
             roster.provider,
             rules,
             self.persona_seat(state.engine_to_physical[int(seat)]),
+            role=performance(
+                read_snapshot(runtime.database.path, game.game_id),
+                state.engine_to_physical[int(seat)],
+                custom_only=True,
+            ),
         )
         if roster.actor_kind == "model":
             price = self.price(roster.provider)
@@ -257,7 +267,10 @@ class ShowmatchProviders:
         ]
         content = (
             rendered.system
-            + personas.persona_prompt(self.play_persona_seat(runtime, seat))
+            + prompt(
+                read_snapshot(runtime.database.path, runtime.engine.game_id),
+                self.play_persona_seat(runtime, seat),
+            )
             + "\\n公开竞叫历史："
             + json.dumps(public, ensure_ascii=False)
         )
@@ -346,3 +359,8 @@ class ShowmatchProviders:
     async def _close_owned(self) -> None:
         for cleanup in self.cleanups:
             await cleanup.aclose()
+
+
+def play_rules(runtime: GameRuntime) -> RulesConfig:
+    """Read the unchanged canonical rules; role choices never enter this conversion."""
+    return RulesConfig(**runtime.engine.state.created.payload.rules_config.model_dump())

@@ -8,6 +8,7 @@ export interface ShowmatchAudioFrame {
   playing: boolean;
   rate: number;
   seekId: number;
+  voiceProfiles?: readonly string[];
 }
 export class BidAudio {
   private frame: ShowmatchAudioFrame | null = null;
@@ -34,7 +35,7 @@ export class BidAudio {
     if (reset || !enabled || !frame.playing) this.voices?.clear();
     this.frame = frame; this.observed = this.now();
     if (!reset && enabled && frame.playing)
-      bidCues(previous.state, frame.state).forEach((cue) => this.voices?.play(cue));
+      bidCues(previous.state, frame.state).forEach((cue) => this.voices?.play(cue, frame.voiceProfiles));
   }
   dispose(): void { this.voices?.dispose(); this.voices = null; this.frame = null; }
 }

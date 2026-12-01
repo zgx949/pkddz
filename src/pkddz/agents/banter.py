@@ -61,13 +61,17 @@ class PublicTaunt:
     text: str
 
 
-def public_taunt(seat: int, action: str, text: str = "") -> PublicTaunt:
+def public_taunt(
+    seat: int, action: str, text: str = "", *, name: str | None = None
+) -> PublicTaunt:
     """Trusted callers supply only accepted public action labels and spoken text."""
     if type(seat) is not int or seat not in range(len(PERSONAS)):
         raise ValueError("Invalid physical seat")
+    if name is None:
+        name = PERSONAS[seat].name
     return PublicTaunt(
         seat,
-        PERSONAS[seat].name,
+        name,
         ACTION_LABELS.get(action, "出牌"),
         clean_public_text(text),
     )

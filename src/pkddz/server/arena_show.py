@@ -1,13 +1,19 @@
 """Arena 持久席位事实到演出资源；历史读取不依赖运行时或费用账本。"""
 
-from collections.abc import Mapping
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Protocol
 
 from pydantic import JsonValue
 
-from pkddz.agents import personas
 from pkddz.engine import GameState, Seat
-from pkddz.server.arena_config import CachedSpeech
+from pkddz.server.arena_config import ArenaConfig, CachedSpeech, Players
+from pkddz.server.runtime_registry import RuntimeRegistry
+from pkddz.server.seat_roles import Roles, RoleSnapshot, legacy_names, resolve_snapshot
+from pkddz.server.seat_roles_service import apply_snapshot, drama_names
+from pkddz.server.seat_roles_store import write_snapshot
 from pkddz.show import SeatPresentation, Timeline, drama_cues
 from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
@@ -22,9 +28,11 @@ _LABELS = {
 }
 
 
-def arena_drama(state: GameState, timeline: JsonObject) -> list[JsonValue]:
+def arena_drama(
+    state: GameState, timeline: JsonObject, roles: RoleSnapshot | None = None
+) -> list[JsonValue]:
     """Only the spectator live envelope receives performance text."""
-    names = tuple(profile.name for profile in personas.PERSONAS)
+    names = drama_names(roles)
     cues = drama_cues(state.events, Timeline.model_validate(timeline), names)
     return [cue.model_dump(mode="json") for cue in cues]
 
@@ -87,3 +95,57 @@ class TimelineSpeech:
         if arena_presentations(created.game_id, created.payload.seat_map) is not None:
             return self.arena
         return self.manifest
+
+
+def arena_state_presentations(
+    state: GameState, voices: Mapping[int, str] | None
+) -> tuple[SeatPresentation, ...]:
+    """Validate the persisted classic identity before applying any role sidecar."""
+    seats = arena_presentations(
+        state.created.game_id, state.created.payload.seat_map, voices
+    )
+    if seats is None:
+        raise ValueError("Invalid Arena seat identity")
+    return seats
+
+
+def persist_arena_roles(
+    session: RoleAdmission, game_id: str, players: Players, roles: Roles | None
+) -> None:
+    """Resolve and publish under the existing admission lock before launch."""
+    snapshot = resolve_snapshot(
+        game_id,
+        roles,
+        legacy_names(players),
+        voices=getattr(session, "seat_voices", None),
+        enabled=session.config.personas_enabled,
+    )
+    write_snapshot(session.registry.database.path, snapshot)
+
+
+class RoleAdmission(Protocol):
+    """Minimal trusted role inputs; no controller, budget mutation or credentials."""
+
+    registry: RuntimeRegistry
+
+    @property
+    def config(self) -> ArenaConfig:
+        """The owner keeps the existing trusted performance opt-out."""
+        ...
+
+
+class ArenaPresentations:
+    """Shared classic display projection; source compilation uses the unpatched base."""
+
+    registry: RuntimeRegistry
+    seat_voices: Mapping[int, str] | None
+
+    def _base_presentations(self, state: GameState) -> Sequence[SeatPresentation]:
+        """输出可公开展示的真实席位类型；绝不把 Bot 标成模型。"""
+        return arena_state_presentations(state, getattr(self, "seat_voices", None))
+
+    def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
+        """Read persistent display resources without changing true agent identities."""
+        return apply_snapshot(
+            self.registry.database.path, state, self._base_presentations(state)
+        )

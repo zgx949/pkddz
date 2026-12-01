@@ -22,7 +22,8 @@ export function ShowmatchStageView({ search, api }: {
     { connected: !snapshot.error && snapshot.live?.status !== "paused" });
   const audio = useShowmatchAudio(view,
     showmatchAudioAllowed(!snapshot.error && !!snapshot.live && !snapshot.live.error,
-      snapshot.live?.status, view));
+      snapshot.live?.status, view),
+    { voiceProfiles: snapshot.live?.role_labels?.map((role) => role.voice_profile) });
   useEffect(() => { reader.start(); return reader.stop; }, [reader]);
   let note = "正在获取叫抢画面";
   if (!game) note = "未指定有效对局，请从叫抢首页打开本局大屏";

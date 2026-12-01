@@ -9,6 +9,7 @@ from pkddz.server.referee_models import InsertPause, Overrides, RefereeError
 from pkddz.server.referee_timeline import RefereeTimeline
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_registry import RuntimeRegistry
+from pkddz.server.seat_roles_store import read_snapshot
 
 
 class DealingSession(Protocol):
@@ -72,10 +73,14 @@ async def _save_pause(
     duration_ms: int,
     registry: RuntimeRegistry,
 ) -> GameState:
+    roles = read_snapshot(registry.database.path, game_id)
+    revision = 1
+    if roles is not None:
+        revision = roles.revision()
     await timeline.save(
         game_id,
         Overrides(
-            base_rev=1,
+            base_rev=revision,
             edits=(
                 InsertPause(
                     op="insert_pause", event_seq=1, after=True, duration_ms=duration_ms

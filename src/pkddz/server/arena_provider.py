@@ -13,27 +13,20 @@ from pkddz.agents import (
     AuditConfig,
     BaseAgent,
     ModelSettings,
-    Observation,
     PlayerBoundary,
     Provider,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
     TokenPrice,
-    ToolInvocation,
     Unpriced,
     Usage,
-    banter,
-    bot_banter,
     export_openai_tools,
-    greedy_bot,
-    personas,
     prompts,
     provider_deadline_expired,
-    random_bot,
     sdk,
 )
-from pkddz.core import RulesConfig, classify, legal_moves, parse
+from pkddz.core import RulesConfig
 from pkddz.engine import Seat, build_observation
 from pkddz.server.arena_config import ArenaConfig, Players
 from pkddz.server.arena_cost import ArenaBudgetError, ArenaLedger
@@ -41,6 +34,9 @@ from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS, PROTOCOLS, gatewa
 from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
 from pkddz.server.public_banter import PublicBanter
 from pkddz.server.runtime_registry import GameRuntime
+from pkddz.server.seat_roles_bot import BotProvider
+from pkddz.server.seat_roles_service import performance, prompt
+from pkddz.server.seat_roles_store import read_snapshot
 from pkddz.store import JsonObject
 
 _JSON = TypeAdapter(JsonObject)
@@ -72,50 +68,6 @@ class _OwnedCleanup:
             self.retry_inner = self.close_inner is not None
             raise
         self.complete = True
-
-
-class BotProvider:
-    """只消费本玩家公开 Observation；不接收 runtime、引擎或全知状态。"""
-
-    def __init__(
-        self, kind: str, rules: RulesConfig, persona_seat: int | None = None
-    ) -> None:
-        """策略及公开规则由可信本地装配指定。"""
-        self.kind = kind
-        self.rules = rules
-        self.persona_seat = persona_seat
-
-    async def complete(self, request: ProviderRequest) -> ProviderResponse:
-        """返回原生 submit_action 工具调用，由原 BaseAgent/窄桥执行及审计。"""
-        await asyncio.sleep(0)
-        observation = _observation(request)
-        previous = None
-        if not observation.must_lead and observation.last_move is not None:
-            previous = classify(parse(observation.last_move.text), self.rules)
-        moves = tuple(legal_moves(parse(observation.my_hand), previous, self.rules))
-        decision = greedy_bot(moves)
-        if self.kind == "random_bot":
-            decision = random_bot(moves)
-        return ProviderResponse(
-            calls=(
-                ToolInvocation(
-                    request.attempt_id,
-                    "submit_action",
-                    {
-                        "cards": decision.text,
-                        "taunt": None,
-                        **bot_banter.bot_drama(
-                            classify(parse(decision.text), self.rules),
-                            observation,
-                            self.persona_seat,
-                            banter.request_taunts(request.messages),
-                        ),
-                    },
-                ),
-            ),
-            usage=Usage(0, 0),
-            raw={"provider": self.kind},
-        )
 
 
 class BudgetedProvider:
@@ -268,7 +220,15 @@ class ConfiguredProviders:
             **runtime.engine.state.created.payload.rules_config.model_dump()
         )
         price: TokenPrice | Unpriced = TokenPrice(Decimal(0), Decimal(0), Decimal(0))
-        provider: Provider = BotProvider(kind, rules, self.persona_seat(int(seat)))
+        snapshot = read_snapshot(runtime.database.path, game_id)
+        if snapshot is not None:
+            self.banter[game_id].names = snapshot.names()
+        provider: Provider = BotProvider(
+            kind,
+            rules,
+            self.persona_seat(int(seat)),
+            role=performance(snapshot, int(seat), custom_only=True),
+        )
         if kind == "deepseek":
             price = _price(self.config)
             provider = self._deepseek(identity, price)
@@ -339,7 +299,10 @@ class ConfiguredProviders:
                 {
                     "role": "system",
                     "content": rendered.system
-                    + personas.persona_prompt(self.persona_seat(int(seat))),
+                    + prompt(
+                        read_snapshot(runtime.database.path, runtime.engine.game_id),
+                        self.persona_seat(int(seat)),
+                    ),
                 },
             ),
             public_context=lambda: self.public_context(runtime),
@@ -378,15 +341,6 @@ class ConfiguredProviders:
 
 def _cleanup_failed(task: asyncio.Task[None]) -> bool:
     return task.done() and (task.cancelled() or task.exception() is not None)
-
-
-def _observation(request: ProviderRequest) -> Observation:
-    for message in reversed(request.messages):
-        if "observation" in message:
-            return Observation.model_validate(
-                _JSON.validate_python(message["observation"])
-            )
-    raise ValueError("Arena bot requires public observation")
 
 
 def _price(config: ArenaConfig) -> TokenPrice:

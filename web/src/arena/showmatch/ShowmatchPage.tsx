@@ -26,7 +26,8 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
     { createdGame: controller.createdGameId,
       connected: connected && snapshot.live?.status !== "paused" });
   const audio = useShowmatchAudio(view,
-    showmatchAudioAllowed(connected, snapshot.live?.status, view));
+    showmatchAudioAllowed(connected, snapshot.live?.status, view),
+    { voiceProfiles: snapshot.live?.role_labels?.map((role) => role.voice_profile) });
   const state = view.state;
   const play = state?.kind === "play" ? state : null;
   const bid = state?.kind === "bid" ? state : null;

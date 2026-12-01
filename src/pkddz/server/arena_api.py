@@ -15,12 +15,16 @@ from pkddz.server.arena_session import ArenaSession
 from pkddz.server.local_api import LocalApiBoundary, read_document
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.roster_admission import _SpendingUnavailableError
+from pkddz.server.seat_roles import Roles, public_options
 from pkddz.store import JsonObject
 
 
-class _Create(BaseModel):
+class ArenaCreate(BaseModel):
+    """Strict classic creation, with optional physical-seat performance choices."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
     players: Players = DEFAULT_PLAYERS
+    roles: Roles | None = None
     seed: StrictInt | None = None
     cost_cap_usd: StrictStr | None = None
 
@@ -41,10 +45,14 @@ class ArenaApi:
         """返回公开状态，绝不返回 key、原始 SDK 错误或配置路径。"""
         return JSONResponse(self.session.status())
 
+    async def role_options(self) -> JSONResponse:
+        """Expose only the approved local performance catalog."""
+        return JSONResponse(public_options())
+
     async def create(self, request: Request) -> JSONResponse:
         """客户端可降低单局 cap，不能改变模型、价格、总预算或资源路径。"""
         try:
-            body = _Create.model_validate(await _document(request))
+            body = ArenaCreate.model_validate(await _document(request))
             cap = self.session.config.game_cap_usd
             if body.cost_cap_usd is not None:
                 cap = Decimal(body.cost_cap_usd)
@@ -61,7 +69,9 @@ class ArenaApi:
         if seed is None:
             seed = secrets.randbits(64)
         try:
-            result = await self.session.create(body.players, seed, cap)
+            result = await self.session.create(
+                body.players, seed, cap, roles=body.roles
+            )
         except _SpendingUnavailableError:
             return JSONResponse(
                 {"detail": "Arena spending unavailable"}, status_code=503
@@ -110,6 +120,7 @@ def create_arena_router(session: ArenaSession, port: int) -> APIRouter:
     """创建实例隔离的 Arena 路由；普通 serve 不调用此工厂。"""
     api = ArenaApi(session, port)
     router = APIRouter(prefix="/api/arena", dependencies=[Depends(api.guard)])
+    router.add_api_route("/role-options", api.role_options, methods=["GET"])
     router.add_api_route("/status", api.status, methods=["GET"])
     router.add_api_route("/games", api.create, methods=["POST"])
     router.add_api_route("/reconcile", api.reconcile, methods=["POST"])

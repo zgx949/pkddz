@@ -1,3 +1,4 @@
+import { RoleSettings, useRolePlan } from "../RoleSettings";
 import { HappyDock } from "../happy/HappyLayout";
 /** Manual creation and service controls; no bid-action submission capability. */
 import { useState } from "react";
@@ -27,6 +28,9 @@ export function ShowmatchControls({ snapshot, controller, players: selected, cha
     "greedy_bot", "greedy_bot", "random_bot",
   ]);
   const players = selected ?? localPlayers;
+  const plan = useRolePlan(players, (next) => {
+    if (change) change(next); else setLocalPlayers(next);
+  });
   function setPlayers(update: (previous: ShowmatchPlayers) => ShowmatchPlayers) {
     const next = update(players);
     if (change) change(next); else setLocalPlayers(next);
@@ -45,8 +49,9 @@ export function ShowmatchControls({ snapshot, controller, players: selected, cha
           {label}</option>)}
       </select>
     </label>)}
-    <HappyDock><button className="happy-start" disabled={!canCreate(snapshot, players)}
-      onClick={() => void controller.create({ mode_id: "happy-call-rob/v1", players })}>
+    <RoleSettings plan={plan} />
+    <HappyDock><button className="happy-start" disabled={!canCreate(snapshot, players) || !plan.valid}
+      onClick={() => void controller.create({ mode_id: "happy-call-rob/v1", players, roles: plan.roles })}>
       开始新一局</button>
     <ServiceButtons snapshot={snapshot} controller={controller} />
     </HappyDock>

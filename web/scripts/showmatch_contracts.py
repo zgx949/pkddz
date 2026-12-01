@@ -9,6 +9,8 @@ from pkddz.server.showmatch_models import (
     ShowmatchLive,
     ShowmatchStatus,
 )
+from pkddz.server.arena_api import ArenaCreate
+from pkddz.server.seat_roles import RoleOptions
 from pkddz.show import ShowmatchTimeline, Timeline
 from pkddz.show.showmatch_models import PlaySegment
 
@@ -18,4 +20,7 @@ def showmatch_contracts() -> dict[str, object]:
     if get_type_hints(PlaySegment)["timeline"] is not Timeline:
         raise ValueError("Showmatch play timeline no longer binds the legacy Timeline")
     roots = (ShowmatchTimeline, ShowmatchLive, ShowmatchStatus, ShowmatchCreate)
-    return {root.__name__: TypeAdapter(root).json_schema() for root in roots}
+    result = {root.__name__: TypeAdapter(root).json_schema() for root in roots}
+    result["ArenaCreate"] = TypeAdapter(ArenaCreate).json_schema()
+    result["ShowmatchRoleOptions"] = TypeAdapter(RoleOptions).json_schema()
+    return result

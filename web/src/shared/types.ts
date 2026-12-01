@@ -9,8 +9,10 @@ export type WireContracts =
   | OverlayPayload
   | OverrideFile
   | WsMessage
+  | ArenaCreate
   | ShowmatchCreate
   | ShowmatchLive
+  | ShowmatchRoleOptions
   | ShowmatchStatus
   | ShowmatchTimeline
   | ShowmatchServiceStatus;
@@ -226,6 +228,22 @@ export type ShowmatchPlayers = [
 ];
 export type ShowmatchSeatKind =
   "deepseek" | "openai" | "claude" | "gemini" | "greedy_bot" | "random_bot";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchRoles = [ShowmatchSeatRole, ShowmatchSeatRole, ShowmatchSeatRole];
+export type ShowmatchPersonaId = "pepper" | "tvb" | "sichuan" | "neutral" | "custom";
+export type ShowmatchVoiceProfile = "playful" | "tvb" | "sichuan";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type ShowmatchPlayers1 = [
+  ShowmatchSeatKind,
+  ShowmatchSeatKind,
+  ShowmatchSeatKind,
+];
 export type ShowmatchPhysicalSeat = 0 | 1 | 2;
 export type ShowmatchNatural = number;
 export type ShowmatchAction = "call" | "no_call" | "rob" | "no_rob";
@@ -774,12 +792,31 @@ export interface EventMessage {
   type: "event";
 }
 /**
+ * Strict classic creation, with optional physical-seat performance choices.
+ */
+export interface ArenaCreate {
+  cost_cap_usd?: string | null;
+  players?: ShowmatchPlayers;
+  roles?: ShowmatchRoles | null;
+  seed?: number | null;
+}
+/**
+ * An array position identifies the physical seat, never a rotating role.
+ */
+export interface ShowmatchSeatRole {
+  custom_style?: string;
+  display_name: string;
+  persona_id: ShowmatchPersonaId;
+  voice_profile: ShowmatchVoiceProfile;
+}
+/**
  * 仅三种已批准 AI/Bot，客户端只能降低 cap。
  */
 export interface ShowmatchCreate {
   cost_cap_usd?: string | null;
   mode_id: "happy-call-rob/v1";
-  players?: ShowmatchPlayers;
+  players?: ShowmatchPlayers1;
+  roles?: ShowmatchRoles | null;
 }
 /**
  * 公开观战封套；不含 Header、seed 或任何 SDK 审计。
@@ -802,6 +839,7 @@ export interface ShowmatchLive {
   phase: "bid" | "play" | "ended";
   play_view: ShowmatchJsonObject | null;
   reserved_usd: ShowmatchAmount;
+  role_labels?: [ShowmatchRoleLabel, ShowmatchRoleLabel, ShowmatchRoleLabel] | null;
   roster: ShowmatchRoster;
   spending_blocked: boolean;
   spent_usd: ShowmatchAmount | null;
@@ -869,6 +907,13 @@ export interface ShowmatchDramaCue {
 }
 export interface ShowmatchJsonObject {
   [k: string]: JsonValue;
+}
+/**
+ * Only public names and voice selection leave the private snapshot.
+ */
+export interface ShowmatchRoleLabel {
+  display_name: string;
+  voice_profile: ShowmatchVoiceProfile;
 }
 /**
  * 物理席身份；human 仅保留枚举，无签发或真人活体链路。
@@ -988,6 +1033,24 @@ export interface ShowmatchPlaySegment {
   kind: "play";
   start_ms: ShowmatchNatural;
   timeline: Timeline;
+}
+/**
+ * Public capabilities are mechanically exported alongside the create model.
+ */
+export interface ShowmatchRoleOptions {
+  defaults: ShowmatchRoles;
+  format: "pkddz-role-options/v1";
+  max_name_length?: number;
+  max_style_length?: number;
+  presets: ShowmatchRoleOption[];
+  voices: ShowmatchRoleOption[];
+}
+/**
+ * One approved static option, without provider discovery.
+ */
+export interface ShowmatchRoleOption {
+  id: string;
+  label: string;
 }
 /**
  * 一局的最小控制回执；没有活局时服务封套 active=null。

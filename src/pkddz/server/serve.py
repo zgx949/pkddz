@@ -48,6 +48,7 @@ from pkddz.server.referee_models import (
 from pkddz.server.runtime_control import RuntimeController, StopWait
 from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
+from pkddz.server.seat_roles_service import apply_snapshot
 from pkddz.server.serve_args import arguments as _arguments
 from pkddz.server.serve_args import token as _token
 from pkddz.server.serve_config import ServeManifest, load_manifest, validate_resources
@@ -182,7 +183,7 @@ class ServeBundle:
         speech = self._speech()
         source = ShowTimelineSource(
             self.manifest.database,
-            self.presentations,
+            self._base_presentations,
             speech.select,
             media,
         )
@@ -260,7 +261,7 @@ class ServeBundle:
             return config.journal_dir
         return None
 
-    def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
+    def _base_presentations(self, state: GameState) -> Sequence[SeatPresentation]:
         """从可信清单或持久动态席位事实选择展示字段，不读取模型秘密。"""
         if self.showmatch is not None:
             seats = self.showmatch.presentations(state)
@@ -276,6 +277,12 @@ class ServeBundle:
                 for item in seats
             )
         return seats
+
+    def presentations(self, state: GameState) -> Sequence[SeatPresentation]:
+        """Use the same persisted roles for director metadata and spectator sources."""
+        return apply_snapshot(
+            self.manifest.database, state, self._base_presentations(state)
+        )
 
     def snapshot(self, state: GameState) -> RefereeSnapshot:
         """只查公开 active_budget；历史只读不会创建运行时或消耗预算。"""

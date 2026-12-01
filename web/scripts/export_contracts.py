@@ -11,6 +11,7 @@ from pydantic import JsonValue, TypeAdapter
 from showmatch_contracts import showmatch_contracts
 from showmatch_samples import showmatch_samples
 
+from pkddz.server.seat_roles import public_options
 from pkddz.engine import Event, build_referee_view
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,7 @@ def export_contracts() -> dict[str, object]:
         "overlay_examples": _overlay_examples(),
         "showmatch": showmatch_contracts(),
         "showmatch_samples": showmatch_samples(),
+        "role_options": public_options(),
     }
 
 

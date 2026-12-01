@@ -133,7 +133,8 @@ const fixtures =
   `export const overlayExamples = ${JSON.stringify(exported.overlay_examples, null, 2)} satisfies Timeline[];\n`;
 const files = new Map([
   ["types.ts", types],
-  ["contract-samples.ts", fixtures + showmatchFixtures(exported.showmatch_samples)],
+  ["contract-samples.ts", fixtures + showmatchFixtures(exported.showmatch_samples)
+    + `\nexport const roleOptions = ${JSON.stringify(exported.role_options, null, 2)} satisfies import("./types").ShowmatchRoleOptions;\n`],
   ["contracts.schema.json", JSON.stringify(combined, null, 2) + "\n"],
 ]);
 if (!isCheck) await mkdir(outputDir, { recursive: true });

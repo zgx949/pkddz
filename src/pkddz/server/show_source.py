@@ -12,6 +12,8 @@ from pkddz.server.media_registry import MediaRegistry
 from pkddz.server.referee_files import require_id
 from pkddz.server.referee_models import Overrides, RefereeError
 from pkddz.server.referee_store import _require_database
+from pkddz.server.seat_roles_service import apply_snapshot
+from pkddz.server.seat_roles_store import read_snapshot
 from pkddz.show import Overrides as ShowOverrides
 from pkddz.show import SeatPresentation, Timeline, apply_overrides, compile_timeline
 from pkddz.store import JsonObject, StoreError, read_events, read_game
@@ -69,6 +71,13 @@ class ShowTimelineSource:
         self._media_registry = media_registry
         self._best_effort_tts = best_effort_tts
 
+    def identity(self, game_id: str) -> str:
+        """Include the complete immutable role configuration in source cache keys."""
+        snapshot = read_snapshot(self._database, game_id)
+        if snapshot is not None:
+            return snapshot.identity
+        return "legacy"
+
     async def read(self, game_id: str, overrides: Overrides | None) -> JsonObject:
         """读取单事务快照并关闭连接，再公开 fold/完整重编译和登记。"""
         require_id(game_id)
@@ -77,12 +86,17 @@ class ShowTimelineSource:
             raw = _snapshot(self._database, game_id)
             events = _EVENTS.validate_python(raw)
             state = fold(events)
-            seats = _SEATS.validate_python(self._seats(state))
+            seats = _SEATS.validate_python(
+                apply_snapshot(self._database, state, self._seats(state))
+            )
             provider = self._tts
             if callable(provider):
                 provider = provider(state)
             collector = _CollectingTTSProvider(provider)
             timeline = await self._compile(events, seats, collector, overrides)
+            snapshot = read_snapshot(self._database, game_id)
+            if overrides is None and snapshot is not None:
+                timeline = timeline.model_copy(update={"rev": snapshot.revision()})
             result = timeline.model_dump(mode="json")
             if self._media_registry is not None:
                 self._media_registry.register_all(collector.audios)

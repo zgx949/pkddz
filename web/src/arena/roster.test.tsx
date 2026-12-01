@@ -1,3 +1,4 @@
+import { defaultRoles } from "./role-plan";
 /** The selectors use only configured types; fixtures never contact an upstream. */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -30,7 +31,7 @@ it("creates classic independent Codex/Claude/Gemini seats only with explicit bud
     fireEvent.change(screen.getByRole("combobox", { name: ["地主选手", "农民甲选手", "农民乙选手"][index] }), { target: { value } });
   });
   fireEvent.click(screen.getByRole("button", { name: /开始新一局/ })); await ready();
-  expect(service.create).toHaveBeenCalledExactlyOnceWith(["openai", "claude", "gemini"], expect.any(AbortSignal));
+  expect(service.create).toHaveBeenCalledExactlyOnceWith(["openai", "claude", "gemini"], expect.any(AbortSignal), defaultRoles());
 });
 
 it("disables unconfigured gateway options and explains strict unknown pricing", async () => {
@@ -53,7 +54,7 @@ it("creates the same independent roster in happy-call-rob", async () => {
     fireEvent.change(screen.getByRole("combobox", { name: ["下方席", "左方席", "右方席"][index] }), { target: { value } });
   });
   fireEvent.click(screen.getByRole("button", { name: "开始新一局" })); await ready();
-  expect(service.create).toHaveBeenCalledExactlyOnceWith({ mode_id: "happy-call-rob/v1", players: ["openai", "claude", "gemini"] }, expect.any(AbortSignal));
+  expect(service.create).toHaveBeenCalledExactlyOnceWith({ mode_id: "happy-call-rob/v1", players: ["openai", "claude", "gemini"], roles: defaultRoles() }, expect.any(AbortSignal));
 });
 
 it("maps the gateway identities to the five existing portraits", () => {

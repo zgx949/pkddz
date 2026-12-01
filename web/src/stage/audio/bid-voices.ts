@@ -3,9 +3,13 @@ import type { BidActionState } from "../../timeline/showmatch-state";
 import type { AudioRuntime, DecodedAudio, SoundHandle } from "./types";
 import { audioVolume } from "./types";
 
-export function bidVoicePath(seat: number, action: string): string {
+const PROFILE_GROUP: Readonly<Record<string, number>> = { playful: 0, tvb: 1, sichuan: 2 };
+export function bidVoicePath(seat: number, action: string, profiles?: readonly string[]): string {
   const physical = Number.isInteger(seat) && seat >= 0 && seat < 3 ? seat : 0;
-  return `bid:${physical}:${action}`;
+  const profile = profiles?.[physical];
+  const group = profile === undefined ? physical : PROFILE_GROUP[profile];
+  if (group === undefined) throw new Error("Unknown bid voice profile");
+  return `bid:${group}:${action}`;
 }
 
 export class BidVoices {
@@ -24,10 +28,10 @@ export class BidVoices {
       void promise.catch(() => { if (!this.abort.signal.aborted) this.fail(); });
     });
   }
-  play(action: BidActionState): void {
+  play(action: BidActionState, profiles?: readonly string[]): void {
     const generation = this.generation;
     const loaded = this.buffers.get(bidVoicePath(action.clip.payload.physical_seat,
-      action.clip.payload.action));
+      action.clip.payload.action, profiles));
     if (!loaded) return;
     void loaded.then((data) => {
       if (generation !== this.generation || this.abort.signal.aborted) return;
