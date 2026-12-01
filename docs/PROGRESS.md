@@ -85,3 +85,4 @@
 - 事项97：项目内持久配置、前台启动/构建及停止态迁移候选6dcb91ff已获原审R1–R4定向复核与Gemini整卡终审，架构正式批准原四处逐行S603/S606进程执行豁免（无全局放宽）；既有离线72项及ruff/format/mypy门禁通过，准入main串行ff-only合入；真实迁移与8427只读验收尚未执行，实际主仓门禁、后续操作及租约归还由仓外收据记录。
 - 事项98：三席暴躁毒舌人设、公屏 recent_taunts 互怼闭环与本地 Bot 辣嘴台词已通过独立复核 Zero Blocker，并以 ff-only 合入 main；8427 未重部署。
 - 事项99：1:1 欢乐斗地主经典牌桌布局、原创 16:9 构图底图及桌面刻字/弹幕省略/名牌间距三处精修已通过独立审核与全量前端门禁（114 files / 1141 tests、typecheck、gen:types --check、diff --check），并以 ff-only 合入 main；8427 未启动，由协调者拉起交主人开测。
+- 事项100：出牌选牌拔起与飞入落区两段动画、三席视角自由切换及上帝/暗牌隐私联动已通过独立复核 Zero Blocker 与全量前端门禁（116 files / 1169 tests、typecheck、gen:types --check、临时目录构建及资产核验、diff --check），并以 ff-only 合入 main；未刷新 .local/pkddz，未重启 8427，后续部署由协调者统一协调。
