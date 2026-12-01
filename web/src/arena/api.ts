@@ -1,5 +1,5 @@
 import type { ArenaCreate, ShowmatchRoles } from "../shared/types";
-import { validRoles } from "./role-plan";
+import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "./role-plan";
 /** Same-origin Arena transport: no addresses, keys, SDKs or automatic writes. */
 import { ArenaError, decodeLive, decodeStatus, isPlayers } from "./decode";
 import type { ArenaApi, Players } from "./types";
@@ -41,6 +41,8 @@ async function httpError(response: Response, creating: boolean): Promise<never> 
   if (response.status === 409)
     throw new ArenaError("对局状态已变化，正在重新核对", 409);
   if (response.status === 503) throw new ArenaError("对局服务暂不可用", 503);
+  if (creating && response.status === 422)
+    throw new ArenaError(ROLE_CREATE_ERROR, 422, "rejected");
   if (response.status === 422)
     throw new ArenaError("预算或请求无效，请检查金额范围、总上限及已支出预留", 422);
   throw new ArenaError(`对局请求未完成（${response.status}）`, response.status);
@@ -82,8 +84,8 @@ export function createArenaApi(
   fetcher: typeof fetch = (...args) => fetch(...args),
 ): ArenaApi {
   async function create(players: Players, signal: AbortSignal, roles?: ShowmatchRoles) {
-    if (!isPlayers(players)) throw new ArenaError("请选择三席选手");
-    if (roles !== undefined && !validRoles(roles)) throw new ArenaError("角色配置无效");
+    if (!isPlayers(players)) throw new ArenaError("请选择三席选手", 422, "rejected");
+    if (roles !== undefined && !validRoles(roles)) throw new ArenaError(ROLE_INPUT_HELP, 422, "rejected");
     const input: ArenaCreate = { players };
     if (roles !== undefined) input.roles = roles;
     return decodeStatus(await request(fetcher, "/games", signal, input));

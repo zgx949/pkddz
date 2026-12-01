@@ -144,3 +144,90 @@ engine_to_physical=[2,0,1]；A/B/C 的 voice profile 为 sichuan/playful/tvb。�
 费用账本/预算/roster/local guard、PROGRESS、原 inline WAV。没有吸收或改写 101 提交。
 main 仍是上述基线；没有 checkout/合 main、push、部署或接触生产服务。
 作者候选交付待独审；不能把本报告当作独审通过或真实模型/TTS 音质验收。
+
+## UI 独审 F1/P2 定向修复追加（2026-12-01）
+
+本轮在原分支以 `a6d6caa61a52d0db1f0234fd54b969b97aad88a4` 为唯一父提交普通追加；
+原 tree 为 `e3762b59b042d231ffe039081b2c0005925455e4`。只修改四个前端生产文件、
+一个既有前端测试、新增三个前端测试及本节。后端、sidecar、Prompt、schema、生成物、
+音频素材、controller 和其它 UI 原 blob 冻结；不重跑或冒称重跑上一轮完整后端验证。
+最终 SHA/tree/parent、逐路径 diff、全部 blob 核对与 clean 收据保存在本轮仓外证据目录
+`/tmp/item102-f1-fix-a6d6caa/`，以交付 handoff 为准。
+
+已读取原 UI 审核 `/tmp/item102-ui-review-a6d6caa/review.md`、`receipt.json` 及
+`f1-trailing-newline-fill/before-create/create-rejection/after-create/after-correction` 等实际操作证据，
+并读取 `/private/tmp/item102-backend-review/review.md`。审核输入未改写；本轮开始时记录
+`original-review-hashes.txt`，结束前逐个 SHA256 校验通过。308 项后端独审结果是复用边界，
+不是本轮亲跑结果。原 F1 失败和本轮修复前失败均保留。
+
+### 修复契约与范围
+
+`role-plan.ts` 现在先对原始昵称与自定义正文检查控制字符和 Unicode code point 长度，
+再以 trim 判断是否有可见正文；校验、保存、恢复和两种建局 transport 使用同一入口，
+不再出现 trim 后合法而提交 raw 非法。LF/CR/Tab 在首、尾、内部都拒绝；控制字符、
+仅空白、原始长度超限保持服务端原规则。普通首尾空格仍保存/提交原文，由已有服务端
+规范化；没有放宽后端。旧 localStorage 非法方案整份拒绝并回到默认，不悄悄改写存储；
+明确保存新合法方案才替换它。切换 preset 清空旧自定义正文的已有行为保留。
+
+`RoleSettings.tsx` 显示具体的换行/Tab/控制字符/长度提示，保存函数也独立检查有效性。
+原生 maxlength 按 UTF-16 计数，因此输入框上限为 32/480 UTF-16 单元，实际保存和开局
+仍严格限制 16/240 Unicode code point；16 个非 BMP 字符不会被原生控件提前截短。
+
+经典 `api.ts` 只将建局收到的明确 HTTP 422 归为 rejected 并显示“角色或开局参数无效”；
+本地校验失败也明确为未提交。既有 controller 随后恢复可编辑与手动重试，无 controller 改动。
+叫抢 `showmatch/api.ts` 共用相同角色预检与建局 422 提示。网络断连、超时及未知提交的
+防重保护不变；409/activegame、非建局预算 422 及其它拒绝语义不变。现有通用“核对操作结果”
+只执行 GET，不会自动重发 POST；不将该按钮的存在误当作未知结果锁。
+
+### 本轮亲跑验证
+
+- 新增/扩展回归先在未修复生产代码上得到 12 failed / 34 passed，保留
+  `expected-red-tests.log`；定向最终为 9 files / 84 passed（`focused-corrected.log`），
+  覆盖 raw 控制字符位置、空白与 Unicode 边界、preset、旧存储、两页保存/重挂载/提交、
+  两 transport 零 POST 预检，以及经典明确 422 后改名重试和双击仅单次请求。
+- 完整前端最终 121 files / 1230 passed（`frontend-final.log`），较原候选新增 53 项；
+  其中既有 unknown/deadline、admission、budget-race、叫抢 recovery 保护仍通过。
+  中间一次 helper 误以“正在处理”仍叫“开始新一局”，另一次误要求通用 GET 核对按钮消失，
+  均修正测试断言；原失败日志保留为 `focused-first-green.log`、`focused.log`、
+  `focused-final.log`、`frontend-full.log`，没有删改失败或扩大产品改动。
+- `npm run typecheck`、`npm run gen:types -- --check`（3 生成物无变化）、
+  `npm run build` 通过，分别见 `typecheck-final.log`、`gen-final.log`、`build.log`。
+  Vite 原有大 chunk 提示和 Node 测试 localStorage 提示仍在，未当作失败。
+- `ruff check src scripts tests`、`ruff format --check src scripts tests` 通过（621 文件）；
+  code rules/layering 定向 42 passed，见 `ruff.log`、`format.log`、`rules.log`。
+  没有 Python 源改动，未重跑 mypy/完整后端。仓外只读 probe 调用冻结的 SeatRole 验证器，
+  52 项输入边界与前端期望一致（`server-readonly-parity.json`），不冒充新增后端测试。
+
+### 普通浏览器与 HTTP 实证
+
+独占 `127.0.0.1:19473` 的离线 Fake SDK/local WAV fixture，普通 Orca 浏览器 native
+fill/click，前后都用同一文本 `温柔幽默，说话简短` 加末尾 LF。修复前真实旧 build
+`index-CkQJQ36O.js` 允许保存/开局，真实服务端拒绝后显示预算/结果待核对且修改也锁定；
+证据为 `before-trailing-newline-fill.json`、`before-save.json`、`before-create-rejection.json`、
+`before-after-create.json`、`before-after-correction.json`。该时刻无活动局，调用/费用/预留均零。
+
+修复 build `index-N6yX1B1D.js` 读取旧非法保存方案时回到默认，旧 raw localStorage 保持；
+经典和叫抢普通 textarea fill 同样末尾 LF 均显示明确提示，保存和开始均禁用且不覆盖已保存值。
+普通 fill 去掉 LF、点击保存和刷新，两页都恢复合法正文，随后都实际创建成功：经典
+`arena-c6ca21009ead4601ab8aaa75283c2ddd`，叫抢
+`showmatch-069940693bc44fa68b8e38d4dfdad202`，新 sidecar 的自定义正文一致。
+对应 `after-classic-*`、`after-happy-*`、`success-sidecars.json` 保留 DOM、输入、网络与持久化证据。
+
+为额外证明已修复 UI 收到服务器 422 的恢复路径，仓外 `fault_fixture.py` 仅在第一条经典
+POST 的 ASGI 接收端加入非法 seed 字符串，交给完全冻结的真实 create validator，产生
+实际 HTTP 422；第二条不改请求。没有 mock 前端 fetch、写 React 状态或改生产服务。
+`fault-request-1.json` 同时记录原始合法角色请求、注入的 seed、真实响应；
+`retry-422-state.json` 显示明确角色/参数错误、开始按钮可用、active null、费用/调用/预留零；
+`retry-422-bookkeeping.json` 确认 ledger_games 与 role_sidecars 都为空。
+不刷新页面，普通 fill 改昵称“修正后的掌柜”、关闭抽屉并点击开始，第二条真实 POST 为 201，
+新局显示新名；`fault-request-2.json`、`retry-success-*` 记录结果。合计恰好两条 POST
+[422, 201]，没有自动重试。之后成功局出现的账本金额全是 Fake transport 模拟值，真实费用为零。
+
+截图 `before.png`、`after-classic-invalid.png`、`after-happy-invalid.png`、`retry-422.png`、
+`retry-success.png` 为原始可视窗口，抽屉部分内容在视口外，不能单凭它们证明状态；
+完整 DOM/HTTP JSON 是关键证据。另已实看 `after-happy-alert.png`，普通滚动显示完整输入提示
+和禁用保存按钮。未启用声音、未声称重新验收音质/100 全视角；这些沿用原候选测试与独审边界。
+结束时恢复本轮独占 origin 原本为空的角色 localStorage，关闭自己 tab 并停止自己 fixture；
+隔离临时数据和仓外证据保留供复核，没有接触 8427、主仓 .local、真实凭据或任何上游收费服务。
+
+本轮候选仍待原 UI reviewer 定向复核；不自称审核放行，不合 main、不 push、不部署。

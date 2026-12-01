@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { ShowmatchPersonaId, ShowmatchSeatRole, ShowmatchVoiceProfile } from "../shared/types";
 import type { Players } from "./types";
 import { defaultRoles, readPlan, readRoleOptions, roleOptions,
-  ROLE_STORAGE_KEY, validRoles, type Roles } from "./role-plan";
+  ROLE_STORAGE_KEY, ROLE_INPUT_HELP, validRoles, type Roles } from "./role-plan";
 import "./role-settings.css";
 
 export function useRolePlan(players: Players, change: (players: Players) => void) {
@@ -11,6 +11,7 @@ export function useRolePlan(players: Players, change: (players: Players) => void
   const [notice, setNotice] = useState("");
   useEffect(() => { const saved = readPlan(); if (saved) change(saved.players); }, []);
   function save() {
+    if (!validRoles(roles)) { setNotice(ROLE_INPUT_HELP); return; }
     try {
       window.localStorage.setItem(ROLE_STORAGE_KEY, JSON.stringify({ format: ROLE_STORAGE_KEY,
         players, roles }));
@@ -34,6 +35,7 @@ export function RoleSettings({ plan }: { plan: RolePlan }) {
       .catch(() => {}); // Bundled, mechanically generated capabilities remain usable offline.
     return () => abort.abort();
   }, []);
+  // Native maxlength counts UTF-16 units; validRoles enforces Unicode code points.
   const catalog = options ?? roleOptions;
   function update(index: number, patch: Partial<ShowmatchSeatRole>) {
     const next = structuredClone(plan.roles); next[index] = { ...next[index]!, ...patch };
@@ -45,7 +47,7 @@ export function RoleSettings({ plan }: { plan: RolePlan }) {
     {plan.roles.map((role, index) => <fieldset key={index}>
       <legend>{SEATS[index]}</legend>
       <label>显示昵称<input aria-label={`${SEATS[index]}昵称`} value={role.display_name}
-        maxLength={catalog.max_name_length} onChange={(event) => update(index,
+        maxLength={catalog.max_name_length * 2} onChange={(event) => update(index,
           { display_name: event.target.value })} /></label>
       <label>人设<select aria-label={`${SEATS[index]}人设`} value={role.persona_id}
         onChange={(event) => update(index, { persona_id: event.target.value as ShowmatchPersonaId,
@@ -54,7 +56,7 @@ export function RoleSettings({ plan }: { plan: RolePlan }) {
         <option value="custom">自定义短人设</option>
       </select></label>
       {role.persona_id === "custom" && <label>演出风格<textarea
-        aria-label={`${SEATS[index]}自定义人设`} maxLength={catalog.max_style_length}
+        aria-label={`${SEATS[index]}自定义人设`} maxLength={catalog.max_style_length * 2}
         placeholder="例如：温柔幽默的武侠掌柜，说话简短"
         value={role.custom_style ?? ""} onChange={(event) => update(index,
           { custom_style: event.target.value })} /></label>}
@@ -64,7 +66,7 @@ export function RoleSettings({ plan }: { plan: RolePlan }) {
       </select></label>
     </fieldset>)}
     <small>自定义与中性 Bot 使用固定友善台词，不会理解或生成自由人设。音色选择不会自动试音。</small>
-    {!plan.valid && <p role="alert">昵称需为 1–16 字纯文本，自定义人设需为 1–240 字纯文本。</p>}
+    {!plan.valid && <p role="alert">{ROLE_INPUT_HELP}</p>}
     <div className="role-plan-buttons">
       <button type="button" disabled={!plan.valid} onClick={plan.save}>保存本机方案</button>
       <button type="button" onClick={plan.restore}>恢复已保存方案</button>

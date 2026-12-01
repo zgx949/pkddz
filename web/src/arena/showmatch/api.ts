@@ -1,6 +1,7 @@
 /** Same-origin calls only; writes are manual and never retried by transport. */
 import type { ShowmatchCreate, ShowmatchLive, ShowmatchServiceStatus,
   ShowmatchStatus } from "../../shared/types";
+import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "../role-plan";
 import { createArenaApi } from "../api";
 import type { ArenaStatus, BudgetInput, Control } from "../types";
 import { isGameId } from "../game-id";
@@ -30,6 +31,7 @@ async function request(fetcher: typeof fetch, path: string,
     body = await response.json();
   if (!response.ok) {
     let message = `叫抢请求未完成（${response.status}）`;
+    if (response.status === 422 && path === "/games") message = ROLE_CREATE_ERROR;
     if (response.status === 404) message = "叫抢服务尚未启用";
     if (response.status === 409) message = "对局状态已变化，请核对服务";
     if (response.status === 503) message = "对局请求仍在收尾或服务暂不可用，请重试停止本场";
@@ -58,6 +60,8 @@ export function createShowmatchApi(fetcher: typeof fetch = fetch): ShowmatchApi 
       await request(fetcher, `${gamePath(game)}/live`, signal), game),
     create: async (input, signal) => {
       if (!validCreate(input)) throw new ShowmatchError("开局配置无效", 422, true);
+      if (input.roles != null && !validRoles(input.roles))
+        throw new ShowmatchError(ROLE_INPUT_HELP, 422, true);
       return decodeStatus(await request(fetcher, "/games", signal, input));
     },
     control: async (game, action, signal) => {

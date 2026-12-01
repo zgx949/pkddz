@@ -64,3 +64,18 @@ describe("create response outcome", () => {
       .rejects.toMatchObject({ outcome: "unknown" });
   });
 });
+
+it.each(["application/json", "text/plain"])("keeps a create HTTP 422 with %s correctable without blaming the budget", async (media) => {
+  const fetcher = vi.fn<typeof fetch>(async () => response('{"detail":"Invalid request"}', media, 422));
+  await expect(createArenaApi(fetcher).create([...MIXED], signal())).rejects.toMatchObject({
+    code: 422, outcome: "rejected", message: expect.stringContaining("角色或开局参数"),
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it("preserves non-create 422 budget/control semantics", async () => {
+  const api = createArenaApi(vi.fn(async () => json({ detail: "Invalid request" }, 422)));
+  await expect(api.budget({ game_cap_usd: "0" }, signal())).rejects.toMatchObject({
+    code: 422, outcome: "unknown", message: expect.stringContaining("预算"),
+  });
+  await expect(api.control("old-game", "pause", signal())).rejects.toMatchObject({ outcome: "unknown" });
+});
