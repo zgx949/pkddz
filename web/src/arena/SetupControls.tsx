@@ -1,3 +1,4 @@
+import { HappyDock } from "./happy/HappyLayout";
 /** Three seats and two understandable presets; settings apply to the next game. */
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { ALL_DEEPSEEK, MIXED, SEAT_NAMES, type Players, type SeatKind } from "./types";
@@ -95,8 +96,8 @@ export function SetupControls({ players, change, snapshot, controller }: SetupPr
         <button onClick={() => change([...ALL_DEEPSEEK])}>全 DeepSeek</button>
       </div>
       <Seats players={players} change={change} snapshot={snapshot} />
-      <button
-        className="arena-start"
+      <HappyDock><button
+        className="arena-start happy-start"
         disabled={!canStart(snapshot, players)}
         onClick={() => {
           void controller.create(players);
@@ -104,7 +105,7 @@ export function SetupControls({ players, change, snapshot, controller }: SetupPr
       >
         {startLabel}
         <span aria-hidden="true">↗</span>
-      </button>
+      </button></HappyDock>
       <p className="arena-help">{help}</p>
     </section>
   );

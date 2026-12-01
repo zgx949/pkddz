@@ -75,3 +75,11 @@ it("rejects malformed optional sidecars and accepts absent legacy sidecars", () 
   expect(validDramaCues([{ ...cue, duration_ms: -1 }])).toBe(false);
   expect(validDramaCues([{ ...cue, reason: {} }])).toBe(false);
 });
+it("keeps overlapping cues in one physical-seat bubble and restores earlier speech on seek", () => {
+  const later = { ...cue, seq: 5, start_ms: 200, taunt: "后来的一句" };
+  const view = render(sample(250, [later, cue]));
+  expect(screen.getAllByLabelText("嘴炮气泡")).toHaveLength(1);
+  expect(screen.getByLabelText("嘴炮气泡").textContent).toContain(later.taunt);
+  view.rerender(sample(150, [later, cue]));
+  expect(screen.getByLabelText("嘴炮气泡").textContent).toContain(cue.taunt);
+});

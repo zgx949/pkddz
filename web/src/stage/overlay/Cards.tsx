@@ -13,15 +13,16 @@ function Card({ face, index, spread }: {
   return <span className="stage-card hud-card"
     data-rank={face.rank} data-suit={face.suit}
     data-card-id={face.id} style={style} aria-hidden="true">
-    <b>{faceLabel(face.rank)}</b><i>{face.suit}</i>
+    <b>{["D", "X"].includes(face.rank) ? "JOKER" : faceLabel(face.rank)}</b><i>{face.suit}</i>
     <span className="hud-card-watermark">{face.suit}</span>
+    {!face.suit && !["D", "X"].includes(face.rank) && <span className="happy-rank-watermark">{faceLabel(face.rank)}</span>}
   </span>;
 }
 export function Cards({ text, ids, empty = "空手", spread = 1 }: {
   text: string; ids?: readonly number[] | null; empty?: string; spread?: number;
 }) {
   if (!text) return <p className="hud-hand-empty">{empty}</p>;
-  return <div className="hud-cards" role="img" aria-label={`手牌：${readHand(text)}`}>
+  return <div className="hud-cards" style={{ "--hand-count": text.length } as CSSProperties} role="img" aria-label={`手牌：${readHand(text)}`}>
     {cardFaces(text, ids).map((face, index) =>
       <Card key={`${index}-${face.rank}`} face={face} index={index} spread={spread} />)}
   </div>;

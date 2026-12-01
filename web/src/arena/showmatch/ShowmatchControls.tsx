@@ -1,3 +1,4 @@
+import { HappyDock } from "../happy/HappyLayout";
 /** Manual creation and service controls; no bid-action submission capability. */
 import { useState } from "react";
 import type { ShowmatchPlayers, ShowmatchSeatKind } from "../../shared/types";
@@ -18,12 +19,18 @@ function canCreate(snapshot: ShowmatchSnapshot, players: ShowmatchPlayers): bool
     && (snapshot.config?.spending_blocked || players.some(isGateway))) return false;
   return true;
 }
-export function ShowmatchControls({ snapshot, controller }: {
+export function ShowmatchControls({ snapshot, controller, players: selected, change }: {
   snapshot: ShowmatchSnapshot; controller: ShowmatchController;
+  players?: ShowmatchPlayers; change?: (players: ShowmatchPlayers) => void;
 }) {
-  const [players, setPlayers] = useState<ShowmatchPlayers>([
+  const [localPlayers, setLocalPlayers] = useState<ShowmatchPlayers>([
     "greedy_bot", "greedy_bot", "random_bot",
   ]);
+  const players = selected ?? localPlayers;
+  function setPlayers(update: (previous: ShowmatchPlayers) => ShowmatchPlayers) {
+    const next = update(players);
+    if (change) change(next); else setLocalPlayers(next);
+  }
   return <section className="showmatch-controls" aria-label="叫抢服务控制">
     <h2>三位选手</h2>
     {SEATS.map((name, index) => <label key={name}>{name}
@@ -38,10 +45,11 @@ export function ShowmatchControls({ snapshot, controller }: {
           {label}</option>)}
       </select>
     </label>)}
-    <button disabled={!canCreate(snapshot, players)}
+    <HappyDock><button className="happy-start" disabled={!canCreate(snapshot, players)}
       onClick={() => void controller.create({ mode_id: "happy-call-rob/v1", players })}>
       开始新一局</button>
     <ServiceButtons snapshot={snapshot} controller={controller} />
+    </HappyDock>
     <button disabled={snapshot.busy} onClick={controller.reconnect}>重新核对连接</button>
     <p>选手自行叫抢，三家不叫将重发；最多三副。</p>
     {players.some(isGateway) && snapshot.config?.budget_limit_enabled !== false &&

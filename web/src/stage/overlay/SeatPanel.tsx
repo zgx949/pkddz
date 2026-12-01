@@ -25,7 +25,7 @@ function SeatHeading({ seat, presentation, state }: {
     <span className={roleClass}>{role}</span>
     <h2 title={presentation.display_name}>
       {presentation.display_name || `座位 ${seat}`}</h2>
-    <span className="hud-remaining">剩余 <strong>
+    <span className="hud-remaining" data-alert={state.overlay.cards_left[String(seat) as "0" | "1" | "2"] <= 2}>剩余 <strong>
       {state.overlay.cards_left[String(seat) as "0" | "1" | "2"]}
     </strong> 张</span>
   </header>;

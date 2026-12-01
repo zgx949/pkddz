@@ -1,3 +1,4 @@
+import { HappyDock } from "./happy/HappyLayout";
 /** Explicit replay controls never pause or resume the actual game service. */
 import type { CameraPreset } from "../shared/types";
 import { formatTime } from "../stage/overlay/StageOverlay";
@@ -43,9 +44,9 @@ function ReplayTransport({ view, playback }: PlaybackProps) {
   if (view.playing) playLabel = "暂停画面";
   return (
     <div className="arena-playback-bottom">
-      <button disabled={!view.timeline} onClick={playback.toggle}>
+      <HappyDock><button disabled={!view.timeline} onClick={playback.toggle}>
         {playLabel}
-      </button>
+      </button></HappyDock>
       <label>
         画面速度{" "}
         <select
@@ -73,9 +74,9 @@ export function PlaybackControls({ view, playback }: PlaybackProps) {
         <span>
           {formatTime(view.time)} / {formatTime(duration)}
         </span>
-        <button disabled={!view.timeline} onClick={playback.follow}>
+        <HappyDock><button disabled={!view.timeline} onClick={playback.follow}>
           返回直播
-        </button>
+        </button></HappyDock>
       </div>
       <label className="arena-seek">
         回看本局

@@ -16,7 +16,10 @@ vi.mock("../stage/scene/SceneBackground", () => ({ SceneBackground: () => null }
 beforeEach(() => { vi.useFakeTimers(); window.history.replaceState(null, "", "/"); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const configured = ["deepseek", "openai", "claude", "gemini", "greedy_bot", "random_bot"] as const;
-async function ready() { await act(async () => settled()); }
+async function ready() { await act(async () => settled());
+  const trigger = screen.queryByRole("button", { name: "☷ 选手与设置" });
+  if (trigger?.getAttribute("aria-expanded") === "false") fireEvent.click(trigger);
+}
 
 it("creates classic independent Codex/Claude/Gemini seats only with explicit budget off", async () => {
   const service = fakeApi(status({ deepseek_configured: false,

@@ -42,8 +42,9 @@ it("saves a shared budget from the happy call rob page", async () => {
     return status(input);
   });
   render(<ShowmatchPage api={service} />);
-  await waitFor(() => expect((screen.getByText("调预算") as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByText("调预算"));
+  await waitFor(() => expect((screen.getByText("开始新一局") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "☷ 选手与设置" }));
+  fireEvent.click(screen.getByRole("button", { name: "调预算", expanded: false }));
   fireEvent.click(screen.getByText("$50 / $500"));
   fireEvent.click(screen.getByText("保存生效"));
   await waitFor(() => expect(screen.getByText(/每局上限 \$50/)).toBeTruthy());

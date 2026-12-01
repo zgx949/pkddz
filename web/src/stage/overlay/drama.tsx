@@ -40,12 +40,19 @@ export function DramaOverlay({ time, thinkingSeat = null }: {
   const { cues, enabled } = useContext(DramaContext);
   const active = cues.filter((cue) => cue.start_ms <= time
     && time < cue.start_ms + cue.duration_ms && (cue.taunt || cue.reason));
+  const latest = new Map<SeatIndex, DramaCue>();
+  for (const cue of active) {
+    const previous = latest.get(cue.seat);
+    if (!previous || cue.start_ms > previous.start_ms
+      || (cue.start_ms === previous.start_ms && cue.seq > previous.seq))
+      latest.set(cue.seat, cue);
+  }
   const recent = cues.filter((cue) => cue.reason && cue.start_ms <= time
     && time < cue.start_ms + Math.max(6000, cue.duration_ms)).slice(-2);
   if (!active.some((cue) => cue.taunt || (enabled && cue.reason))
     && (!enabled || (!recent.length && thinkingSeat === null))) return null;
   return <div className="drama-overlay" aria-label="牌桌小剧场">
-    {active.map((cue) => <Bubble key={`${cue.seq}:${cue.seat}`} cue={cue}
+    {[...latest.values()].map((cue) => <Bubble key={`${cue.seq}:${cue.seat}`} cue={cue}
       enabled={enabled} />)}
     {enabled && thinkingSeat !== null && <div
       className={`drama-thinking drama-thinking-${thinkingSeat}`} aria-label="人设思考中">

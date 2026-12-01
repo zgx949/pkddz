@@ -61,7 +61,7 @@ export function MoveDisplay({ state, hud, name }: {
 }) {
   const last = state.overlay.last_move;
   return <>
-    <section className="hud-last-move" aria-label="本手待压制牌">
+    <section className="hud-last-move" data-seat={last?.seat} aria-label="本手待压制牌">
       <p className="hud-last-caption">本手待压制牌</p>
       {!last && <p className="hud-free-lead">无待压制牌</p>}
       {last && <div style={moveStyle(state)}>

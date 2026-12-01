@@ -1,3 +1,4 @@
+import { HappyDock } from "./happy/HappyLayout";
 /** Actual game lifecycle controls, deliberately separate from picture playback. */
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { STATUS_NAMES, type Control } from "./types";
@@ -44,7 +45,7 @@ export function ServiceControls({ snapshot, controller }: ServiceProps) {
         <h2>本局运行</h2>
         <span>{STATUS_NAMES[state]}</span>
       </header>
-      <ServiceButtons snapshot={snapshot} controller={controller} />
+      <HappyDock><ServiceButtons snapshot={snapshot} controller={controller} /></HappyDock>
       <p className="arena-help">暂停选手运行；停止后可回放。</p>
       {status?.active_game_id && game !== status.active_game_id && (
         <button onClick={controller.watch} disabled={busy}>

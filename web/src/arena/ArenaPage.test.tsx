@@ -1,5 +1,5 @@
 /** Test-only UI doubles never call a provider or create a fixture runtime route. */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArenaPage } from "./ArenaPage";
 import { ALL_DEEPSEEK, MIXED } from "./types";
@@ -18,6 +18,8 @@ async function ready() {
   await act(async () => {
     await settled();
   });
+  const drawer = screen.queryByRole("button", { name: "☷ 选手与设置" });
+  if (drawer?.getAttribute("aria-expanded") === "false") fireEvent.click(drawer);
 }
 
 describe("minimal Chinese Arena homepage", () => {
@@ -25,7 +27,7 @@ describe("minimal Chinese Arena homepage", () => {
     const api = fakeApi();
     render(<ArenaPage api={api} />);
     await ready();
-    fireEvent.click(screen.getByText("调预算"));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "选手与设置" })).getByText("调预算"));
     fireEvent.click(screen.getByText("$10 / $100"));
     fireEvent.click(screen.getByText("保存生效"));
     await ready();
@@ -39,8 +41,8 @@ describe("minimal Chinese Arena homepage", () => {
     const api = fakeApi();
     const view = render(<ArenaPage api={api} />);
     await ready();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("选好选手");
-    expect(screen.getAllByText("尚未发牌")).toHaveLength(3);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("经典斗地主擂台");
+    expect(view.container.querySelectorAll(".happy-idle-name")).toHaveLength(3);
     expect(screen.getByRole("combobox", { name: "地主选手" })).toHaveProperty(
       "value",
       "deepseek",
