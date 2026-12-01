@@ -82,3 +82,4 @@
 - 事项95：导演台 Agent 输入/输出与工具调用实时监控、双流只读查询完成，920346cc 经独立复验 Zero Blocker；有界脱敏及元数据保护已关闭全部阻塞，现场刷新与端到端验收由协调者接手。
 - 事项96：Codex/OpenAI、Claude、Gemini 网关选手候选0d16db6b已完成三协议每家2次、共6次有界HTTP短工具探针及经典/欢乐叫抢离线选席、叫抢/出牌、导演审计与未知费用/预算A保护验证，并经三轮独审及Gemini msg_94b5174780bf整卡终审通过；保留DeepSeek/本地Bot，实际main门禁与外置产物见仓外交付，8427配置/部署及有界探活由Gemini接手，未做三家实盘整局。
 - 事项96真实使用修复：网关60/10秒有界等待及异常链内部超时/真实取消分类修复已获原审定向复核与Gemini终审放行；Codex、Claude、Gemini各自一席搭两Bot的隔离实网叫抢→出牌→canonical GameFinished证据已核，复用115次HTTP且首Gemini到界停止单列；本次main串行ff-only合入、实际门禁/外置产物及SHA/tree见/tmp/pkddz-item96-main-ctx_fa44551bb79b/receipt.md，保留DeepSeek/本地Bot与未知费用/预算A，8427未重部署，后续部署由Gemini接手。
+- 事项97：项目内持久配置、前台启动/构建及停止态迁移候选6dcb91ff已获原审R1–R4定向复核与Gemini整卡终审，架构正式批准原四处逐行S603/S606进程执行豁免（无全局放宽）；既有离线72项及ruff/format/mypy门禁通过，准入main串行ff-only合入；真实迁移与8427只读验收尚未执行，实际主仓门禁、后续操作及租约归还由仓外收据记录。
