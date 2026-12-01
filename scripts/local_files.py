@@ -15,13 +15,18 @@ PRIVATE_FILE = 0o600
 
 
 def local_home() -> Path:
-    """Return the fixed default, or an explicit isolated test/installation home."""
+    """Allow canonical homes outside the repo or inside its ignored .local tree."""
     selected = os.environ.get("PKDDZ_LOCAL_DIR")
-    if selected is None:
-        return DEFAULT_HOME
-    path = Path(selected).expanduser()
+    path = DEFAULT_HOME
+    if selected is not None:
+        path = Path(selected).expanduser()
     if not path.is_absolute():
         raise ValueError("PKDDZ_LOCAL_DIR must be absolute")
+    path = path.resolve()
+    if path.is_relative_to(REPO) and not path.is_relative_to(REPO / ".local"):
+        raise ValueError(
+            "A home inside the repository must be inside its ignored .local tree"
+        )
     return path
 
 
@@ -52,6 +57,18 @@ def credential_file(path: Path) -> None:
     regular_file(path)
     if stat.S_IMODE(path.stat().st_mode) != PRIVATE_FILE:
         raise ValueError("Credential files must have permissions 0600")
+
+
+def credential_text(path: Path) -> str:
+    """Read an explicit private file via a checked NOFOLLOW descriptor."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, encoding="utf-8") as stream:
+        metadata = os.fstat(stream.fileno())
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise ValueError("Expected a regular single-link local credential")
+        if stat.S_IMODE(metadata.st_mode) != PRIVATE_FILE:
+            raise ValueError("Credential files must have permissions 0600")
+        return stream.read()
 
 
 def write_private(path: Path, content: str) -> None:
@@ -122,6 +139,8 @@ def reject_temporary_values(value: object) -> None:
 
 
 def temporary_path(path: Path) -> bool:
-    """Recognize both public and canonical macOS temporary directory prefixes."""
-    parts = path.parts
+    """Recognize temporary targets even behind permanent-looking parent aliases."""
+    if not path.is_absolute():
+        return False
+    parts = path.resolve().parts
     return parts[:2] == ("/", "tmp") or parts[:3] == ("/", "private", "tmp")

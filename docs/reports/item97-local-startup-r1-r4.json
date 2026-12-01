@@ -1,0 +1,123 @@
+{
+  "original_candidate": {
+    "commit": "935556787aa5e4ae8b59c040f666385ee8d59cb9",
+    "tree": "1b08b1d08c0736bfbf0b00129d7588ba68cefe06",
+    "preserved": true
+  },
+  "branch": "item97-local-startup-candidate",
+  "delivery_identity": "Exact appended commit/tree and clean state are in completion message and external delivery-receipt.json",
+  "main_observed": "d53b9b949ed366a77cdd576c47c9d696fbd6cfb1",
+  "review_inputs_sha256": {
+    "review.md": "d4b0d12e7b79c966395995ff37550623b3c6370210ccac899a705b64274a5b92",
+    "receipt.json": "059326b697536702cde404290941a7151410c49ccb1eb24ad026f67f52c0dc80",
+    "offline.sb": "cf35cca89f2e1b677995e788c0fe365bf627c641f260a3e4ea80cbde31a0c60e"
+  },
+  "first_red": {
+    "exit_code": 1,
+    "result": "4 failed in 5.57s",
+    "ordinary_fixtures_only": true,
+    "log": ".local/item97-r1-r4-evidence/first-red.log"
+  },
+  "final_focused": {
+    "exit_code": 0,
+    "result": "72 passed in 90.74s",
+    "original_tests": 59,
+    "new_regressions": 13,
+    "egress": "sandbox-exec deny network-outbound except localhost"
+  },
+  "static_checks": {
+    "ruff_check": 0,
+    "ruff_format_check": 0,
+    "mypy_src": 0,
+    "sh_syntax": 0,
+    "git_diff_check": 0
+  },
+  "frozen": {
+    "paths": [
+      "src",
+      "web",
+      "config",
+      ".gitignore",
+      "pyproject.toml",
+      "uv.lock",
+      "docs/PROGRESS.md",
+      "docs/QUESTIONS.md",
+      "docs/reports/item97-local-startup.md",
+      "scripts/local_build.py",
+      "scripts/local_cli.py",
+      "scripts/local_migrate.py",
+      "scripts/local-python.sh",
+      "scripts/start-local.sh",
+      "scripts/prepare-local.sh",
+      "scripts/build-local.sh",
+      "tests/test_local_startup.py",
+      "tests/test_local_startup_http.py"
+    ],
+    "diff_exit_code": 0,
+    "no_new_untracked_paths_in_frozen_scope": true,
+    "original_git_ls_tree_sha256": "238966d3fbb186c6179803cc4f6fcbcbe012a3afaaae0fa40eca853cfdda69e4",
+    "original_two_test_files_and_assertions_unchanged": true,
+    "original_four_process_exemptions_unchanged": true,
+    "no_new_execution_or_global_lint_exemption": true
+  },
+  "net_paths_relative_to_935": [
+    "README.md",
+    "scripts/local_config.py",
+    "scripts/local_files.py",
+    "tests/test_local_startup_review.py",
+    "docs/reports/item97-local-startup-r1-r4.md",
+    "docs/reports/item97-local-startup-r1-r4.json"
+  ],
+  "fixes": {
+    "R1": "Canonical in-repo home restricted to ignored .local before writes; external allowed",
+    "R2": "NOFOLLOW pure presence reader; no environment publication; execution-control selection rejected; custom ordinary Key variables retained",
+    "R3": "Canonical target temporary-path check shared by migration and final validation",
+    "R4": "Canonical manifest web_dist required to match home/web-dist; original extended HTTP timeout remains unverified"
+  },
+  "restrictions": {
+    "restricted_review_probes_replayed": false,
+    "real_credentials_or_production_manifest_read": false,
+    "port_8427_touched": false,
+    "real_data_migrated": false,
+    "business_or_sdk_guard_changed": false,
+    "main_or_progress_written": false,
+    "paid_or_upstream_requests": false,
+    "subagents_spawned": false
+  },
+  "evidence_directory": "/Users/lefthand/orca/workspaces/pkddz/local-startup/.local/item97-r1-r4-evidence",
+  "evidence": {
+    "first-red.log": {
+      "bytes": 6051,
+      "sha256": "d40bd15868fd13e520537bced1dc51818ae75772f638e437889600aa6c88f76e"
+    },
+    "focused.log": {
+      "bytes": 110,
+      "sha256": "923aeb1823455024a6b8d178c62ca249abeb5cac0efb53910ae88e3d7025b3ac"
+    },
+    "git-ignore.json": {
+      "bytes": 320,
+      "sha256": "ce57bbae1cd2faa09b0ffd0646077dbd6c35420dc4ad564125f03fe16da7a44c"
+    },
+    "mypy.log": {
+      "bytes": 45,
+      "sha256": "41470fe1144890692c1c68b28a166754be035acacfe6afe76d2f7f1e7e8302c8"
+    },
+    "review-regressions.log": {
+      "bytes": 99,
+      "sha256": "f46af1f647626756ae8023472da86d213fc9e3c06cd02476cb8e9b6d52347e39"
+    },
+    "ruff-check.log": {
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "ruff-format.log": {
+      "bytes": 28,
+      "sha256": "3e0e2e4b468f1a4577c8fc56c1eafe0cbd9b87918aab4744b1aa7f4c6591bf64"
+    }
+  },
+  "remaining": [
+    "Independent targeted review of exact new commit/tree",
+    "Architect approval of original four process lint exemptions",
+    "Coordinator serial integration and authorized real stopped-state migration"
+  ]
+}
