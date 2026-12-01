@@ -10,6 +10,8 @@ __pycache__/
 data/
 node_modules/
 web/dist/
+# Local configuration, credentials, history, caches and production build.
+/.local/
 .DS_Store
 .idea/
 .*/
