@@ -112,6 +112,7 @@ class BaseAgent:
         self._messages = [
             model_object(item, audit.secrets) for item in settings.initial_messages
         ]
+        self._public_context_indices: tuple[int, ...] = ()
         self._turn: _Turn | None = None
         self._lock = asyncio.Lock()
         self.suspension_error: BaseException | None = None
@@ -167,10 +168,23 @@ class BaseAgent:
         if observation.get("is_my_turn") is not True:
             raise ValueError("仅可驱动本人的有效回合")
         self._require_next(runtime)
+        self._append_public_context()
         message: JsonObject = {"role": "user", "observation": observation}
         self._messages.append(model_object(message, self.audit.config.secrets))
         self._turn = _Turn(runtime, self._boundary, self._bindings, policy)
         return self._turn
+
+    def _append_public_context(self) -> None:
+        """Expire old public snapshots without shifting native assistant indices."""
+        context = self._bindings.settings.public_context
+        if context is None:
+            return
+        messages = [model_object(item, self.audit.config.secrets) for item in context()]
+        for index in self._public_context_indices:
+            self._messages[index] = {"role": "user", "content": "公屏历史见最新摘要。"}
+        start = len(self._messages)
+        self._messages.extend(messages)
+        self._public_context_indices = tuple(range(start, len(self._messages)))
 
     def _require_next(self, runtime: TurnRuntime) -> None:
         if self._turn is None:

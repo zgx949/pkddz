@@ -2,9 +2,10 @@
 
 import pytest
 
-from pkddz.agents import personas
+from pkddz.agents import bot_banter, personas
 from pkddz.agents.bid_prompts import bid_initial_messages
 from pkddz.agents.prompts import load_prompts
+from pkddz.agents.tool_models import Observation
 from pkddz.core import RulesConfig, classify, parse
 from pkddz.engine import bid_observation
 
@@ -34,11 +35,11 @@ def test_bid_opt_in_keeps_frozen_submission_fields():
     assert "川妹儿" in content and "既有三字段" in content
 
 
-def test_sparse_bot_reason_never_changes_ordinary_spoken_cards():
-    observation = personas.Observation.model_construct(my_hand="3333456")
+def test_spicy_bot_performance_is_opt_in_and_spoken():
+    observation = Observation.model_construct(my_hand="3333456", turn_id=1)
     ordinary = classify(parse("3"), RulesConfig())
     bomb = classify(parse("3333"), RulesConfig())
-    assert personas.bot_drama(ordinary, observation, 0) == {}
-    assert personas.bot_drama(bomb, observation, None) == {}
-    flavor = personas.bot_drama(bomb, observation, 2)
-    assert flavor["reason"] and "taunt" not in flavor
+    assert bot_banter.bot_drama(ordinary, observation, 0)["taunt"]
+    assert bot_banter.bot_drama(bomb, observation, None) == {}
+    flavor = bot_banter.bot_drama(bomb, observation, 2)
+    assert flavor["reason"] and flavor["taunt"]

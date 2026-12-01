@@ -122,7 +122,7 @@ async def test_showmatch_keeps_persona_after_landlord_rotation(tmp_path, monkeyp
                 await http.get(f"/api/showmatch/games/{created.game_id}/live")
             ).json()
         cue = live["drama_cues"][0]
-        assert cue["seat"] == 2 and cue["persona_name"] == "安逸川妹"
+        assert cue["seat"] == 2 and cue["persona_name"] == personas.PERSONAS[2].name
         assert cue["reason"] == "OS-PRIVATE-SEAT-0"
     finally:
         await bundle.close()

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from pkddz.agents import BaseAgent, TurnRuntime, bid_tools
 from pkddz.engine import GameState, MillisecondClock, bid_events, bid_game, bid_reducer
+from pkddz.server.public_banter import PublicBanter
 from pkddz.server.showmatch_models import ShowmatchCreate
 from pkddz.store import showmatch
 
@@ -29,6 +30,7 @@ class ShowmatchGame:
         self.owner = owner
         self.clock = clock
         self.bid = bid_game.BidBoundary(owner)
+        self.banter = PublicBanter()
         self.lock = asyncio.Lock()
         self.turns: dict[int, TurnRuntime] = {}
         self.boundaries: dict[int, bid_tools.BidPlayerBoundary] = {}

@@ -27,6 +27,7 @@ class ModelSettings:
     tools: tuple[JsonObject, ...]
     initial_messages: tuple[JsonObject, ...]
     submission_binding: SubmissionBinding = DEFAULT_SUBMISSION
+    public_context: Callable[[], tuple[JsonObject, ...]] | None = None
 
 
 @dataclass(frozen=True)

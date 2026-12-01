@@ -23,6 +23,8 @@ from pkddz.agents import (
     ToolInvocation,
     Unpriced,
     Usage,
+    banter,
+    bot_banter,
     export_openai_tools,
     greedy_bot,
     personas,
@@ -37,6 +39,7 @@ from pkddz.server.arena_config import ArenaConfig, Players
 from pkddz.server.arena_cost import ArenaBudgetError, ArenaLedger
 from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS, PROTOCOLS, gateway_params
 from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
+from pkddz.server.public_banter import PublicBanter
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.store import JsonObject
 
@@ -101,10 +104,11 @@ class BotProvider:
                     {
                         "cards": decision.text,
                         "taunt": None,
-                        **personas.bot_drama(
+                        **bot_banter.bot_drama(
                             classify(parse(decision.text), self.rules),
                             observation,
                             self.persona_seat,
+                            banter.request_taunts(request.messages),
                         ),
                     },
                 ),
@@ -226,6 +230,7 @@ class ConfiguredProviders:
             self.configured_players.append("deepseek")
         self.configured_players.extend(self.gateway.credentials.keys)
         self.games: dict[str, Players] = {}
+        self.banter: dict[str, PublicBanter] = {}
         self.owned: list[_OwnedProvider] = []
         self._cleanups: list[_OwnedCleanup] = []
         self.closed = False
@@ -245,6 +250,7 @@ class ConfiguredProviders:
         if any(kind not in self.configured_players for kind in players):
             raise ValueError("选手尚未配置")
         self.games[game_id] = players
+        self.banter[game_id] = PublicBanter()
 
     def agent(
         self, runtime: GameRuntime, seat: Seat, boundary: PlayerBoundary
@@ -336,7 +342,14 @@ class ConfiguredProviders:
                     + personas.persona_prompt(self.persona_seat(int(seat))),
                 },
             ),
+            public_context=lambda: self.public_context(runtime),
         )
+
+    def public_context(self, runtime: GameRuntime) -> tuple[JsonObject, ...]:
+        """Refresh accepted public utterances once per decision, including bots."""
+        if not self.config.personas_enabled:
+            return ()
+        return self.banter[runtime.engine.game_id].playing(runtime.engine.state.events)
 
     def persona_seat(self, seat: int) -> int | None:
         """Trusted configuration can disable all performance prompting."""

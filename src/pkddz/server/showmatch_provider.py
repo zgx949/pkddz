@@ -147,6 +147,7 @@ class ShowmatchProviders:
                 boundary.observation(), persona_seat=self.persona_seat(seat)
             ),
             SubmissionBinding("submit_bid", "decision_id"),
+            public_context=lambda: self.bid_context(game),
         )
         agent = BaseAgent(provider, boundary, audit, settings)
         game.agents[seat] = agent
@@ -244,7 +245,8 @@ class ShowmatchProviders:
                 runtime.engine.game_id, turn.turn_id, seat, rules, budget
             ),
         )
-        history = self.games[runtime.engine.game_id].bid.state.records
+        state = self.games[runtime.engine.game_id].bid.state
+        history, mapping = state.records, state.engine_to_physical
         public = [
             record.typed_payload().model_dump(
                 mode="json",
@@ -263,7 +265,26 @@ class ShowmatchProviders:
             self.params(kind),
             self.tools(kind, "play-v1"),
             ({"role": "system", "content": content},),
+            public_context=lambda: self.play_context(runtime, mapping),
         )
+
+    def bid_context(self, game: ShowmatchGame) -> tuple[JsonObject, ...]:
+        """Only accepted public bid actions, with empty speech, enter memory."""
+        if not self.arena.config.personas_enabled:
+            return ()
+        return game.banter.bidding(game.owner.journal.records)
+
+    def play_context(
+        self, runtime: GameRuntime, mapping: tuple[int, int, int] | None
+    ) -> tuple[JsonObject, ...]:
+        """Keep physical identities across the bid-to-engine rotation."""
+        if not self.arena.config.personas_enabled:
+            return ()
+        game = self.games[runtime.engine.game_id]
+        if mapping is None:
+            raise ValueError("尚未锁定映射")
+        game.banter.bidding(game.owner.journal.records)
+        return game.banter.playing(runtime.engine.state.events, mapping)
 
     def params(self, kind: str = "deepseek") -> JsonObject:
         """原可信输出上限，不接受模型传入资源参数。"""
