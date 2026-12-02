@@ -14,9 +14,12 @@ _ASSIGNMENT = re.compile(
 )
 _BEARER = re.compile(r"(?i)\bBearer\s+([A-Za-z0-9._~+/-]+=*)")
 _QUOTES = re.compile(r"\\+([\"'])")
+_ENV_PATH = re.compile(
+    r"(?:[A-Za-z]:)?[/\\](?:[^\s\"'<>/\\]{1,256}[/\\]){0,32}\.env[.\w-]{0,128}"
+)
 _LIMIT = 131072
 _STRING_LIMIT = 32768
-_PARSE_LIMIT = 8192
+_PARSE_LIMIT = 1048576
 _MAX_DEPTH = 32
 _MAX_NODES = 4096
 _PAIR_LENGTH = 2
@@ -33,6 +36,7 @@ def _sensitive(key: str) -> bool:
         normalized.endswith(("apikey", "token", "secret", "password"))
         or "authorization" in normalized
         or "credential" in normalized
+        or normalized in ("envfile", "envpath")
     )
 
 
@@ -141,6 +145,7 @@ class _Discovery:
         normalized = _normal(value)
         self.matches(_ASSIGNMENT, normalized, 2)
         self.matches(_BEARER, normalized, 1)
+        self.matches(_ENV_PATH, normalized, 0)
         if not _json_text(value) or not self.walk.complete:
             return
         try:
@@ -272,7 +277,8 @@ def redact_dialogue(value: JsonValue, secrets: Sequence[str] = ()) -> JsonValue:
     discovery.visit(value)
     if not walk.complete:
         return _TRUNCATED
-    result = _SafeCopy((*secrets, *discovery.secrets), walk).copy(value)
-    if not walk.complete or len(json.dumps(result)) > _LIMIT:
+    # 完整发现后已知全部凭据；展示副本的节点耗尽只截断该部分，不抹去成功元数据。
+    result = _SafeCopy((*secrets, *discovery.secrets), _Traversal()).copy(value)
+    if len(json.dumps(result)) > _LIMIT:
         return _TRUNCATED
     return result

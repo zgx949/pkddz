@@ -82,5 +82,5 @@ def status_error(
     elif _SERVER_MIN <= status <= _SERVER_MAX:
         kind = ProviderFailure.SERVER
     if kind is not None:
-        return RetryableProviderError(kind, "供应商平台请求失败")
-    return SDKError("供应商拒绝请求；请检查授权和配置")
+        return RetryableProviderError(kind, f"供应商返回 HTTP {status}（瞬态平台故障）")
+    return SDKError(f"供应商返回 HTTP {status}（可能触发内容审核、授权或参数拒绝）")

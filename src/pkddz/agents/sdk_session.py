@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
 from pkddz.agents.agent_cost import Unpriced, add_cost
 from pkddz.agents.agent_messages import model_object, safe_json
@@ -132,10 +133,16 @@ class SDKSession:
         """保留官方完整有限 JSON，经凭证脱敏后用于 T20 审计。"""
         return sanitized(value, self.key)
 
-    def invalid(self, raw: JsonObject) -> ProviderResponse:
+    def invalid(
+        self, raw: JsonObject, *, reason: Literal["response", "refusal"] = "response"
+    ) -> ProviderResponse:
         """坏响应保留审计但 usage 未知；T20 在工具执行和玩家判罚前停止。"""
         return ProviderResponse(
-            raw={"sdk_response": self.raw(raw), "invalid_response": True}
+            raw={
+                "sdk_response": self.raw(raw),
+                "invalid_response": True,
+                "failure_kind": reason,
+            }
         )
 
     def require_safe(self, raw: JsonObject) -> None:

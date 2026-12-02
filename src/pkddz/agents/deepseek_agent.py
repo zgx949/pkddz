@@ -2,17 +2,19 @@
 
 from asyncio import CancelledError
 
+import httpx2
 import openai
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolUnionParam
 from pydantic import TypeAdapter
 
-from pkddz.agents.agent_cost import Usage
+from pkddz.agents.agent_cost import Unpriced, Usage
 from pkddz.agents.agent_types import (
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
     ToolInvocation,
 )
+from pkddz.agents.provider_target import provider_origin
 from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig, positive_int
 from pkddz.agents.sdk_http import SDKHTTP
@@ -56,11 +58,13 @@ class DeepSeekProvider:
         _params(self.session.config.params)
         self.http = http
         http.capture.claim(self)
+        origin = provider_origin(self.session.config.base_url)
         http.protect(
             SDKTarget(
-                "api.deepseek.com",
+                httpx2.URL(origin).netloc.decode(),
                 "/v1/chat/completions",
                 (("authorization", f"Bearer {self.session.key}"),),
+                origin,
             ),
             self.session.key,
         )
@@ -70,7 +74,7 @@ class DeepSeekProvider:
             webhook_secret="",
             organization="",
             project="",
-            base_url="https://api.deepseek.com/v1",
+            base_url=origin + "/v1",
             max_retries=0,
             http_client=http.client,
         )
@@ -108,7 +112,7 @@ class DeepSeekProvider:
             return self.http.capture.output_model(response)
         except UnsafeSDKResponseError:
             return self.http.capture.invalid()
-        except (openai.APIConnectionError, RuntimeError):
+        except (openai.APIConnectionError, RuntimeError, OSError):
             if self.http.capture.is_invalid:
                 return self.http.capture.invalid()
             error = self.http.network_failure()
@@ -132,31 +136,30 @@ class DeepSeekProvider:
                 raise ValueError("必须返回唯一候选")
             choice = choices[0]
             message = finite_object(choice.get("message"))
-            if choice.get("finish_reason") not in ("stop", "tool_calls") or message.get(
-                "refusal"
-            ):
-                raise ValueError("响应拒绝或截断")
-            text = message.get("content")
-            if text is None:
-                text = ""
             if (
-                not isinstance(text, str)
-                or message.get("function_call")
-                or message.get("audio")
-                or message.get("reasoning_content")
+                message.get("refusal")
+                or choice.get("finish_reason") == "content_filter"
             ):
-                raise ValueError("响应不是文本/原生函数调用")
+                return self.session.invalid(raw, reason="refusal")
+            if choice.get("finish_reason") not in ("stop", "tool_calls"):
+                raise ValueError("响应拒绝或截断")
+            text = _message_text(message)
             calls = tuple(
                 self._call(item) for item in objects(message.get("tool_calls", []))
             )
             if bool(calls) != (choice.get("finish_reason") == "tool_calls"):
                 raise ValueError("工具与终止原因不匹配")
-            usage = _usage(self.http.capture.response)
+            usage = self._usage()
             if usage is None:
                 return self.session.invalid(raw)
             return ProviderResponse(text, calls, usage, self.session.raw(raw))
         except (ValueError, TypeError):
             return self.session.invalid(raw)
+
+    def _usage(self) -> Usage | None:
+        if isinstance(self.session.config.price, Unpriced):
+            return _unpriced_usage(self.http.capture.response)
+        return _usage(self.http.capture.response)
 
     def _call(self, value: JsonObject) -> ToolInvocation:
         if value.get("type") != "function":
@@ -178,6 +181,20 @@ class DeepSeekProvider:
 
 def _tool_name(tool: JsonObject) -> str:
     return str(finite_object(tool["function"])["name"])
+
+
+def _message_text(message: JsonObject) -> str:
+    text = message.get("content")
+    if text is None:
+        text = ""
+    if (
+        not isinstance(text, str)
+        or message.get("function_call")
+        or message.get("audio")
+        or not isinstance(message.get("reasoning_content", ""), (str, type(None)))
+    ):
+        raise ValueError("响应不是文本/原生函数调用")
+    return text
 
 
 def _inputs(
@@ -233,6 +250,16 @@ def _usage(raw: JsonObject) -> Usage | None:
     ):
         return None
     return Usage(prompt, output, hit)
+
+
+def _unpriced_usage(raw: JsonObject) -> Usage | None:
+    """兼容自定义 Chat Completions 的真实总量；未知缓存价格不伪造费用。"""
+    usage = finite_object(raw.get("usage"))
+    prompt = count(usage.get("prompt_tokens"))
+    output = count(usage.get("completion_tokens"))
+    if count(usage.get("total_tokens")) != prompt + output:
+        return None
+    return Usage(prompt, output)
 
 
 def create_deepseek_provider(config: SDKConfig) -> DeepSeekProvider:

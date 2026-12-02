@@ -42,7 +42,8 @@ def test_accepted_long_timestamp_is_short_utc_in_normal_and_hidden_entries(
     assert entry["ts"] == "2026-11-28T00:00:00.111111+00:00"
     assert len(response.content) < 4096
     if hidden:
-        assert "已隐藏" in entry["error"]["summary"]
+        assert entry["error"] is None
+        assert "已隐藏" in entry["response"]["raw"]
     else:
         assert entry["response"]["text"] == "readable model output"
 
@@ -71,7 +72,8 @@ def test_projection_limit_fallback_also_has_bounded_metadata(tmp_path, monkeypat
     timestamp = "2026-11-28T00:00:00." + "1" * 300000 + "Z"
     response, entry = read_entry(tmp_path, ts=timestamp, response={"text": "x" * 1000})
     assert len(response.content) < 1200
-    assert "已隐藏" in entry["error"]["summary"]
+    assert entry["error"] is None
+    assert "已隐藏" in entry["response"]["raw"]
     assert entry["ts"] == "2026-11-28T00:00:00.111111+00:00"
     assert_metadata_strings(entry)
 

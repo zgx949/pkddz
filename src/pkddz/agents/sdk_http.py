@@ -65,8 +65,12 @@ class SDKHTTP:
         if self.guard.error is not None:
             return self.guard.error
         if self.guard.has_network_failure:
-            return RetryableProviderError(ProviderFailure.NETWORK, "供应商网络失败")
-        self.guard.error = SDKError("SDK 本地请求或未确认网络来源的错误")
+            return RetryableProviderError(
+                ProviderFailure.NETWORK, "供应商连接超时/中断"
+            )
+        self.guard.error = SDKError(
+            "SDK 本地配置、请求钩子或未识别传输故障（未确认网络来源）"
+        )
         return self.guard.error
 
     @classmethod

@@ -136,13 +136,13 @@ async def test_official_factories_reject_gateway_keys_before_http(provider):
 @pytest.mark.parametrize(
     "url",
     [
-        "https://api.openai.com",
+        "http://api.openai.com",
         "http://www.heilovehei.com",
         "https://www.heilovehei.com/x",
         "https://user@www.heilovehei.com",
         "https://www.heilovehei.com#fragment",
     ],
 )
-def test_gateway_origin_is_explicit_and_exact(url):
+def test_gateway_origin_requires_secure_explicit_configuration(url):
     with pytest.raises(ValidationError):
         GatewayProfile(base_url=url, protocol="responses", api_key=KEY)

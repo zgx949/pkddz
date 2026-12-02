@@ -13,7 +13,6 @@ from pkddz.agents import DriverPolicy
 from pkddz.engine import bid_events, bid_game
 from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession
-from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.roster_admission import require_roster
 from pkddz.server.runtime_control import RuntimeController
@@ -88,6 +87,9 @@ class ShowmatchSession:
                 request.players,
                 self.arena.configured_players,
                 limited=self.ledger.limit_enabled,
+                unpriced_deepseek=not self.arena.provider_settings.current[
+                    "deepseek"
+                ].priced,
             )
             cap = self._cap(request)
             if "deepseek" in request.players:
@@ -189,10 +191,11 @@ class ShowmatchSession:
 
     def _roster(self, game_id: str, index: int, kind: str) -> bid_events.RosterSeat:
         actor_kind, model_id = "bot", None
-        if kind == "deepseek":
-            actor_kind, model_id = "model", self.arena.config.model_id
-        if kind in GATEWAY_KINDS:
-            actor_kind, model_id = "model", MODELS[kind]
+        if kind in self.arena.provider_settings.current:
+            actor_kind, model_id = (
+                "model",
+                self.arena.provider_settings.current[kind].model_id,
+            )
         return bid_events.RosterSeat.model_validate(
             {
                 "physical_seat": index,

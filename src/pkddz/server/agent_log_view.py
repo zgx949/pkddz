@@ -109,6 +109,12 @@ def present(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
             value["error"] = {"summary": _summary(error), "details": error}
     clean = _metadata(value)
     if len(json.dumps(clean)) > _VIEW_LIMIT:
+        request = object_value(clean.get("request"))
+        request["raw"] = _HIDDEN
+        clean["request"] = request
+    if len(json.dumps(clean)) > _VIEW_LIMIT:
+        clean["request"] = request_view(_HIDDEN)
+    if len(json.dumps(clean)) > _VIEW_LIMIT:
         clean = _hidden_entry(entry, secrets)
     return clean
 
@@ -157,7 +163,9 @@ def _hidden_entry(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     clean.update(agent_id=REDACTED, model_id=None)
     clean["request"] = request_view(_HIDDEN)
     clean["response"] = response_view(_HIDDEN)
-    clean["error"] = {"summary": _HIDDEN, "details": _HIDDEN}
+    clean["error"] = None
+    if entry.get("error") is not None:
+        clean["error"] = {"summary": _HIDDEN, "details": _HIDDEN}
     return _metadata(clean)
 
 

@@ -249,6 +249,13 @@ def _error(
     if record.error is not None:
         message = json.dumps(error_graph(record.error, secrets), ensure_ascii=False)
     if usage is None:
+        if (
+            record.response is not None
+            and record.response.raw.get("invalid_response") is True
+        ):
+            message = "供应商响应格式错误或使用量不完整"
+            if record.response.raw.get("failure_kind") == "refusal":
+                message = "供应商内容审核拒答"
         message = f"UNACCOUNTED_USAGE; {message}"
     return message
 

@@ -10,6 +10,8 @@ from pydantic import TypeAdapter
 from pkddz.agents import DriverPolicy, TurnOutcome, bid_bots, bid_tools
 from pkddz.engine import Event, GameState, GameStatus, bid_observation
 from pkddz.server.arena_admission import SessionAdmission
+from pkddz.server.arena_cost import ArenaBudgetExhaustedError
+from pkddz.server.provider_failure import bid_failure, classify_failure, failure_summary
 from pkddz.server.runtime_control import RuntimeController
 from pkddz.server.runtime_registry import RuntimeRegistry
 from pkddz.server.showmatch_bridge import attach_play
@@ -69,6 +71,8 @@ class ShowmatchDriver:
                     )
                 )
             if result != TurnOutcome.ACCEPTED:
+                if result == TurnOutcome.SUSPENDED:
+                    game.error = self._failure(game)
                 if result == TurnOutcome.SUSPENDED and not self.providers.blocked():
                     self._provider_stopped(game)
                 return
@@ -94,7 +98,7 @@ class ShowmatchDriver:
             if self._accounted_failure(game):
                 self._provider_stopped(game)
                 return
-            game.error = "Showmatch execution paused; explicit control required"
+            game.error = self._failure(game)
 
     def track_play(self, game: ShowmatchGame, task: asyncio.Task[GameState]) -> None:
         """只追踪公开 launch/driver_task 返回值，不读 controller 私有字典。"""
@@ -105,14 +109,14 @@ class ShowmatchDriver:
         if task is not game.play_task or game.closing or game.holding:
             return
         if task.cancelled():
-            game.error = "Showmatch execution paused; explicit control required"
+            game.error = self._failure(game)
             return
         if task.exception() is not None:
             game.failure = task.exception()
             if self._accounted_failure(game):
                 self._stop_failed_play(game)
                 return
-            game.error = "Showmatch execution paused; explicit control required"
+            game.error = self._failure(game)
             return
         try:
             self.publish_play(game, task.result())
@@ -126,6 +130,7 @@ class ShowmatchDriver:
             _LOGGER.exception("Showmatch publication failed; explicit control required")
 
     def _provider_stopped(self, game: ShowmatchGame) -> None:
+        summary = self._failure(game)
         try:
             game.bid.stop(game.stamp())
         except BaseException as error:
@@ -133,6 +138,19 @@ class ShowmatchDriver:
             _LOGGER.exception("Showmatch stop unconfirmed")
             return
         game.notice = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
+        game.error = None
+        if summary is not None:
+            game.notice = summary
+
+    def _failure(self, game: ShowmatchGame) -> str:
+        if isinstance(game.failure, ArenaBudgetExhaustedError):
+            return "预算不足；费用已保守核销，可调预算并开始新局"
+        summary = failure_summary(self.registry.database.path, game.game_id)
+        if summary is None:
+            summary = bid_failure(game.owner.journal)
+        if summary is None:
+            summary = classify_failure(str(game.failure))
+        return summary
 
     def _stop_failed_play(self, game: ShowmatchGame) -> None:
         try:
@@ -176,6 +194,8 @@ class ShowmatchDriver:
             game.failure, game.error = error, message
             raise
         game.error = None
+        if state.status == GameStatus.SUSPENDED and cause == "provider_error":
+            game.error = self._failure(game)
 
     def _finish(self, game: ShowmatchGame) -> None:
         connection = self.registry.database.connection

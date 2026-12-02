@@ -1,6 +1,15 @@
 """agents 层实例 HTTP 发送门：重建受控认证头，不继承 SDK ambient headers。"""
 
 from dataclasses import dataclass
+from errno import (
+    ECONNABORTED,
+    ECONNREFUSED,
+    ECONNRESET,
+    ENETDOWN,
+    ENETUNREACH,
+    EPIPE,
+    ETIMEDOUT,
+)
 from typing import NoReturn
 
 import httpx2
@@ -16,6 +25,14 @@ class SDKTarget:
     host: str
     path: str
     headers: tuple[tuple[str, str], ...]
+    origin: str | None = None
+
+    def url(self) -> str:
+        """默认官方 HTTPS；动态目标只来自已验证的服务端配置。"""
+        origin = self.origin
+        if origin is None:
+            origin = "https://" + self.host
+        return origin + self.path
 
 
 class SDKRequestGuard:
@@ -41,7 +58,7 @@ class SDKRequestGuard:
         self.pending.clear()
         self.cancellation.release()
 
-    def record_transport_error(self, error: httpx2.TransportError) -> None:
+    def record_transport_error(self, error: BaseException) -> None:
         """仅由 inner IO/响应流读取边界调用；本地协议/配置错误不获网络归责。"""
         if self.cancellation.current() is not None:
             self.cancellation.cleanup_failed = True
@@ -50,11 +67,25 @@ class SDKRequestGuard:
         if isinstance(
             error,
             (
+                ConnectionError,
+                TimeoutError,
                 httpx2.NetworkError,
                 httpx2.TimeoutException,
                 httpx2.RemoteProtocolError,
                 httpx2.ProxyError,
             ),
+        ) or (
+            isinstance(error, OSError)
+            and error.errno
+            in (
+                ECONNABORTED,
+                ECONNREFUSED,
+                ECONNRESET,
+                ENETDOWN,
+                ENETUNREACH,
+                EPIPE,
+                ETIMEDOUT,
+            )
         ):
             self.has_network_failure = True
 
@@ -130,11 +161,13 @@ def _headers(request: httpx2.Request) -> tuple[tuple[bytes, bytes], ...]:
 
 def _matches(request: httpx2.Request, target: SDKTarget) -> bool:
     url = request.url
+    expected = httpx2.URL(target.url())
     return (
         request.method == "POST"
-        and url.scheme == "https"
-        and url.host == target.host
-        and url.port in (None, 443)
+        and url.scheme == expected.scheme
+        and url.host == expected.host
+        and url.port == expected.port
         and url.path == target.path
+        and url.raw_path == expected.raw_path
         and not (url.username or url.password or url.query or url.fragment)
     )

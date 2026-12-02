@@ -22,6 +22,7 @@ from pkddz.server.gateway_config import (
     GatewayCredentials,
     gateway_params,
 )
+from pkddz.server.provider_settings import ProviderSelection
 
 
 class UnpricedProvider:
@@ -66,15 +67,24 @@ class GatewayModels:
         identity: AgentIdentity,
         kind: str,
         profile: Literal["play-v1", "bid-v1"],
+        selection: ProviderSelection | None = None,
     ) -> sdk.SDKConfig:
         """同物理选手不同阶段各有独立会话，密钥只绑定该家原生协议。"""
-        if kind not in self.credentials.keys or identity.model_id != MODELS[kind]:
+        key = self.credentials.keys.get(kind)
+        model, origin = MODELS[kind], ORIGIN
+        if selection is not None:
+            key, model, origin = (
+                selection.api_key,
+                selection.model_id,
+                selection.base_url,
+            )
+        if key is None or identity.model_id != model:
             raise ValueError("网关选手尚未配置")
         gateway = sdk.GatewayProfile.model_validate(
             {
-                "base_url": ORIGIN,
+                "base_url": origin,
                 "protocol": PROTOCOLS[kind],
-                "api_key": self.credentials.keys[kind],
+                "api_key": key,
             }
         )
         return sdk.SDKConfig(

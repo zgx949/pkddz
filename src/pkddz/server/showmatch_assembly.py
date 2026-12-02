@@ -10,9 +10,11 @@ from fastapi import FastAPI
 from pkddz.agents import BaseAgent, DriverPolicy, PlayerBoundary, RetryPolicy
 from pkddz.engine import GameState, MillisecondClock, Seat
 from pkddz.server.arena_api import create_arena_router
+from pkddz.server.arena_audit_api import create_audit_router
 from pkddz.server.arena_session import ArenaSession
+from pkddz.server.arena_settings_api import create_provider_router
 from pkddz.server.media_registry import MediaRegistry
-from pkddz.server.referee_models import RefereeAuth
+from pkddz.server.referee_models import RefereeAuth, RefereeResources, RefereeSnapshot
 from pkddz.server.runtime_control import RuntimeController, StopWait
 from pkddz.server.runtime_driver import AgentFactory
 from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
@@ -93,6 +95,8 @@ class ShowmatchAssembly:
         self.seat_voices = seat_voices
         self.arena.attach(media, arena_tts, auth.token, seat_voices)
         app.include_router(create_arena_router(self.arena, self.port))
+        app.include_router(create_provider_router(self.arena, self.port))
+        self._audit_routes(app, auth)
         session = self.session
         if session is None:
             return
@@ -110,6 +114,22 @@ class ShowmatchAssembly:
         )
         app.include_router(
             create_showmatch_router(session, self.source, self.port, auth)
+        )
+
+    def _audit_routes(self, app: FastAPI, auth: RefereeAuth) -> None:
+        directory = None
+        if self.config is not None and self.config.enabled:
+            directory = self.config.journal_dir
+        resources = RefereeResources(
+            self.arena.registry.database.path,
+            (),
+            lambda _state: RefereeSnapshot(None, {}),
+            agent_journals=directory,
+        )
+        app.include_router(
+            create_audit_router(
+                resources, auth, self.port, self.arena.provider_settings.secrets
+            )
         )
 
     def presentations(self, state: GameState) -> Sequence[SeatPresentation] | None:

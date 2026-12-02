@@ -29,7 +29,7 @@ class SDKGuardedTransport(httpx2.AsyncBaseTransport):
             await self.guard.cancellation.checkpoint()
             try:
                 response = await self.inner.handle_async_request(request)
-            except httpx2.TransportError as error:
+            except (httpx2.TransportError, OSError) as error:
                 self.guard.record_transport_error(error)
                 raise
             if isinstance(response.stream, httpx2.AsyncByteStream):

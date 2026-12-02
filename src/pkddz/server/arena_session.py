@@ -31,9 +31,10 @@ from pkddz.server.arena_config import (
     provider_factory,
     read_credential,
 )
-from pkddz.server.arena_cost import ArenaBudgetExhaustedError, ArenaLedger
+from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.arena_dealing import _InitializingGame, launch_dealt_game
 from pkddz.server.arena_facts import ArenaFacts, create_arena_facts
+from pkddz.server.arena_settlement import settle_game
 from pkddz.server.arena_show import (
     ArenaPresentations,
     arena_drama,
@@ -41,6 +42,7 @@ from pkddz.server.arena_show import (
 )
 from pkddz.server.arena_status import game_status
 from pkddz.server.media_registry import MediaRegistry
+from pkddz.server.provider_settings import ProviderSettings
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.referee_timeline import RefereeTimeline
@@ -60,7 +62,6 @@ from pkddz.store import JsonObject
 from pkddz.tts import MacOSSayProvider, TTSProvider
 
 _JSON = TypeAdapter(JsonObject)
-_TERMINAL = (GameStatus.FINISHED, GameStatus.FORFEITED)
 
 
 class ArenaSession(ArenaPresentations):
@@ -95,6 +96,11 @@ class ArenaSession(ArenaPresentations):
             self.configured = key is not None
             factory = provider_factory()
             self.providers = factory(config, self.ledger, utc, key)
+            settings = getattr(self.providers, "settings", None)
+            if not isinstance(settings, ProviderSettings):
+                settings = ProviderSettings(config, key)
+            self.provider_settings = settings
+            self.configured = settings.current["deepseek"].api_key is not None
             self.configured_players = configured_players(
                 self.providers, deepseek=self.configured
             )
@@ -166,7 +172,10 @@ class ArenaSession(ArenaPresentations):
             controller = self._controller()
             self.admission.require_idle()
             require_roster(
-                players, self.configured_players, limited=self.ledger.limit_enabled
+                players,
+                self.configured_players,
+                limited=self.ledger.limit_enabled,
+                unpriced_deepseek=not self.provider_settings.current["deepseek"].priced,
             )
             if "deepseek" in players and not self.configured:
                 raise RefereeError(503, "DeepSeek unavailable")
@@ -193,30 +202,7 @@ class ArenaSession(ArenaPresentations):
             return self.status()
 
     def _settled(self, game_id: str, task: asyncio.Task[GameState]) -> None:
-        game = self.games[game_id]
-        if task is not game.task:
-            return
-        game.started.set()
-        state = self.registry.game(game_id).engine.state
-        failed = not task.cancelled() and task.exception() is not None
-        exhausted = self.controller is not None and (
-            self.controller.provider_exhausted(game_id)
-        )
-        if not self.ledger.spending_blocked and (
-            exhausted
-            or (failed and isinstance(task.exception(), ArenaBudgetExhaustedError))
-        ):
-            game.stopped = True
-            game.error = "请求失败或预算不足；费用已保守核销，可调预算并开始新局"
-        elif failed or state.status not in (*_TERMINAL, GameStatus.SUSPENDED):
-            game.error = "Arena execution paused; explicit control required"
-        if (
-            state.status == GameStatus.DEALT
-            and self.current == game_id
-            and not self.admission.strict_errors
-        ):
-            self.current = None
-            self.admission.release(game_id)
+        settle_game(self, game_id, task)
 
     def _observe(self, game_id: str) -> None:
         game = self.games[game_id]
@@ -263,15 +249,18 @@ class ArenaSession(ArenaPresentations):
                 self._settled(game_id, game.task)
             calls, cost, _reserved, cap = self.ledger.game(game_id)
             players, status, error = game.players, self._status(game_id), game.error
-            if cost is None:
+            if cost is None and error is None:
                 error = "Arena spending paused; trusted reconciliation required"
-        if self.ledger.has_unpriced:
+        if self.ledger.has_unpriced and error in (
+            None,
+            "Arena spending paused; trusted reconciliation required",
+        ):
             error = "存在未定价网关历史，费用未知；预算开启时付费选手封锁"
         return {
             "enabled": True,
             "deepseek_configured": self.configured,
             "configured_players": list(self.configured_players),
-            "model_id": self.config.model_id,
+            "model_id": self.provider_settings.current["deepseek"].model_id,
             "active_game_id": game_id,
             "status": status,
             "players": list(players),

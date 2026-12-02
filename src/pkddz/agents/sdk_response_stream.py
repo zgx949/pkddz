@@ -30,7 +30,7 @@ class SDKResponseStream(httpx2.AsyncByteStream):
         except CancelledError as error:
             self.guard.cancellation.remember(error)
             raise
-        except httpx2.TransportError as error:
+        except (httpx2.TransportError, OSError) as error:
             self.guard.record_transport_error(error)
             raise
 
@@ -38,6 +38,6 @@ class SDKResponseStream(httpx2.AsyncByteStream):
         """Response 决定何时关闭；只转发原流关闭，不关闭借用的 transport。"""
         try:
             await self.inner.aclose()
-        except httpx2.TransportError as error:
+        except (httpx2.TransportError, OSError) as error:
             self.guard.record_transport_error(error)
             raise

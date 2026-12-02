@@ -6,6 +6,7 @@ from pkddz.agents.agent_cost import Unpriced
 from pkddz.agents.gateway_io import GatewayResponseLimitError, public_boundary
 from pkddz.agents.gateway_stream import GatewayTransport
 from pkddz.agents.gateway_tools import gateway_tools
+from pkddz.agents.provider_target import provider_origin
 from pkddz.agents.sdk_capture import UnsafeSDKResponseError
 from pkddz.agents.sdk_config import SDKConfig
 from pkddz.agents.sdk_http import SDKHTTP
@@ -48,7 +49,9 @@ def protect(session: SDKSession, http: SDKHTTP, owner: object) -> None:
     http.capture.claim(owner)
     http.transport.inner = GatewayTransport(http.transport.inner)
     headers = (*headers, ("accept-encoding", "identity"))
-    http.protect(SDKTarget("www.heilovehei.com", path, headers), session.key)
+    origin = provider_origin(profile.base_url)
+    host = httpx2.URL(origin).netloc.decode()
+    http.protect(SDKTarget(host, path, headers, origin), session.key)
 
 
 async def request(http: SDKHTTP, body: JsonObject) -> JsonObject:
@@ -71,7 +74,7 @@ async def _read(
     http: SDKHTTP, body: JsonObject, target: SDKTarget
 ) -> tuple[int, JsonObject]:
     response = await http.client.post(
-        "https://" + target.host + target.path,
+        target.url(),
         json=body,
         timeout=httpx2.Timeout(
             _READ_TIMEOUT_S,

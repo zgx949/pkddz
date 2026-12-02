@@ -28,11 +28,11 @@ from pkddz.agents import (
 )
 from pkddz.core import RulesConfig
 from pkddz.engine import Seat, build_observation
-from pkddz.server.arena_config import read_credential
 from pkddz.server.arena_provider import BudgetedProvider
 from pkddz.server.arena_session import ArenaSession
 from pkddz.server.gateway_config import GATEWAY_KINDS, PROTOCOLS, gateway_params
 from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
+from pkddz.server.provider_settings import ProviderSelection
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.server.seat_roles_bot import BotProvider
 from pkddz.server.seat_roles_service import performance, prompt
@@ -93,17 +93,17 @@ class ShowmatchProviders:
         self.closed = False
         self.close_task: asyncio.Task[None] | None = None
         self.secrets: tuple[str, ...] = ()
+        self.selections: dict[str, dict[str, ProviderSelection]] = {}
         self.gateway = GatewayModels(arena.config.gateway, arena.ledger)
-        self.secrets = self.gateway.credentials.secrets()
-        key = read_credential(arena.config)
-        if key is not None:
-            self.secrets = (key, *self.secrets)
+        self.secrets = arena.provider_settings.secrets()
 
     def register(self, game: ShowmatchGame) -> None:
         """新局只登记一次；重发和桥接不重置资源或费用。"""
         if self.closed or game.game_id in self.games:
             raise ValueError("Showmatch provider ownership conflict")
         self.games[game.game_id] = game
+        self.selections[game.game_id] = self.arena.provider_settings.snapshot()
+        self.secrets = (*self.secrets, *self.arena.provider_settings.secrets())
 
     def blocked(self) -> bool:
         """公开 ledger 投影为 None 即全局封锁，不读内部可变字典。"""
@@ -132,7 +132,7 @@ class ShowmatchProviders:
         )
         sink = BidAuditSink(game, self.arena.ledger, seat)
         self.bid_sinks[game.game_id, seat] = sink
-        price = self.price(roster.provider)
+        price = self.price(roster.provider, game.game_id)
         provider = self._model(identity, "bid-v1", sink.on_reserved, roster.provider)
         audit = AuditConfig(
             self.arena.registry.database.connection,
@@ -188,7 +188,7 @@ class ShowmatchProviders:
             ),
         )
         if roster.actor_kind == "model":
-            price = self.price(roster.provider)
+            price = self.price(roster.provider, game.game_id)
             provider = self._model(identity, "play-v1", None, roster.provider)
         sink = PlayAuditSink(
             runtime.database.connection, self.arena.ledger, game.game_id
@@ -213,7 +213,9 @@ class ShowmatchProviders:
     ) -> Provider:
         config = self.arena.config
         if kind in GATEWAY_KINDS:
-            checked = self.gateway.config(identity, kind, profile)
+            checked = self.gateway.config(
+                identity, kind, profile, self.selections[identity.game_id][kind]
+            )
             gateway = sdk.create_gateway_provider(checked)
             self._own(gateway)
             return UnpricedProvider(gateway, self.arena.ledger, identity.game_id, hook)
@@ -222,13 +224,17 @@ class ShowmatchProviders:
             self.params(),
             config.api_key_env,
             Decimal("1000"),
-            self.price("deepseek"),
+            self.price("deepseek", identity.game_id),
             1000,
             tool_profile=profile,
             budget_limit_enabled=lambda: self.arena.ledger.limit_enabled,
+            base_url=self.selections[identity.game_id][kind].base_url,
+            api_key=self.selections[identity.game_id][kind].api_key,
         )
         provider = sdk.create_deepseek_provider(checked)
         self._own(provider)
+        if isinstance(checked.price, Unpriced):
+            return UnpricedProvider(provider, self.arena.ledger, identity.game_id, hook)
         return BudgetedProvider(
             provider,
             self.arena.ledger,
@@ -328,9 +334,16 @@ class ShowmatchProviders:
             raise ValueError("尚未锁定映射")
         return self.persona_seat(mapping[int(seat)])
 
-    def price(self, kind: str = "deepseek") -> TokenPrice | Unpriced:
+    def price(
+        self, kind: str = "deepseek", game_id: str | None = None
+    ) -> TokenPrice | Unpriced:
         """未定价网关不沿用DeepSeek费率。"""
         if kind in GATEWAY_KINDS:
+            return Unpriced()
+        selection = self.arena.provider_settings.current["deepseek"]
+        if game_id is not None:
+            selection = self.selections[game_id]["deepseek"]
+        if not selection.priced:
             return Unpriced()
         return self.deepseek_price()
 

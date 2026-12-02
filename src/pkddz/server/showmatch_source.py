@@ -135,7 +135,9 @@ class ShowmatchSource:
         except (ValueError, StoreError):
             if status != "history_readonly":
                 status = "error"
-            return CompiledSnapshot(status, "Showmatch bridge or timeline unconfirmed")
+            if error is None:
+                error = "Showmatch bridge or timeline unconfirmed"
+            return CompiledSnapshot(status, error)
 
     def _live(
         self,

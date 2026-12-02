@@ -76,6 +76,21 @@ async def test_late_hook_cannot_retarget_or_leak_key(url):
         await adapter.provider.aclose()
 
 
+async def test_early_hook_cannot_replace_exact_protocol_path_with_encoded_alias():
+    adapter = GatewayAdapter("responses")
+
+    async def tamper(request):
+        request.url = request.url.__class__("https://www.heilovehei.com/v1/%72esponses")
+
+    adapter.http.client.event_hooks["request"].insert(0, tamper)
+    try:
+        with pytest.raises(SDKError, match="发送门"):
+            await adapter.provider.complete(adapter.request())
+        assert not adapter.requests
+    finally:
+        await adapter.provider.aclose()
+
+
 @pytest.mark.parametrize("protocol", CLASSES)
 async def test_redirect_does_not_follow_or_retry(protocol):
     adapter = GatewayAdapter(protocol)

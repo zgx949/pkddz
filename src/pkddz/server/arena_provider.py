@@ -30,8 +30,9 @@ from pkddz.core import RulesConfig
 from pkddz.engine import Seat, build_observation
 from pkddz.server.arena_config import ArenaConfig, Players
 from pkddz.server.arena_cost import ArenaBudgetError, ArenaLedger
-from pkddz.server.gateway_config import GATEWAY_KINDS, MODELS, PROTOCOLS, gateway_params
+from pkddz.server.gateway_config import GATEWAY_KINDS, PROTOCOLS, gateway_params
 from pkddz.server.gateway_provider import GatewayModels, UnpricedProvider
+from pkddz.server.provider_settings import ProviderSelection, ProviderSettings
 from pkddz.server.public_banter import PublicBanter
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.server.seat_roles_bot import BotProvider
@@ -176,11 +177,10 @@ class ConfiguredProviders:
         self.ledger = ledger
         self.utc = utc
         self.key = key
+        self.settings = ProviderSettings(_config, key)
         self.gateway = GatewayModels(_config.gateway, ledger)
-        self.configured_players = ["greedy_bot", "random_bot"]
-        if key is not None:
-            self.configured_players.append("deepseek")
-        self.configured_players.extend(self.gateway.credentials.keys)
+        self.configured_players = self.settings.available()
+        self.selections: dict[str, dict[str, ProviderSelection]] = {}
         self.games: dict[str, Players] = {}
         self.banter: dict[str, PublicBanter] = {}
         self.owned: list[_OwnedProvider] = []
@@ -197,11 +197,10 @@ class ConfiguredProviders:
         """新局配置一次后禁止换席；缺 key 时只允许显式纯 Bot。"""
         if self.closed or game_id in self.games:
             raise ValueError("Arena provider ownership conflict")
-        if "deepseek" in players and self.key is None:
-            raise ValueError("DeepSeek unavailable")
-        if any(kind not in self.configured_players for kind in players):
+        if any(kind not in self.settings.available() for kind in players):
             raise ValueError("选手尚未配置")
         self.games[game_id] = players
+        self.selections[game_id] = self.settings.snapshot()
         self.banter[game_id] = PublicBanter()
 
     def agent(
@@ -211,10 +210,8 @@ class ConfiguredProviders:
         game_id = runtime.engine.game_id
         kind = self.games[game_id][int(seat)]
         model_id: str = kind
-        if kind == "deepseek":
-            model_id = self.config.model_id
-        if kind in GATEWAY_KINDS:
-            model_id = MODELS[kind]
+        if kind in self.selections[game_id]:
+            model_id = self.selections[game_id][kind].model_id
         identity = AgentIdentity(game_id, seat, f"arena-{int(seat)}-{kind}", model_id)
         rules = RulesConfig(
             **runtime.engine.state.created.payload.rules_config.model_dump()
@@ -230,7 +227,9 @@ class ConfiguredProviders:
             role=performance(snapshot, int(seat), custom_only=True),
         )
         if kind == "deepseek":
-            price = _price(self.config)
+            price = Unpriced()
+            if self.selections[game_id][kind].priced:
+                price = _price(self.config)
             provider = self._deepseek(identity, price)
         if kind in GATEWAY_KINDS:
             price = Unpriced()
@@ -248,7 +247,9 @@ class ConfiguredProviders:
         )
 
     def _gateway(self, identity: AgentIdentity, kind: str) -> Provider:
-        config = self.gateway.config(identity, kind, "play-v1")
+        config = self.gateway.config(
+            identity, kind, "play-v1", self.selections[identity.game_id][kind]
+        )
         provider = sdk.create_gateway_provider(config)
         self.owned.append(provider)
         close_inner = None
@@ -257,7 +258,10 @@ class ConfiguredProviders:
         self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
         return UnpricedProvider(provider, self.ledger, identity.game_id, None)
 
-    def _deepseek(self, identity: AgentIdentity, price: TokenPrice) -> Provider:
+    def _deepseek(
+        self, identity: AgentIdentity, price: TokenPrice | Unpriced
+    ) -> Provider:
+        selection = self.selections[identity.game_id]["deepseek"]
         config = sdk.SDKConfig(
             identity,
             {"max_output_tokens": self.config.max_tokens},
@@ -266,6 +270,8 @@ class ConfiguredProviders:
             price,
             1000,
             budget_limit_enabled=lambda: self.ledger.limit_enabled,
+            base_url=selection.base_url,
+            api_key=selection.api_key,
         )
         provider = sdk.create_deepseek_provider(config)
         self.owned.append(provider)
@@ -273,6 +279,8 @@ class ConfiguredProviders:
         if provider.http.owned:
             close_inner = provider.http.transport.inner.aclose
         self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
+        if isinstance(price, Unpriced):
+            return UnpricedProvider(provider, self.ledger, identity.game_id, None)
         return BudgetedProvider(provider, self.ledger, identity.game_id, price)
 
     def _settings(
@@ -321,10 +329,7 @@ class ConfiguredProviders:
         return None
 
     def _secrets(self) -> tuple[str, ...]:
-        keys = self.gateway.credentials.secrets()
-        if self.key is None:
-            return keys
-        return (self.key, *keys)
+        return self.settings.secrets()
 
     async def aclose(self) -> None:
         """controller 已终止全部任务后关闭自有 SDK；取消可重试。"""

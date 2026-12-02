@@ -33,6 +33,7 @@ from pkddz.agents.base import (
     TurnOutcome,
 )
 from pkddz.agents.bots import BotClock, BotDriver, Decision, greedy_bot, random_bot
+from pkddz.agents.provider_target import controls, model_identifier, provider_url
 from pkddz.agents.schema_export import (
     export_anthropic_tools,
     export_gemini_tools,
@@ -143,3 +144,5 @@ __all__ += [
     "bid_tools",
 ]
 __all__ += ["personas"]
+
+__all__ += ["controls", "model_identifier", "provider_url"]

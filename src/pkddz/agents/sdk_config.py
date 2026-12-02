@@ -8,9 +8,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
+from pydantic import SecretStr
+
 from pkddz.agents.agent_cost import TokenPrice, Unpriced
 from pkddz.agents.agent_types import AgentIdentity
 from pkddz.agents.gateway_profile import GatewayProfile
+from pkddz.agents.provider_target import provider_url
 from pkddz.store import JsonObject
 
 
@@ -31,6 +34,8 @@ class SDKConfig:
     tool_profile: Literal["play-v1", "bid-v1"] = "play-v1"
     budget_limit_enabled: Callable[[], bool] | None = None
     gateway: GatewayProfile | None = None
+    base_url: str = "https://api.deepseek.com"
+    api_key: SecretStr | None = None
 
 
 def validate_config(config: SDKConfig) -> SDKConfig:
@@ -46,7 +51,12 @@ def validate_config(config: SDKConfig) -> SDKConfig:
         raise ValueError("必须显式提供有限正费用上限")
     if not isinstance(config.price, (TokenPrice, Unpriced)):
         raise ValueError("必须注入经确认的 TokenPrice")
-    if isinstance(config.price, Unpriced) and config.gateway is None:
+    provider_url(config.base_url)
+    if (
+        isinstance(config.price, Unpriced)
+        and config.gateway is None
+        and config.api_key is None
+    ):
         raise ValueError("未知价格只允许显式网关配置")
     if type(config.call_budget) is not int or config.call_budget <= 0:
         raise ValueError("必须显式提供有限正调用预算")
@@ -55,6 +65,8 @@ def validate_config(config: SDKConfig) -> SDKConfig:
 
 def credential(config: SDKConfig) -> str:
     """只读取调用方指定的一项；错误不包含名称、值或原始异常。"""
+    if config.api_key is not None:
+        return config.api_key.get_secret_value()
     if config.gateway is not None:
         return config.gateway.api_key.get_secret_value()
     key = os.environ.get(config.api_key_env)

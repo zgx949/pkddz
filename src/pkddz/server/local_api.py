@@ -49,6 +49,20 @@ class LocalApiBoundary:
         if request.method == "POST":
             _write_guard(request, host)
 
+    async def private_read(self, request: Request) -> None:
+        """私有审计和配置读写也要求同源自定义头，拒绝跨站 GET。"""
+        await self.guard(request)
+        host = _single(request, "host")
+        origin = request.url.scheme + "://" + host
+        referer = _single(request, "referer")
+        if (
+            _single(request, "x-arena-request") != "1"
+            or _single(request, "sec-fetch-site") not in ("", "same-origin", "none")
+            or _single(request, "origin") not in ("", origin)
+            or (referer and not referer.startswith(origin + "/"))
+        ):
+            raise RefereeError(403, "Arena forbidden")
+
 
 def _single(request: Request, name: str) -> str:
     values = request.headers.getlist(name)
