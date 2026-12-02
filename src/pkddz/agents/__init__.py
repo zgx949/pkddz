@@ -11,11 +11,15 @@ from pkddz.agents.agent_cost import (
     load_prices,
     require_price,
 )
+from pkddz.agents.agent_fallback import LocalFallback
 from pkddz.agents.agent_logging import AuditConfig
 from pkddz.agents.agent_types import (
     AgentIdentity,
+    ModelCallError,
+    ModelUsageError,
     PlayerBoundary,
     Provider,
+    ProviderAdmissionError,
     ProviderFailure,
     ProviderRequest,
     ProviderResponse,
@@ -86,7 +90,10 @@ __all__ = [
     "LifecycleBinding",
     "ListLegalActionsArgs",
     "ListLegalActionsResult",
+    "LocalFallback",
+    "ModelCallError",
     "ModelSettings",
+    "ModelUsageError",
     "Observation",
     "PlayerBoundary",
     "PlayerSession",
@@ -94,6 +101,7 @@ __all__ = [
     "PlayerTools",
     "PricingError",
     "Provider",
+    "ProviderAdmissionError",
     "ProviderFailure",
     "ProviderRequest",
     "ProviderResponse",

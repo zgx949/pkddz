@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 import httpx2
-from tests.agents.gateway_support import CLASSES, KEY, reply
+from tests.agents.gateway_support import KEY, native_response, reply
 from tests.server.showmatch_support import bundle_at
 
 from pkddz.agents import ProviderRequest, sdk
@@ -44,8 +44,8 @@ class NativeGateway:
         checked = replace(config, api_key_env="PKDDZ_TEST_ITEM96_KEY")
         protocol = checked.gateway.protocol
         transport = httpx2.MockTransport(self.handle)
-        http = sdk.SDKHTTP.offline(checked, transport)
-        provider = CLASSES[protocol](checked, http)
+        http = httpx2.AsyncClient(transport=transport, timeout=60)
+        provider = sdk.PydanticProvider(checked, protocol, http)
         self.providers.append(provider)
         return provider
 
@@ -69,7 +69,7 @@ class NativeGateway:
         name, arguments = await self.tool(protocol, observation)
         document = reply(protocol, name)
         set_arguments(protocol, document, arguments)
-        return httpx2.Response(200, json=document, request=request)
+        return native_response(protocol, request, 200, document)
 
     async def tool(self, protocol, observation):
         """Issue one real query/result roundtrip per seat in each stage."""
@@ -127,7 +127,7 @@ def check_auth(protocol, request):
     """Each family's distinct synthetic credential reaches only its own route."""
     header, suffix = {
         "responses": ("authorization", "CODEX"),
-        "messages": ("x-api-key", "CLAUDE"),
+        "messages": ("authorization", "CLAUDE"),
         "generateContent": ("x-goog-api-key", "GEMINI"),
     }[protocol]
     assert request.url.host == "www.heilovehei.com"

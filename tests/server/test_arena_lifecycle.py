@@ -17,7 +17,7 @@ from pkddz.store import read_events, read_llm_calls
 
 
 @pytest.mark.parametrize("status", [401, 402])
-async def test_http_failure_preserves_reservation_and_pauses_without_retry(
+async def test_http_failure_fallback_respects_next_turn_budget_block(
     tmp_path, monkeypatch, status
 ):
     async def failure(request):
@@ -35,8 +35,8 @@ async def test_http_failure_preserves_reservation_and_pauses_without_retry(
                 bundle.arena.games[game_id].task, return_exceptions=True
             )
             state = (await http.get("/api/arena/status")).json()
-            assert state["status"] == "paused" and state["cost_usd"] is None
-            assert state["spent_usd"] is None and state["reserved_usd"] == "0.3024576"
+            assert state["status"] == "stopped" and state["cost_usd"] == "0.3024576"
+            assert state["spent_usd"] == "0.3024576" and state["reserved_usd"] == "0"
             assert state["error"] and KEY not in json.dumps(state)
             assert len(fake.requests) == 1
             assert (
@@ -44,8 +44,8 @@ async def test_http_failure_preserves_reservation_and_pauses_without_retry(
             ).status_code == 409
             assert (
                 await http.post(f"/api/arena/games/{game_id}/stop", json={})
-            ).status_code == 200
-            assert (await http.post("/api/arena/games", json={})).status_code == 503
+            ).status_code == 409
+            assert not state["spending_blocked"]
             assert (
                 await http.post("/api/arena/games", json={"players": BOT_PLAYERS})
             ).status_code == 201
@@ -132,11 +132,9 @@ async def test_sdk_http_closes_after_controller_and_database(tmp_path, monkeypat
         response = await http.post("/api/arena/games", json={})
         await bundle.arena.games[response.json()["active_game_id"]].task
     providers = bundle.arena.providers.owned
-    assert providers and not any(
-        provider.http.client.is_closed for provider in providers
-    )
+    assert providers and not any(provider.client.is_closed for provider in providers)
     await bundle.close()
-    assert all(provider.http.client.is_closed for provider in providers)
+    assert all(provider.client.is_closed for provider in providers)
     assert bundle.app.is_drained and bundle.arena.ledger._closed
 
 

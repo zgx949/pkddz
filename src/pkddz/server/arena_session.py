@@ -42,6 +42,7 @@ from pkddz.server.arena_show import (
 )
 from pkddz.server.arena_status import game_status
 from pkddz.server.media_registry import MediaRegistry
+from pkddz.server.provider_failure import failure_summary
 from pkddz.server.provider_settings import ProviderSettings
 from pkddz.server.referee_backups import BackupAuthority
 from pkddz.server.referee_models import RefereeError
@@ -249,6 +250,8 @@ class ArenaSession(ArenaPresentations):
                 self._settled(game_id, game.task)
             calls, cost, _reserved, cap = self.ledger.game(game_id)
             players, status, error = game.players, self._status(game_id), game.error
+            if error is None:
+                error = failure_summary(self.registry.database.path, game_id)
             if cost is None and error is None:
                 error = "Arena spending paused; trusted reconciliation required"
         if self.ledger.has_unpriced and error in (

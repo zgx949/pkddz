@@ -11,6 +11,7 @@ from pkddz.agents import (
     AgentIdentity,
     AuditConfig,
     BaseAgent,
+    LocalFallback,
     ModelSettings,
     PlayerBoundary,
     Provider,
@@ -44,8 +45,6 @@ from pkddz.store import JsonObject
 
 class OwnedProvider(Protocol):
     """本装配拥有的 SDK 公开资源，不把任意外部 Provider 当自有。"""
-
-    http: sdk.SDKHTTP
 
     async def complete(self, request: ProviderRequest) -> ProviderResponse:
         """执行唯一 SDK 尝试。"""
@@ -155,6 +154,7 @@ class ShowmatchProviders:
             ),
             SubmissionBinding("submit_bid", "decision_id"),
             public_context=lambda: self.bid_context(game),
+            fallback=LocalFallback(RulesConfig()),
         )
         agent = BaseAgent(provider, boundary, audit, settings)
         game.agents[seat] = agent
@@ -244,10 +244,7 @@ class ShowmatchProviders:
         )
 
     def _own(self, provider: OwnedProvider) -> None:
-        inner = None
-        if provider.http.owned:
-            inner = provider.http.transport.inner.aclose
-        self.cleanups.append(ProviderCleanup(provider.aclose, inner))
+        self.cleanups.append(ProviderCleanup(provider.aclose, None))
 
     def _play_settings(
         self, runtime: GameRuntime, seat: Seat, rules: RulesConfig, kind: str
@@ -285,6 +282,7 @@ class ShowmatchProviders:
             self.tools(kind, "play-v1"),
             ({"role": "system", "content": content},),
             public_context=lambda: self.play_context(runtime, mapping),
+            fallback=LocalFallback(rules),
         )
 
     def bid_context(self, game: ShowmatchGame) -> tuple[JsonObject, ...]:

@@ -8,21 +8,15 @@ from decimal import Decimal
 import httpx2
 from pydantic import SecretStr
 
-from pkddz.agents import AgentIdentity, ProviderRequest, Unpriced
-from pkddz.agents.gateway_native import GatewayClaudeProvider, GatewayGeminiProvider
+from pkddz.agents import AgentIdentity, ProviderRequest, Unpriced, sdk
 from pkddz.agents.gateway_profile import GatewayProfile
-from pkddz.agents.responses_agent import ResponsesProvider
+from pkddz.agents.pydantic_provider import PydanticProvider
 from pkddz.agents.sdk_config import SDKConfig
-from pkddz.agents.sdk_http import SDKHTTP
 from pkddz.engine import Seat
 
 KEY = "synthetic-item96-private-key"
-CLASSES = {
-    "responses": ResponsesProvider,
-    "messages": GatewayClaudeProvider,
-    "generateContent": GatewayGeminiProvider,
-}
 PARAMS = {
+    "chat_completions": {},
     "responses": {"reasoning_effort": "low"},
     "messages": {"thinking": {"type": "disabled"}},
     "generateContent": {"thinking_config": {"thinking_level": "MINIMAL"}},
@@ -30,7 +24,7 @@ PARAMS = {
 
 
 class GatewayAdapter:
-    """Real adapter, guard and native history over an exclusively fake transport."""
+    """Native PydanticAI and own-seat history over an exclusively fake transport."""
 
     def __init__(self, protocol, profile="play-v1"):
         """Bind only a synthetic private key and an intercepted protocol."""
@@ -46,14 +40,14 @@ class GatewayAdapter:
             10,
             tool_profile=profile,
             budget_limit_enabled=lambda: False,
-            gateway=GatewayProfile(
-                base_url="https://www.heilovehei.com",
-                protocol=protocol,
-                api_key=SecretStr(KEY),
-            ),
+            gateway=_profile(protocol),
+            base_url="https://www.heilovehei.com",
+            api_key=SecretStr(KEY),
         )
-        self.http = SDKHTTP.offline(self.config, httpx2.MockTransport(self.handle))
-        self.provider = CLASSES[protocol](self.config, self.http)
+        self.http = httpx2.AsyncClient(
+            transport=httpx2.MockTransport(self.handle), timeout=60
+        )
+        self.provider = PydanticProvider(self.config, protocol, self.http)
 
     async def handle(self, incoming):
         """Consume one explicit script entry per real transport call."""
@@ -64,7 +58,7 @@ class GatewayAdapter:
         if callable(item):
             return await item(incoming)
         status, body = item
-        return httpx2.Response(status, json=body, request=incoming)
+        return native_response(self.protocol, incoming, status, body)
 
     def request(self):
         """Use the fixed seat and exactly the session tool schema."""
@@ -84,7 +78,7 @@ class GatewayAdapter:
                     },
                 },
             ),
-            tuple(self.provider.session.tools),
+            tuple(sdk.protocol_tools(self.protocol, self.config.tool_profile)),
         )
 
     def continuation(self, incoming, response):
@@ -122,6 +116,8 @@ class GatewayAdapter:
 
 def reply(protocol, name="get_rules"):
     """Native response shapes include real-probe cache writes and optional omissions."""
+    if protocol == "chat_completions":
+        return chat_reply(name)
     if protocol == "responses":
         return responses_reply(name)
     if protocol == "messages":
@@ -134,7 +130,11 @@ def responses_reply(name):
     return {
         "status": "completed",
         "output": [
-            {"type": "reasoning", "id": "reasoning-1", "summary": []},
+            {
+                "type": "reasoning",
+                "id": "reasoning-1",
+                "summary": [{"type": "summary_text", "text": "private reasoning"}],
+            },
             {
                 "type": "function_call",
                 "id": "fc-1",
@@ -185,7 +185,7 @@ def gemini_reply(name):
                     "role": "model",
                     "parts": [
                         {
-                            "thoughtSignature": "synthetic-signature",
+                            "thoughtSignature": "c3ludGhldGljLXNpZ25hdHVyZQ==",
                             "functionCall": {"name": name, "args": {}},
                         }
                     ],
@@ -196,5 +196,121 @@ def gemini_reply(name):
             "promptTokenCount": 10,
             "candidatesTokenCount": 2,
             "totalTokenCount": 12,
+        },
+    }
+
+
+def native_response(protocol, request, status, body):
+    """Return Anthropic SSE through its real native streaming parser."""
+    if protocol != "messages" or status != 200:
+        return httpx2.Response(status, json=body, request=request)
+    initial = {**body, "id": "msg", "type": "message", "model": "mock", "content": []}
+    events = [("message_start", {"type": "message_start", "message": initial})]
+    events.extend(_content_events(body))
+    events.extend(
+        [
+            (
+                "message_delta",
+                {
+                    "type": "message_delta",
+                    "delta": {"stop_reason": "tool_use"},
+                    "usage": body["usage"],
+                },
+            ),
+            ("message_stop", {"type": "message_stop"}),
+        ]
+    )
+    content = "".join(
+        "event: " + name + "\ndata: " + json.dumps(data) + "\n\n"
+        for name, data in events
+    )
+    return httpx2.Response(
+        status,
+        text=content,
+        headers={"content-type": "text/event-stream"},
+        request=request,
+    )
+
+
+def _content_events(body):
+    events = []
+    for index, block in enumerate(body["content"]):
+        events.extend(_block_events(index, block))
+    return events
+
+
+def _block_events(index, block):
+    initial = block
+    if block["type"] == "tool_use":
+        initial = {**block, "input": {}}
+    events = [
+        (
+            "content_block_start",
+            {
+                "type": "content_block_start",
+                "index": index,
+                "content_block": initial,
+            },
+        )
+    ]
+    if block["type"] == "tool_use":
+        partial = block["input"]
+        if not isinstance(partial, str):
+            partial = json.dumps(partial)
+        events.append(
+            (
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {"type": "input_json_delta", "partial_json": partial},
+                },
+            )
+        )
+    events.append(
+        ("content_block_stop", {"type": "content_block_stop", "index": index})
+    )
+    return events
+
+
+def _profile(protocol):
+    if protocol == "chat_completions":
+        return None
+    return GatewayProfile(
+        base_url="https://www.heilovehei.com", protocol=protocol, api_key=SecretStr(KEY)
+    )
+
+
+def chat_reply(name):
+    """DeepSeek native reasoning and cache hits survive normalization."""
+    return {
+        "id": "chat",
+        "created": 0,
+        "object": "chat.completion",
+        "model": "synthetic-model",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "reasoning_content": "private reasoning",
+                    "tool_calls": [
+                        {
+                            "id": "call-1",
+                            "type": "function",
+                            "function": {"name": name, "arguments": "{}"},
+                        }
+                    ],
+                },
+            }
+        ],
+        "usage": {
+            "prompt_tokens": 10,
+            "completion_tokens": 2,
+            "total_tokens": 12,
+            "prompt_cache_hit_tokens": 3,
+            "prompt_cache_miss_tokens": 7,
         },
     }

@@ -115,7 +115,7 @@ async def test_three_native_protocols_rebind_only_to_trusted_new_origins(
 def check_new_auth(protocol, request):
     header, kind = {
         "responses": ("authorization", "openai"),
-        "messages": ("x-api-key", "claude"),
+        "messages": ("authorization", "claude"),
         "generateContent": ("x-goog-api-key", "gemini"),
     }[protocol]
     assert request.headers[header].endswith(NEW_KEY + "-" + kind)

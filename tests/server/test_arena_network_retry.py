@@ -57,7 +57,7 @@ async def test_first_network_failure_retries_and_finishes_without_global_lock(
 
 
 @pytest.mark.parametrize("stage", ["bid", "play"])
-async def test_three_network_failures_stop_only_current_game_then_new_game_works(
+async def test_three_network_failures_fallback_current_turn_then_real_model_recovers(
     tmp_path, monkeypatch, stage
 ):
     bundle, model = await bundle_at(
@@ -74,7 +74,7 @@ async def test_three_network_failures_stop_only_current_game_then_new_game_works
         game = await finish(bundle, created.game_id)
         await asyncio.sleep(0)
         ledger = bundle.arena.ledger
-        assert fault.failed == 3 and game.status() == "stopped"
+        assert fault.failed == 3 and game.status() == "finished"
         assert ledger.reserved == 0 and ledger.spent is not None
         assert not ledger.data.blocked
         charged = sum(ledger.conservative(created.game_id).values())
@@ -117,6 +117,8 @@ async def test_classic_platform_errors_retry_three_times_then_allow_new_game(
     tmp_path, monkeypatch, status
 ):
     async def failure(request):
+        if len(fake.requests) == 3:
+            fake.gate = None
         return httpx2.Response(status, request=request, json={"error": "synthetic"})
 
     fake = FakeDeepSeek(gate=failure)
@@ -135,9 +137,9 @@ async def test_classic_platform_errors_retry_three_times_then_allow_new_game(
             game = result.json()["active_game_id"]
             await bundle.arena.games[game].task
             state = (await http.get("/api/arena/status")).json()
-            assert state["status"] == "stopped" and not state["spending_blocked"]
-            assert len(fake.requests) == 3 and Decimal(state["reserved_usd"]) == 0
-            assert Decimal(state["spent_usd"]) == 3 * bundle.arena.ledger.worst_case
+            assert state["status"] == "finished" and not state["spending_blocked"]
+            assert len(fake.requests) > 3 and Decimal(state["reserved_usd"]) == 0
+            assert Decimal(state["spent_usd"]) >= 3 * bundle.arena.ledger.worst_case
             fake.gate = None
             assert (await http.post("/api/arena/games", json={})).status_code == 201
     finally:

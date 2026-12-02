@@ -13,6 +13,8 @@ BLOCKED = (
     "anthropic",
     "google",
     "httpx2",
+    "httpx",
+    "pydantic_ai",
     "mcp",
     "mcp_types",
     "fastapi",
@@ -73,7 +75,7 @@ def check_facade():
         stack.enter_context(mock.patch.object(socket, "getaddrinfo", network))
         sys.addaudithook(audit)
         sdk = importlib.import_module("pkddz.agents.sdk")
-        assert len(sdk.__all__) == 11
+        assert len(sdk.__all__) == 7
     return counts
 
 

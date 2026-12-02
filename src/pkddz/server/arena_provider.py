@@ -12,9 +12,13 @@ from pkddz.agents import (
     AgentIdentity,
     AuditConfig,
     BaseAgent,
+    LocalFallback,
+    ModelCallError,
     ModelSettings,
+    ModelUsageError,
     PlayerBoundary,
     Provider,
+    ProviderAdmissionError,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
@@ -99,15 +103,12 @@ class BudgetedProvider:
             if self.on_reserved is not None:
                 self.on_reserved(request)
             response = await self.provider.complete(request)
-            if response.usage is None:
-                self.ledger.uncertain()
-                return response
-            self._require_bounds(response.usage)
-            self.ledger.settle(
-                self.game_id, request.attempt_id, self.price.cost(response.usage)
-            )
+            self._settle_response(request, response)
             return response
-        except RetryableProviderError as error:
+        except ModelUsageError as error:
+            self.ledger.uncertain()
+            raise ProviderAdmissionError(str(error)) from error
+        except (RetryableProviderError, ModelCallError) as error:
             self._settle_retryable(request, error)
             raise
         except asyncio.CancelledError:
@@ -120,6 +121,17 @@ class BudgetedProvider:
             self.ledger.uncertain()
             raise
 
+    def _settle_response(
+        self, request: ProviderRequest, response: ProviderResponse
+    ) -> None:
+        if response.usage is None:
+            self.ledger.uncertain()
+            return
+        self._require_bounds(response.usage)
+        self.ledger.settle(
+            self.game_id, request.attempt_id, self.price.cost(response.usage)
+        )
+
     async def _unlimited(self, request: ProviderRequest) -> ProviderResponse:
         self.ledger.start_unlimited(self.game_id, request.attempt_id)
         amount = Decimal(0)
@@ -130,7 +142,7 @@ class BudgetedProvider:
             if response.usage is not None:
                 amount = self.price.cost(response.usage)
             return response
-        except RetryableProviderError as error:
+        except (RetryableProviderError, ModelCallError) as error:
             if error.usage is not None:
                 amount = self.price.cost(error.usage)
             raise
@@ -138,7 +150,7 @@ class BudgetedProvider:
             self.ledger.finish_unlimited(self.game_id, request.attempt_id, amount)
 
     def _settle_retryable(
-        self, request: ProviderRequest, error: RetryableProviderError
+        self, request: ProviderRequest, error: RetryableProviderError | ModelCallError
     ) -> None:
         try:
             if error.usage is None:
@@ -252,10 +264,7 @@ class ConfiguredProviders:
         )
         provider = sdk.create_gateway_provider(config)
         self.owned.append(provider)
-        close_inner = None
-        if provider.http.owned:
-            close_inner = provider.http.transport.inner.aclose
-        self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
+        self._cleanups.append(_OwnedCleanup(provider.aclose, None))
         return UnpricedProvider(provider, self.ledger, identity.game_id, None)
 
     def _deepseek(
@@ -275,10 +284,7 @@ class ConfiguredProviders:
         )
         provider = sdk.create_deepseek_provider(config)
         self.owned.append(provider)
-        close_inner = None
-        if provider.http.owned:
-            close_inner = provider.http.transport.inner.aclose
-        self._cleanups.append(_OwnedCleanup(provider.aclose, close_inner))
+        self._cleanups.append(_OwnedCleanup(provider.aclose, None))
         if isinstance(price, Unpriced):
             return UnpricedProvider(provider, self.ledger, identity.game_id, None)
         return BudgetedProvider(provider, self.ledger, identity.game_id, price)
@@ -314,6 +320,7 @@ class ConfiguredProviders:
                 },
             ),
             public_context=lambda: self.public_context(runtime),
+            fallback=LocalFallback(rules),
         )
 
     def public_context(self, runtime: GameRuntime) -> tuple[JsonObject, ...]:

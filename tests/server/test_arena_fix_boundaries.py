@@ -12,7 +12,7 @@ from tests.server.arena_support import (
     client,
 )
 
-from pkddz.agents import BaseAgent, sdk
+from pkddz.agents import BaseAgent, pydantic_models
 from pkddz.engine import GameStatus
 from pkddz.store import read_events
 
@@ -226,7 +226,9 @@ async def test_cancelled_closer_keeps_one_real_cleanup_task_and_ledger(
     bundle, _ = await arena_bundle(tmp_path, monkeypatch, fake=fake)
     inner = ClosingTransport(fake)
     monkeypatch.setattr(
-        sdk.SDKHTTP, "live", lambda: sdk.SDKHTTP.from_transport(inner, owned=True)
+        pydantic_models,
+        "create_http_client",
+        lambda: httpx2.AsyncClient(transport=inner),
     )
     try:
         result = await bundle.arena.create(
@@ -252,24 +254,4 @@ async def test_cancelled_closer_keeps_one_real_cleanup_task_and_ledger(
         assert bundle.arena.ledger._closed
     finally:
         inner.release.set()
-        await bundle.close()
-
-
-async def test_arena_cleanup_keeps_borrowed_inner_open(tmp_path, monkeypatch):
-    fake = FakeDeepSeek()
-    bundle, _ = await arena_bundle(tmp_path, monkeypatch, fake=fake)
-    inner = ClosingTransport(fake)
-    monkeypatch.setattr(
-        sdk.SDKHTTP, "live", lambda: sdk.SDKHTTP.from_transport(inner, owned=False)
-    )
-    try:
-        result = await bundle.arena.create(
-            ("deepseek", "greedy_bot", "greedy_bot"), 60, Decimal("0.50")
-        )
-        await bundle.arena.games[result["active_game_id"]].task
-        await bundle.close()
-        assert inner.close_calls == 0 and not inner.closed
-    finally:
-        inner.release.set()
-        await inner.aclose()
         await bundle.close()

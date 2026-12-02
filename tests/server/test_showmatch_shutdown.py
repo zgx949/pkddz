@@ -31,11 +31,11 @@ async def test_unjoined_bid_blocks_database_close_and_retries_owned_task(
         assert game.owner.validate() == game.owner.journal
         assert connection.execute("SELECT 1").fetchone()[0] == 1
         assert session.admission.owner_id == game.game_id
-        assert not model.providers[0].http.client.is_closed
+        assert not model.providers[0].client.is_closed
         gate.release.set()
         await asyncio.wait({task}, timeout=5)
         await bundle.close()
-        assert task.done() and model.providers[0].http.client.is_closed
+        assert task.done() and model.providers[0].client.is_closed
         with pytest.raises(sqlite3.ProgrammingError):
             connection.execute("SELECT 1")
     finally:

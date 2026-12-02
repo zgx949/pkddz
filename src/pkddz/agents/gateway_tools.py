@@ -1,5 +1,6 @@
 """agents 层将冻结工具输入声明机械包装为网关原生协议。"""
 
+from pkddz.agents.agent_messages import object_copy
 from pkddz.agents.bid_schema import export_bid_openai_tools
 from pkddz.agents.schema_export import (
     export_anthropic_tools,
@@ -7,7 +8,6 @@ from pkddz.agents.schema_export import (
     export_openai_tools,
 )
 from pkddz.agents.sdk_config import SDKConfig
-from pkddz.agents.sdk_json import finite_object
 from pkddz.store import JsonObject
 
 
@@ -24,12 +24,12 @@ def protocol_tools(protocol: str, tool_profile: str) -> list[JsonObject]:
     tools = export_openai_tools()
     if tool_profile == "bid-v1":
         tools = export_bid_openai_tools()
+    if protocol == "chat_completions":
+        return tools
     if protocol == "responses":
         return [flatten(tool) for tool in tools]
     if tool_profile == "play-v1":
-        if protocol == "messages":
-            return export_anthropic_tools()
-        return export_gemini_tools()
+        return _play_tools(protocol)
     result: list[JsonObject] = [
         {"functionDeclarations": [_gemini(tool) for tool in tools]}
     ]
@@ -38,13 +38,19 @@ def protocol_tools(protocol: str, tool_profile: str) -> list[JsonObject]:
     return result
 
 
+def _play_tools(protocol: str) -> list[JsonObject]:
+    if protocol == "messages":
+        return export_anthropic_tools()
+    return export_gemini_tools()
+
+
 def flatten(tool: JsonObject) -> JsonObject:
     """Responses 使用平铺 function，输入 JSON Schema 不变。"""
-    return {"type": "function", **finite_object(tool["function"])}
+    return {"type": "function", **object_copy(tool["function"])}
 
 
 def _anthropic(tool: JsonObject) -> JsonObject:
-    function = finite_object(tool["function"])
+    function = object_copy(tool["function"])
     return {
         "name": function["name"],
         "description": function["description"],
@@ -54,7 +60,7 @@ def _anthropic(tool: JsonObject) -> JsonObject:
 
 
 def _gemini(tool: JsonObject) -> JsonObject:
-    function = finite_object(tool["function"])
+    function = object_copy(tool["function"])
     return {
         "name": function["name"],
         "description": function["description"],

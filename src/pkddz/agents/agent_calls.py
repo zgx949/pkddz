@@ -5,16 +5,22 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
-from pkddz.agents.agent_clock import TurnRuntime, await_player_deadline
+from pkddz.agents.agent_clock import (
+    TurnRuntime,
+    await_player_deadline,
+    provider_deadline,
+)
 from pkddz.agents.agent_logging import AttemptRecord, CallAudit
 from pkddz.agents.agent_messages import model_object, object_copy, safe_json
 from pkddz.agents.agent_submission import DEFAULT_SUBMISSION, SubmissionBinding
 from pkddz.agents.agent_types import (
     AgentFault,
     Provider,
+    ProviderFailure,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
+    ToolInvocation,
 )
 from pkddz.store import JsonObject
 
@@ -28,6 +34,7 @@ class ModelSettings:
     initial_messages: tuple[JsonObject, ...]
     submission_binding: SubmissionBinding = DEFAULT_SUBMISSION
     public_context: Callable[[], tuple[JsonObject, ...]] | None = None
+    fallback: Callable[[JsonObject], ToolInvocation] | None = None
 
 
 @dataclass(frozen=True)
@@ -114,8 +121,25 @@ class ProviderCalls:
     async def _guarded(
         self, request: ProviderRequest, remaining_ms: int
     ) -> ProviderResponse:
-        return await await_player_deadline(
-            lambda: self.bindings.provider.complete(request), remaining_ms
+        if self.bindings.settings.fallback is None:
+            return await await_player_deadline(
+                lambda: self.bindings.provider.complete(request), remaining_ms
+            )
+        with provider_deadline(max(1, remaining_ms - 50)) as deadline:
+            return await self._timed_model(request, deadline)
+
+    async def _timed_model(
+        self, request: ProviderRequest, deadline: float
+    ) -> ProviderResponse:
+        guard = asyncio.timeout_at(deadline)
+        try:
+            async with guard:
+                return await self.bindings.provider.complete(request)
+        except TimeoutError:
+            if not guard.expired():
+                raise
+        raise RetryableProviderError(
+            ProviderFailure.NETWORK, "模型调用超时，本回合保底"
         )
 
     def _request(

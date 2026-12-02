@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from dataclasses import replace
 
 import httpx2
 import pytest
@@ -17,6 +18,7 @@ from tests.server.showmatch_support import (
 from pkddz.agents import BaseAgent
 from pkddz.engine import GameStatus, bid_events, bid_reducer
 from pkddz.server.referee_models import RefereeError
+from pkddz.server.showmatch_provider import ShowmatchProviders
 from pkddz.store import read_game, showmatch
 
 
@@ -45,7 +47,7 @@ async def test_real_two_phase_full_game_maps_identity_cards_and_shared_ledger(
         assert "seed" not in live.model_dump_json()
     finally:
         await bundle.close()
-    assert all(provider.http.client.is_closed for provider in model.providers)
+    assert all(provider.client.is_closed for provider in model.providers)
 
 
 def check_real_identity(bundle, game, landlord):
@@ -121,9 +123,20 @@ async def fail_play_http(request, observation):
         raise httpx2.ConnectError("offline play transport unavailable", request=request)
 
 
+def disable_play_fallback(monkeypatch):
+    """显式测试旧暂停结果的发布失败；生产默认仍开启本回合保底。"""
+    original = ShowmatchProviders._play_settings
+
+    def settings(*args):
+        return replace(original(*args), fallback=None)
+
+    monkeypatch.setattr(ShowmatchProviders, "_play_settings", settings)
+
+
 async def test_real_suspended_play_publication_failure_is_owned_without_callback_leak(
     tmp_path, monkeypatch
 ):
+    disable_play_fallback(monkeypatch)
     model = ScriptedSDK()
     model.before = fail_play_http
     bundle, _ = await bundle_at(

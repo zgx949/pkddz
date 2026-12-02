@@ -51,6 +51,23 @@ class ProviderSuspendedError(RuntimeError):
     """有限重试耗尽；由 __cause__ 保留最后的平台错误。"""
 
 
+class ModelCallError(RuntimeError):
+    """已脱敏的上游拒绝或响应格式故障；仅当前模型回合可本地保底。"""
+
+    def __init__(self, detail: str, *, usage: Usage | None = None) -> None:
+        """保留可确认 usage；未知支出交预算层保守核销。"""
+        super().__init__(detail)
+        self.usage = usage
+
+
+class ProviderAdmissionError(RuntimeError):
+    """本地预算、身份或会话准入拒绝；绝不触发模型故障保底。"""
+
+
+class ModelUsageError(ModelCallError):
+    """缺失实际 usage；已预留的严格预算必须保留核对，不冒充零费用。"""
+
+
 AgentFault = AgentFaultError
 ProviderSuspended = ProviderSuspendedError
 

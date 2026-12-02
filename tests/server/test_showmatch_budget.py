@@ -6,7 +6,13 @@ from decimal import Decimal
 
 import pytest
 from tests.server.showmatch_sdk_support import HTTPGate, ScriptedSDK, response
-from tests.server.showmatch_support import bundle_at, fail_write, start, wait_bid
+from tests.server.showmatch_support import (
+    bundle_at,
+    fail_write,
+    finish,
+    start,
+    wait_bid,
+)
 
 from pkddz.engine import bid_events
 from pkddz.server import showmatch_audit, showmatch_driver
@@ -109,7 +115,7 @@ async def test_settled_audit_failure_blocks_and_retains_pending(tmp_path, monkey
         await bundle.close()
 
 
-async def test_reminder_correction_audit_before_tools_and_same_game_id(
+async def test_reminder_schema_fault_audit_before_fallback_and_same_game_id(
     tmp_path, monkeypatch
 ):
     model = ScriptedSDK()
@@ -130,7 +136,8 @@ async def test_reminder_correction_audit_before_tools_and_same_game_id(
         assert (
             starts[0].seq < audits[0].seq < starts[1].seq < audits[1].seq < tools[0].seq
         )
-        assert tools[0].typed_payload().ok is False
+        assert "供应商工具格式错误" in str(audits[1].payload)
+        assert tools[0].typed_payload().ok is True
         assert any(
             isinstance(r.typed_payload(), bid_events.ActionAccepted) for r in records
         )
@@ -172,7 +179,7 @@ async def test_three_deal_redeal_is_bounded_and_never_creates_canonical(
         await bundle.close()
 
 
-async def test_no_tool_responses_spend_t11_without_faking_s1_query(
+async def test_no_tool_responses_fallback_without_faking_s1_query(
     tmp_path, monkeypatch
 ):
     model = ScriptedSDK()
@@ -180,13 +187,11 @@ async def test_no_tool_responses_spend_t11_without_faking_s1_query(
     bundle, _ = await bundle_at(tmp_path, monkeypatch, model=model)
     try:
         result = await start(bundle)
-        game = await wait_bid(bundle, result.game_id)
-        assert len(model.requests) == 2
-        assert game.bid.state.status == "STOPPED"
-        assert game.bid.state.stop_reason == "no_submit"
-        assert game.active.budget.snapshot().queries_left == 14
-        assert game.bid.state.budget.queries_left == 16
-        assert not any(r.type == "BidToolCalled" for r in game.owner.journal.records)
+        game = await finish(bundle, result.game_id)
+        assert len(model.requests) > 2 and game.status() == "finished"
+        assert any("未返回工具调用" in str(r) for r in game.owner.journal.records)
+        calls = [r for r in game.owner.journal.records if r.type == "BidToolCalled"]
+        assert calls and all(r.payload["tool"] == "submit_bid" for r in calls)
     finally:
         await bundle.close()
 

@@ -3,7 +3,7 @@
 import asyncio
 from collections import deque
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from uuid import uuid4
 
@@ -20,10 +20,11 @@ from pkddz.agents.agent_execution import (
     queue_tool,
 )
 from pkddz.agents.agent_logging import AuditConfig, CallAudit
-from pkddz.agents.agent_messages import model_object
+from pkddz.agents.agent_messages import TOOL_REMINDER, model_object
 from pkddz.agents.agent_retry import RetryRunner
 from pkddz.agents.agent_types import (
     AgentFault,
+    ModelCallError,
     PlayerBoundary,
     Provider,
     ProviderResponse,
@@ -36,8 +37,6 @@ from pkddz.agents.agent_types import (
 )
 from pkddz.engine import BudgetExhaustedError, CallKind, CallOutcome
 from pkddz.store import JsonObject
-
-_REMINDER = "请调用工具提交动作；仅输出文本不能完成本回合。"
 
 __all__ = [
     "AgentFault",
@@ -76,6 +75,15 @@ class _Turn:
         policy: DriverPolicy,
     ) -> None:
         self.runtime = runtime
+        if bindings.settings.fallback is not None:
+            policy = replace(
+                policy,
+                retry=replace(
+                    policy.retry,
+                    max_attempts=min(3, policy.retry.max_attempts),
+                    respect_deadline=True,
+                ),
+            )
         self.retry = RetryRunner(runtime, boundary, policy.retry, policy.wait)
         self.provider = ProviderCalls(bindings, runtime)
         self.tools = ToolExecution(self.retry, bindings.new_id)
@@ -85,6 +93,7 @@ class _Turn:
         self.outcome: TurnOutcome | None = None
         self.accounting_error: PricingError | None = None
         self.input_error: UnsafeToolInputError | None = None
+        self.observation: JsonObject = {}
 
 
 class BaseAgent:
@@ -172,6 +181,7 @@ class BaseAgent:
         message: JsonObject = {"role": "user", "observation": observation}
         self._messages.append(model_object(message, self.audit.config.secrets))
         self._turn = _Turn(runtime, self._boundary, self._bindings, policy)
+        self._turn.observation = observation
         return self._turn
 
     def _append_public_context(self) -> None:
@@ -230,12 +240,36 @@ class BaseAgent:
         self._check_time(turn)
         if turn.request_id is None:
             turn.request_id = self._bindings.new_id()
-        response = await turn.retry.run(
-            lambda: turn.provider.complete(_require_request(turn), self.history)
-        )
+        try:
+            response = await turn.retry.run(
+                lambda: turn.provider.complete(_require_request(turn), self.history)
+            )
+        except (ModelCallError, ProviderSuspended) as error:
+            await self._fallback(turn, error)
+            return
         turn.request_id = None
         self._check_time(turn)
         self._receive(turn, response)
+
+    async def _fallback(self, turn: _Turn, error: Exception) -> None:
+        fallback = self._bindings.settings.fallback
+        if fallback is None:
+            raise error
+        self.suspension_error = safe_exception(error, self.audit.config.secrets)
+        await turn.retry.resume()
+        turn.request_id = None
+        call = fallback(turn.observation)
+        turn.pending.extend(self._queue_response(turn, ProviderResponse(calls=(call,))))
+        self._messages.append(
+            model_object(
+                {
+                    "role": "assistant",
+                    "content": "本回合本地保底。",
+                    "tool_calls": [_model_call(call)],
+                },
+                self.audit.config.secrets,
+            )
+        )
 
     def _check_time(self, turn: _Turn) -> None:
         if turn.runtime.budget.snapshot().time_left_ms == 0:
@@ -292,7 +326,7 @@ class BaseAgent:
         turn.text_count += 1
         if turn.text_count > 1:
             raise AgentFault("no_submit")
-        self._messages.append({"role": "user", "content": _REMINDER})
+        self._messages.append({"role": "user", "content": TOOL_REMINDER})
 
     def _tool_result(self, queued: QueuedTool, result: ToolResult) -> None:
         message: JsonObject = {

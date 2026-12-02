@@ -92,7 +92,7 @@ async def test_sdk_money_cap_is_bypassed_while_disabled(tmp_path, monkeypatch):
 
     async def high_sdk_cost(_request, _observation):
         for provider in model.providers:
-            provider.session.cost = Decimal("1001")
+            provider.cost = Decimal("1001")
 
     model.before = high_sdk_cost
     try:

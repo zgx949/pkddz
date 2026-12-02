@@ -9,7 +9,7 @@ from tests.server.arena_support import (
     client,
 )
 
-from pkddz.agents import sdk
+from pkddz.agents import pydantic_models
 from pkddz.engine import GameStatus
 from pkddz.server.runtime_registry import GameRuntime
 from pkddz.store import read_events
@@ -99,9 +99,9 @@ async def test_cleanup_retries_failed_inner_and_preserves_completed_owners(
     inners = [FailingCleanup(fake, count) for count in (0, 2, 0)]
     pending = iter(inners)
     monkeypatch.setattr(
-        sdk.SDKHTTP,
-        "live",
-        lambda: sdk.SDKHTTP.from_transport(next(pending), owned=True),
+        pydantic_models,
+        "create_http_client",
+        lambda: httpx2.AsyncClient(transport=next(pending)),
     )
     try:
         result = await bundle.arena.create(("deepseek",) * 3, 60, Decimal("0.50"))

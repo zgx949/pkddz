@@ -139,16 +139,21 @@ async def test_native_three_protocols_share_physical_roles_in_both_phases(
             physical = observation["my_seat"]
             if observation.get("seat_space") != "physical":
                 physical = mapping[physical]
-            assert_prompt(request.content.decode(), roles, physical)
+            assert_prompt(
+                json.dumps(json.loads(request.content), ensure_ascii=False),
+                roles,
+                physical,
+            )
         live = await bundle.showmatch.source.read(created.game_id)
         assert_timeline(
             live.model_dump(mode="json")["timeline"]["segments"][1]["timeline"],
             roles,
             mapping,
         )
-        assert {
-            provider.session.config.tool_profile for provider in model.providers
-        } == {"bid-v1", "play-v1"}
+        assert {provider.config.tool_profile for provider in model.providers} == {
+            "bid-v1",
+            "play-v1",
+        }
     finally:
         await bundle.close()
 

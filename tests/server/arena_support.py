@@ -7,7 +7,7 @@ import httpx2
 from tests.agents.tool_support import Clock
 from tests.server.serve_support import REFEREE, fixture_manifest, write_manifest
 
-from pkddz.agents import ProviderRequest, sdk
+from pkddz.agents import ProviderRequest, pydantic_models
 from pkddz.core import RulesConfig
 from pkddz.server.arena_provider import BotProvider
 from pkddz.server.serve import ServeDependencies, create_serve_app
@@ -123,11 +123,9 @@ async def arena_bundle(
     if fake is not None:
         monkeypatch.setenv("PKDDZ_TEST_ARENA_KEY", KEY)
         monkeypatch.setattr(
-            sdk.SDKHTTP,
-            "live",
-            lambda: sdk.SDKHTTP.from_transport(
-                httpx2.MockTransport(fake.handle), owned=True
-            ),
+            pydantic_models,
+            "create_http_client",
+            lambda: httpx2.AsyncClient(transport=httpx2.MockTransport(fake.handle)),
         )
     speech = LocalSpeech(tmp_path)
     dependencies = ServeDependencies(clock=Clock(), tts=speech, wait_stop=wait_stop)

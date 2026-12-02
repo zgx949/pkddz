@@ -13,6 +13,7 @@ from pkddz.agents import DriverPolicy
 from pkddz.engine import bid_events, bid_game
 from pkddz.server.arena_cost import ArenaBudgetError
 from pkddz.server.arena_session import ArenaSession
+from pkddz.server.provider_failure import bid_failure, failure_summary
 from pkddz.server.referee_models import RefereeError
 from pkddz.server.roster_admission import require_roster
 from pkddz.server.runtime_control import RuntimeController
@@ -212,7 +213,12 @@ class ShowmatchSession:
         opening = self.openings.get(game_id)
         if opening is None:
             return "history_readonly", None
-        return opening.metadata()
+        status, error = opening.metadata()
+        if error is None and opening.game is not None:
+            error = failure_summary(self.arena.registry.database.path, game_id)
+            if error is None:
+                error = bid_failure(opening.game.owner.journal)
+        return status, error
 
     def status(self, game_id: str) -> ShowmatchStatus:
         """游标来自真实双流只读前缀，而非Task进度或假增长。"""

@@ -1,4 +1,4 @@
-"""S2 官方 DeepSeek SDK + SDKHTTP.offline 的真实 MockTransport 支撑。"""
+"""S2 原生 PydanticAI + MockTransport 的两阶段离线支撑。"""
 
 import asyncio
 import json
@@ -6,8 +6,8 @@ from collections import deque
 
 import httpx2
 
-from pkddz.agents import ProviderRequest, sdk
-from pkddz.agents.deepseek_agent import DeepSeekProvider
+from pkddz.agents import ProviderRequest
+from pkddz.agents.pydantic_provider import PydanticProvider
 from pkddz.core import RulesConfig
 from pkddz.server.arena_provider import BotProvider
 from pkddz.store import showmatch
@@ -16,7 +16,7 @@ KEY = "synthetic-s2-deepseek-mock-only"
 
 
 class ScriptedSDK:
-    """只替代HTTP远端，BaseAgent/SDKSession/SDKHTTP/usage均真实执行。"""
+    """只替代 HTTP 远端，BaseAgent/PydanticAI/usage 均真实执行。"""
 
     def __init__(self, landlord=2):
         """固定目标物理地主，保存实际SDK请求与资源。"""
@@ -31,9 +31,10 @@ class ScriptedSDK:
 
     def factory(self, config):
         """真实SDK预检后仅将HTTP换成offline MockTransport。"""
-        checked = DeepSeekProvider.preflight(config)
-        http = sdk.SDKHTTP.offline(checked, httpx2.MockTransport(self.handle))
-        provider = DeepSeekProvider(checked, http)
+        http = httpx2.AsyncClient(
+            transport=httpx2.MockTransport(self.handle), timeout=60
+        )
+        provider = PydanticProvider(config, "chat_completions", http)
         self.providers.append(provider)
         return provider
 

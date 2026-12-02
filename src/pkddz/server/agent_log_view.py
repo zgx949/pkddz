@@ -93,7 +93,7 @@ def call_entry(call: LlmCall, identifier: int, seq: int, phase: str) -> JsonObje
         "input_tokens": call.input_tokens,
         "output_tokens": call.output_tokens,
         "cost_usd": call.cost_usd,
-        "error": parsed(call.error),
+        "error": _error_value(call.error),
         "request": call.request,
         "response": call.response,
     }
@@ -104,6 +104,12 @@ def call_entry(call: LlmCall, identifier: int, seq: int, phase: str) -> JsonObje
     if phase == "bid":
         entry.update(physical_seat=call.seat, decision_id=call.turn_id)
     return entry
+
+
+def _error_value(value: str | None) -> JsonValue:
+    if isinstance(value, str):
+        value = value.removeprefix("UNACCOUNTED_USAGE; ")
+    return parsed(value)
 
 
 def _unpriced_counts(entry: JsonObject, call: LlmCall, response: JsonObject) -> None:
@@ -304,9 +310,11 @@ def _metadata_value(key: str, value: JsonValue, secrets: tuple[str, ...]) -> Jso
 
 def _summary(error: JsonValue) -> str:
     if isinstance(error, str):
-        return error[:240]
+        error = parsed(error.removeprefix("UNACCOUNTED_USAGE; "))
+    if isinstance(error, str):
+        return error[:300]
     data = object_value(error)
-    return str(data.get("message", data.get("type", "调用出错")))[:240]
+    return str(data.get("message", data.get("type", "调用出错")))[:300]
 
 
 def request_view(raw: JsonValue) -> JsonObject:

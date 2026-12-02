@@ -17,10 +17,8 @@ server = [
     "aiosqlite>=0.20",
 ]
 llm = [
-    "openai>=1.50",
-    "anthropic>=0.40",
-    "google-genai>=1.0",
     "mcp>=1.2",
+    "pydantic-ai-slim[anthropic,google,openai]>=2.77.0",
 ]
 
 [project.scripts]

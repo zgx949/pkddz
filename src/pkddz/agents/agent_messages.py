@@ -4,6 +4,8 @@ from pydantic import JsonValue
 
 from pkddz.store import REDACTED, JsonObject, redact
 
+TOOL_REMINDER = "请调用工具提交动作；仅输出文本不能完成本回合。"
+
 _PRESENTATION = frozenset(("taunt", "emotion", "reason"))
 _PRIVATE = frozenset(("hands", "seed", "deal_seed", "referee", "seat_map"))
 _CREDENTIALS = frozenset(

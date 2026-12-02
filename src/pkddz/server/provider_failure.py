@@ -1,13 +1,15 @@
-"""只读故障摘要；只公开白名单分类，绝不回显异常正文或 traceback。"""
+"""只读脱敏故障摘要，保留真实供应商诊断，不返回 traceback。"""
 
+import json
 import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from pkddz.store import showmatch
+from pkddz.store import redact_dialogue, showmatch
 
-_STATUS = re.compile(r"供应商返回 HTTP ([1-5][0-9]{2})")
+_STATUS = re.compile(r"(?:供应商返回 )?HTTP ([1-5][0-9]{2})")
+_PATH = re.compile(r"(?:[A-Za-z]:)?/(?:Users|home|private|tmp|var)/[^\s\"'<>]+")
 
 
 def failure_summary(database: Path, game_id: str) -> str | None:
@@ -29,7 +31,24 @@ def failure_summary(database: Path, game_id: str) -> str | None:
 
 
 def classify_failure(value: str) -> str:
-    """消息只参与分类匹配，不直接输出任何不可信片段。"""
+    """还原脱敏上游诊断，同时兼容历史审计的故障分类。"""
+    message = _message(value)
+    if message.startswith(
+        (
+            "HTTP ",
+            "ModelTimeoutError:",
+            "ModelConnectionError:",
+            "ReadTimeout:",
+            "ConnectError:",
+            "ValidationError:",
+            "UnexpectedModelBehavior:",
+            "JSONDecodeError:",
+            "模型调用超时",
+            "供应商工具格式错误",
+            "供应商响应格式错误",
+        )
+    ):
+        return _PATH.sub("[REDACTED_PATH]", str(redact_dialogue(message)))[:300]
     status = _STATUS.search(value)
     if status is not None:
         return (
@@ -52,6 +71,17 @@ def classify_failure(value: str) -> str:
         if _matches(value, markers):
             return summary
     return "供应商调用失败，使用量未确认；请查看日志审计"
+
+
+def _message(value: str) -> str:
+    text = value.removeprefix("UNACCOUNTED_USAGE; ")
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(data, dict):
+        return str(data.get("message", ""))
+    return ""
 
 
 def _matches(value: str, markers: tuple[str, ...]) -> bool:

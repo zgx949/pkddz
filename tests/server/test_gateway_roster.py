@@ -32,9 +32,10 @@ async def test_three_native_protocols_bid_play_and_physical_director(
         state = frozen_state(game)
         assert state.landlord_physical_seat == landlord
         assert state.engine_to_physical[0] == landlord and game.status() == "finished"
-        assert {
-            provider.session.config.tool_profile for provider in model.providers
-        } == {"bid-v1", "play-v1"}
+        assert {provider.config.tool_profile for provider in model.providers} == {
+            "bid-v1",
+            "play-v1",
+        }
         async with client(bundle) as http:
             response = await http.get(
                 f"/referee/games/{game.game_id}/llm-calls", headers=AUTH
@@ -88,7 +89,7 @@ def check_own_history(request, observation, mapping):
     physical = seat
     if observation.get("seat_space") != "physical":
         physical = mapping[seat]
-    text = request.content.decode()
+    text = json.dumps(json.loads(request.content), ensure_ascii=False)
     assert personas.PERSONAS[physical].name in text
     assert all(
         "OS-PRIVATE-ENGINE-" + str(other) not in text

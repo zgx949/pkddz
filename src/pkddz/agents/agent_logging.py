@@ -12,6 +12,7 @@ from pkddz.agents.agent_errors import error_graph
 from pkddz.agents.agent_messages import safe_json
 from pkddz.agents.agent_types import (
     AgentIdentity,
+    ModelCallError,
     ProviderRequest,
     ProviderResponse,
     RetryableProviderError,
@@ -237,7 +238,7 @@ def _response(record: AttemptRecord) -> JsonObject:
 def _usage(record: AttemptRecord) -> Usage | None:
     if record.response is not None:
         return record.response.usage
-    if isinstance(record.error, RetryableProviderError):
+    if isinstance(record.error, (RetryableProviderError, ModelCallError)):
         return record.error.usage
     return None
 

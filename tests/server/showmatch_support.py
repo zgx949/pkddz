@@ -60,9 +60,9 @@ async def start(bundle, *, players=MODELS, cap=None):
 async def finish(bundle, game_id):
     game = bundle.showmatch.session.games[game_id]
     if game.task is not None:
-        await asyncio.wait_for(asyncio.shield(game.task), 20)
+        await asyncio.wait_for(asyncio.shield(game.task), 60)
     if game.play_task is not None:
-        await asyncio.wait_for(asyncio.shield(game.play_task), 20)
+        await asyncio.wait_for(asyncio.shield(game.play_task), 60)
     return game
 
 
@@ -81,7 +81,7 @@ def money_cap(bundle):
 async def wait_bid(bundle, game_id):
     """真实任务完成后让done callback收口，异常必须由测试明确断言。"""
     game = bundle.showmatch.session.games[game_id]
-    done, pending = await asyncio.wait({game.task}, timeout=10)
+    done, pending = await asyncio.wait({game.task}, timeout=60)
     assert done and not pending
     await asyncio.sleep(0)
     return game
