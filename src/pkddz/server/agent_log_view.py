@@ -19,6 +19,42 @@ _JSON = TypeAdapter(JsonValue)
 _VIEW_LIMIT = 262144
 _METADATA_LIMIT = 256
 _HIDDEN = "对话超出安全深度或体积限制，正文已隐藏"
+_ENTRY_FIELDS = [
+    "id",
+    "seq",
+    "phase",
+    "kind",
+    "turn_id",
+    "seat",
+    "physical_seat",
+    "engine_seat",
+    "decision_id",
+    "agent_id",
+    "model_id",
+    "ts",
+    "latency_ms",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "error",
+    "response",
+    "request",
+]
+_ENUMS = {
+    "phase": ("bid", "play"),
+    "kind": ("call", "BidRequestStarted", "BidToolCalled"),
+    "status": (
+        "CREATED",
+        "DEALT",
+        "ACTIVE",
+        "SUSPENDED",
+        "LOCKED",
+        "PLAYING",
+        "FINISHED",
+        "FORFEITED",
+        "STOPPED",
+    ),
+}
 
 
 def object_value(value: JsonValue) -> JsonObject:
@@ -96,14 +132,15 @@ def _unknown_usage(call: LlmCall, response: JsonObject, accounting: JsonObject) 
 
 
 def present(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
-    """先对全部原始字段一起脱敏，再提取气泡与工具参数，避免旁路泄露。"""
+    """完整发现原始凭据后，按固定契约投影并统一脱敏所有内容。"""
     entry = {**entry, "ts": _timestamp(entry.get("ts"))}
-    value = redact_dialogue(entry, secrets)
-    if not isinstance(value, dict):
+    # 原始正文先过发现边界，再允许展开工具/消息；失败仍保持固定公共契约。
+    if not isinstance(redact_dialogue(entry, secrets), dict):
+        return _hidden_entry(entry, secrets)
+    value = _contract(_entry_view(entry), secrets, entry)
+    if value is None:
         value = _hidden_entry(entry, secrets)
     else:
-        value["request"] = request_view(value.get("request"))
-        value["response"] = response_view(value.get("response"))
         error = value.get("error")
         if error is not None:
             value["error"] = {"summary": _summary(error), "details": error}
@@ -117,6 +154,96 @@ def present(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     if len(json.dumps(clean)) > _VIEW_LIMIT:
         clean = _hidden_entry(entry, secrets)
     return clean
+
+
+def present_games(value: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
+    """摘要同样按固定位置重建字段，只将内容交给通用脱敏器。"""
+    result = _contract(value, secrets)
+    if result is None:
+        return {"games": []}
+    return result
+
+
+def _entry_view(entry: JsonObject) -> JsonObject:
+    result = {key: entry[key] for key in _ENTRY_FIELDS if key in entry}
+    result["request"] = request_view(entry.get("request"))
+    result["response"] = response_view(entry.get("response"))
+    return result
+
+
+def _fixed(key: str, value: JsonValue) -> bool:
+    return isinstance(value, str) and value in _ENUMS.get(key, ())
+
+
+def _pack(value: JsonObject) -> list[JsonValue]:
+    return [{key: _pack_field(key, item)} for key, item in value.items()]
+
+
+def _pack_field(key: str, value: JsonValue) -> JsonValue:
+    if _fixed(key, value):
+        return None
+    if key in ("request", "response") and isinstance(value, dict):
+        return _pack(value)
+    if key in ("games", "tool_calls") and isinstance(value, list):
+        return [_pack(object_value(item)) for item in value]
+    return value
+
+
+def _contract(
+    value: JsonObject, secrets: tuple[str, ...], source: JsonValue = None
+) -> JsonObject | None:
+    # 单字段记录保留原 section 预算，解码依赖位置而不依赖已脱敏的键名。
+    packed = _pack(value)
+    if source is not None:
+        packed.append({"raw": source})
+    clean = redact_dialogue(packed, secrets)
+    if isinstance(clean, list):
+        clean = clean[: len(value)]
+    return _unpack(value, clean)
+
+
+def _unpack(template: JsonObject, packed: JsonValue) -> JsonObject | None:
+    if not isinstance(packed, list) or len(packed) != len(template):
+        return None
+    if not all(isinstance(item, dict) and len(item) == 1 for item in packed):
+        return None
+    result: JsonObject = {}
+    for (key, original), item in zip(template.items(), packed, strict=True):
+        content = next(iter(object_value(item).values()))
+        result[key] = _unpack_field(key, original, content)
+    return result
+
+
+def _unpack_field(key: str, original: JsonValue, content: JsonValue) -> JsonValue:
+    if _fixed(key, original):
+        return original
+    if key in ("request", "response"):
+        return _unpack_view(key, object_value(original), content)
+    if key in ("games", "tool_calls"):
+        return _unpack_items(original, content)
+    return content
+
+
+def _unpack_view(key: str, template: JsonObject, packed: JsonValue) -> JsonObject:
+    result = {"request": request_view, "response": response_view}[key](_HIDDEN)
+    if not isinstance(packed, list):
+        return result
+    for field, item in zip(template, packed, strict=False):
+        if not isinstance(item, dict) or len(item) != 1:
+            break
+        result[field] = _unpack_field(field, template[field], next(iter(item.values())))
+    return result
+
+
+def _unpack_items(original: JsonValue, content: JsonValue) -> list[JsonValue]:
+    if not isinstance(original, list) or not isinstance(content, list):
+        return []
+    result: list[JsonValue] = []
+    for template, packed in zip(original, content, strict=False):
+        item = _unpack(object_value(template), packed)
+        if item is not None:
+            result.append(item)
+    return result
 
 
 def _timestamp(value: JsonValue) -> str:
@@ -157,9 +284,9 @@ def _hidden_entry(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
         "physical_seat",
         "decision_id",
     )
-    clean = object_value(
-        redact({key: entry[key] for key in fields if key in entry}, secrets=secrets)
-    )
+    clean = {
+        key: _metadata_value(key, entry[key], secrets) for key in fields if key in entry
+    }
     clean.update(agent_id=REDACTED, model_id=None)
     clean["request"] = request_view(_HIDDEN)
     clean["response"] = response_view(_HIDDEN)
@@ -167,6 +294,12 @@ def _hidden_entry(entry: JsonObject, secrets: tuple[str, ...]) -> JsonObject:
     if entry.get("error") is not None:
         clean["error"] = {"summary": _HIDDEN, "details": _HIDDEN}
     return _metadata(clean)
+
+
+def _metadata_value(key: str, value: JsonValue, secrets: tuple[str, ...]) -> JsonValue:
+    if _fixed(key, value):
+        return value
+    return redact(value, secrets=secrets)
 
 
 def _summary(error: JsonValue) -> str:

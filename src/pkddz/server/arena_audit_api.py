@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import JsonValue
 from starlette.responses import JSONResponse
 
+from pkddz.server.agent_log_view import present_games
 from pkddz.server.agent_logs import AgentLogs, LogQuery
 from pkddz.server.arena_audit_games import recent_games
 from pkddz.server.arena_audit_models import AuditCalls, AuditGames
@@ -17,7 +18,6 @@ from pkddz.server.referee_models import (
     RefereeResources,
     ResourceId,
 )
-from pkddz.store import redact_dialogue
 
 
 def create_audit_router(
@@ -43,9 +43,7 @@ def create_audit_router(
         _single_query(request, ("limit",))
         reader = logs()
         result = AuditGames.model_validate(recent_games(reader, limit))
-        return _response(
-            redact_dialogue(result.model_dump(mode="json"), reader.secrets)
-        )
+        return _response(present_games(result.model_dump(mode="json"), reader.secrets))
 
     def calls(
         request: Request,
