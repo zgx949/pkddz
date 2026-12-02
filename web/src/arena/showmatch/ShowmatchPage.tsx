@@ -17,17 +17,21 @@ import { useMemo, useState } from "react";
 import { happyShowmatch, liftAt, sourceTime } from "../happy/timing";
 import type { ShowmatchPlayers } from "../../shared/types";
 import { ROSTER } from "../roster";
+import { ProviderCatalog, useModelLabel } from "../ProviderSettings";
 function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
+  const modelLabel = useModelLabel();
   const [players, setPlayers] = useState<ShowmatchPlayers>(["greedy_bot", "greedy_bot", "random_bot"]);
   const { snapshot, controller } = useShowmatch(api);
   const connected = snapshot.connection === "ready" && !snapshot.error;
+  const serviceStatus = snapshot.live?.status ?? snapshot.service?.active?.status;
   const timeline = useMemo(() => happyShowmatch(snapshot.live?.timeline ?? null), [snapshot.live?.timeline]);
   const { view, playback } = useShowmatchPlayback(timeline,
     { createdGame: controller.createdGameId,
       connected: connected && snapshot.live?.status !== "paused" });
   const audio = useShowmatchAudio(view,
     showmatchAudioAllowed(connected, snapshot.live?.status, view),
-    { voiceProfiles: snapshot.live?.role_labels?.map((role) => role.voice_profile) });
+    { voiceProfiles: snapshot.live?.role_labels?.map((role) => role.voice_profile),
+      lobbyMusic: ["paused", "stopped", "error"].includes(serviceStatus ?? "") });
   const state = view.state;
   const play = state?.kind === "play" ? state : null;
   const bid = state?.kind === "bid" ? state : null;
@@ -40,14 +44,21 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
     ? segment.start_ms + sourceTime(playTimeline, play.localTimeMs) : view.time;
   return <DramaProvider live={snapshot.live}>
     <HappyLayout mode="happy" game={snapshot.game} connected={connected} audio={audio}
-      active={["running", "paused", "error"].includes(snapshot.live?.status ?? snapshot.service?.active?.status ?? "idle")}
+      active={serviceStatus === "running"}
       limited={snapshot.config?.budget_limit_enabled !== false}
       multiplier={bid?.overlay.bid_multiplier ?? play?.bid.bid_multiplier ?? 1}
       score={String(play?.state.overlay.scores[0] ?? 0)}
       scores={play?.state.overlay.scores}
-      lineup={snapshot.live?.roster.map((seat) => seat.display_name).join(" / ") ?? players.map((kind) => ROSTER[kind]).join(" / ")}
+      lineup={snapshot.live?.roster.map((seat) => `${seat.display_name}${seat.model_id ? ` · ${seat.model_id}` : ""}`).join(" / ") ?? players.map(modelLabel).join(" / ")}
       seatNames={state?.seats.map((seat) => seat.display_name) ?? players.map((kind) => ROSTER[kind])}
-      attention={Boolean(snapshot.error || snapshot.controlError || snapshot.config?.spending_blocked)}
+      fault={snapshot.controlError || snapshot.live?.error || snapshot.error || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "")}
+      budgetLocked={snapshot.config?.spending_blocked}
+      attention={Boolean(snapshot.config?.spending_blocked)}
+      stop={snapshot.game === snapshot.service?.active?.game_id && ["running", "paused", "error"].includes(serviceStatus ?? "") ? () => void controller.control("stop") : undefined}
+      busy={snapshot.busy || snapshot.uncertain || snapshot.connection !== "ready"}
+      providersSaved={controller.reconnect}
+      reconnect={controller.reconnect}
+      reconnectBusy={snapshot.busy}
       settings={<>
         <ShowmatchControls snapshot={snapshot} controller={controller} players={players} change={setPlayers} />
         <ShowmatchInfo snapshot={snapshot} controller={controller} />
@@ -66,5 +77,5 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
 export function ShowmatchPage({ api }: { api?: ShowmatchApi }) {
   if (new URLSearchParams(location.search).get("arena") === "stage")
     return <ShowmatchStageView search={location.search} api={api} />;
-  return <ShowmatchHome api={api} />;
+  return <ProviderCatalog><ShowmatchHome api={api} /></ProviderCatalog>;
 }

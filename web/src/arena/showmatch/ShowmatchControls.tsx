@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ShowmatchPlayers, ShowmatchSeatKind } from "../../shared/types";
 import type { ShowmatchController, ShowmatchSnapshot } from "./controller";
 import { ROSTER, isConfigured, isGateway, isModel } from "../roster";
+import { useModelLabel } from "../ProviderSettings";
 const SEATS = ["下方席", "左方席", "右方席"];
 const OPTIONS: Record<ShowmatchSeatKind, string> = {
   ...ROSTER, greedy_bot: "贪心 Bot", random_bot: "随机 Bot",
@@ -24,6 +25,7 @@ export function ShowmatchControls({ snapshot, controller, players: selected, cha
   snapshot: ShowmatchSnapshot; controller: ShowmatchController;
   players?: ShowmatchPlayers; change?: (players: ShowmatchPlayers) => void;
 }) {
+  const modelLabel = useModelLabel();
   const [localPlayers, setLocalPlayers] = useState<ShowmatchPlayers>([
     "greedy_bot", "greedy_bot", "random_bot",
   ]);
@@ -44,9 +46,9 @@ export function ShowmatchControls({ snapshot, controller, players: selected, cha
           next[index] = event.target.value as ShowmatchSeatKind;
           return next;
         })}>
-        {Object.entries(OPTIONS).map(([kind, label]) => <option key={kind} value={kind}
+        {Object.keys(OPTIONS).map((kind) => <option key={kind} value={kind}
           disabled={!isConfigured(snapshot.config, kind as ShowmatchSeatKind)}>
-          {label}</option>)}
+          {modelLabel(kind as ShowmatchSeatKind)}</option>)}
       </select>
     </label>)}
     <RoleSettings plan={plan} />

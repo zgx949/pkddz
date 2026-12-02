@@ -23,6 +23,8 @@ it.each(["classic", "showmatch"])("toggles %s limits through POST and clears the
   else {
     render(<ShowmatchPage api={createShowmatchApi(fetcher)} />);
   }
+  // Budget locks now stay on the table until the user explicitly opens setup.
+  fireEvent.click(screen.getByRole("button", { name: "☷ 选手与设置" }));
   await waitFor(() => expect(screen.getByRole("switch")).toHaveProperty("disabled", false));
   if (mode === "showmatch")
     fireEvent.change(screen.getByLabelText("下方席"), { target: { value: "deepseek" } });

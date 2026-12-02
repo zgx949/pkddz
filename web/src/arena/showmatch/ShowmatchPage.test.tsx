@@ -27,6 +27,7 @@ it("reports opt-in unavailable without offering old Arena creation", async () =>
   const service = api();
   vi.mocked(service.status).mockRejectedValue(new Error("disabled"));
   render(<ShowmatchPage api={service} />);
+  fireEvent.click(screen.getByRole("button", { name: "☷ 选手与设置" }));
   await waitFor(() => expect(screen.getByText(/叫抢服务连接失败/)).toBeTruthy());
   expect((screen.getByText("开始新一局") as HTMLButtonElement).disabled).toBe(true);
   expect(service.create).not.toHaveBeenCalled();

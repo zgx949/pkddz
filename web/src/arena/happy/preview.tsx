@@ -22,6 +22,9 @@ import type { Timeline, ShowmatchDramaCue, SeatPresentation } from "../../shared
 import { rankForId } from "../../stage/overlay/card-model";
 import { happyTimeline, liftAt, LIFT_SUFFIX } from "./timing";
 import "../../styles.css";
+import { ProviderCatalog } from "../ProviderSettings";
+import { offlineInspection } from "../inspection-test-support";
+const inspection = offlineInspection();
 
 if (!import.meta.env.DEV) throw new Error("Visual preview is development-only");
 const config: ArenaStatus = { enabled: true, deepseek_configured: true,
@@ -48,7 +51,9 @@ function Preview() {
   const beat = prepared.clips.find((clip) => clip.id.endsWith(LIFT_SUFFIX));
   const time = scene === "bidding" ? 2200 : scene === "lift" && beat
     ? beat.start_ms + 225 : source.duration_ms;
-  const play = evaluate(scene === "lift" ? prepared : source, time);
+  const evaluated = evaluate(scene === "lift" ? prepared : source, time);
+  const play = scene === "hand3" ? { ...evaluated, overlay: { ...evaluated.overlay,
+    hands: { ...evaluated.overlay.hands, "0": "DX7", "2": evaluated.overlay.hands["2"].replace("X", "") } } } : evaluated;
   // Synthetic, explicit suit fixture; the real rank-only bid protocol is unchanged.
   const deck = Array.from({ length: 54 }, (_, id) => id);
   const idsFor = (text: string) => [...text].map((rank) => {
@@ -85,6 +90,9 @@ function Preview() {
   const demoSnapshot = { ...snapshot, game: "visual-sample", service: { enabled: true as const, active: { ...showmatch_status, game_id: "visual-sample" } } };
   return <DramaProvider live={{ drama_cues: cues }}>
     <HappyLayout mode="happy" game="visual-sample" connected active audio={audio}
+      inspection={inspection}
+      fault={scene === "fault" ? "左方席 · claude-haiku-5-5 · 第 12 步：API 请求超时，对局异常暂停。请检查接口连接。" : ""}
+      stop={scene === "fault" ? noop : undefined}
       limited lineup="DeepSeek / Claude / Gemini" multiplier={4}
       settings={<><ShowmatchControls snapshot={demoSnapshot} controller={controller} />
         <ShowmatchInfo snapshot={demoSnapshot} controller={controller} />
@@ -98,4 +106,4 @@ function Preview() {
   </DramaProvider>;
 }
 const classicApi = { status: async () => config, live: noWrite, budget: noWrite, create: noWrite, control: noWrite, reconcile: noWrite };
-createRoot(document.getElementById("root")!).render(scene === "classic" ? <ArenaPage api={classicApi} /> : scene === "idle" ? <ShowmatchPage api={api} /> : <Preview />);
+createRoot(document.getElementById("root")!).render(<ProviderCatalog api={inspection}>{scene === "classic" ? <ArenaPage api={classicApi} /> : scene === "idle" ? <ShowmatchPage api={api} /> : <Preview />}</ProviderCatalog>);

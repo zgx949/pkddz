@@ -23,7 +23,7 @@ function playFrame(frame: ShowmatchAudioFrame): AudioFrame {
       revision: frame.state?.timeline.rev ?? 1 },
     seekId: `${frame.seekId}:${frame.state?.kind ?? "empty"}` };
   // Bid time belongs to the opening track; play time remains segment-local.
-  return { ...value, music: { ...musicFrame(value),
+  return { ...value, music: frame.music ?? { ...musicFrame(value),
     timeMs: frame.state?.localTimeMs ?? 0,
     playing: frame.playing || frame.state === null } };
 }

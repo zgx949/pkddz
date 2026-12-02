@@ -46,7 +46,7 @@
 #happy-table-canvas .bidding-overlay .hud-round { display: none; }
 #happy-table-canvas .stage-seat.hud-seat { position: absolute; left: 320px; top: 190px; width: 545px; height: 220px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #happy-table-canvas .stage-seat.hud-seat-2 { left: 1055px; }
-#happy-table-canvas .stage-seat.hud-seat-0 { left: 330px; top: 805px; width: 1520px; height: 265px; }
+#happy-table-canvas .stage-seat.hud-seat-0 { left: 330px; top: 805px; width: 1260px; height: 265px; }
 #happy-table-canvas .hud-seat-heading { position: absolute; left: -295px; top: 330px; width: 260px; height: 76px; padding: 8px 10px 32px; border: 2px solid #d6af65; border-radius: 12px; background: #31271edb; justify-content: center; }
 #happy-table-canvas .hud-seat-2 .hud-seat-heading { left: 575px; }
 #happy-table-canvas .hud-seat-0 .hud-seat-heading { left: -315px; top: 194px; width: 265px; height: 76px; }
@@ -71,10 +71,10 @@
 #happy-table-canvas .hud-card i { top: 42px; left: 6px; font-size: 27px; }
 #happy-table-canvas .hud-card-watermark { opacity: 1; font-size: 33px; right: 5px; bottom: 4px; }
 #happy-table-canvas .hud-card[data-suit="♥"], #happy-table-canvas .hud-card[data-suit="♦"], #happy-table-canvas .hud-card[data-rank="D"] { color: #d42220; }
-#happy-table-canvas .hud-seat-0 > .hud-cards { display: flex; gap: 0; width: 100%; height: 255px; justify-content: start; align-items: start; }
-#happy-table-canvas .hud-seat-0 .hud-card { width: 124px; height: 255px; flex: 0 0 124px; margin-right: calc((1520px - 124px * var(--hand-count, 20)) / max(1, var(--hand-count, 20) - 1)); border-radius: 11px; box-shadow: -3px 3px 7px #3c261833; }
+#happy-table-canvas .hud-seat-0 > .hud-cards { display: flex; flex-wrap: nowrap; gap: 0; width: 100%; height: 255px; justify-content: center; align-items: start; }
+#happy-table-canvas .hud-seat-0 .hud-card { width: 156px; height: 235px; flex: 0 0 156px; margin-right: calc(var(--hand-step, 58px) - 156px); border-radius: 11px; box-shadow: -3px 3px 7px #3c261833; }
 #happy-table-canvas .hud-seat-0 .hud-card:last-child { margin-right: 0; }
-#happy-table-canvas .hud-seat-0 .hud-card b { left: 10px; top: 8px; font-size: 62px; }
+#happy-table-canvas .hud-seat-0 .hud-card b { left: 10px; top: 8px; font-size: clamp(48px, calc(110px - var(--hand-count, 20) * 3.1px), 62px); }
 #happy-table-canvas .hud-seat-0 .hud-card i { left: 12px; top: 74px; font-size: 51px; }
 #happy-table-canvas .hud-seat-0 .hud-card-watermark { font-size: 83px; right: 12px; bottom: 8px; }
 #happy-table-canvas .hud-card[data-rank="X"] { color: #1a355f; }

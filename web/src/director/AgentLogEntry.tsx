@@ -11,9 +11,25 @@ function Bubble({ value }: { value: unknown }) {
   return <div className={`agent-bubble role-${String(message.role)}`}>
     <b>{String(message.role ?? "message")}</b>
     <pre>{jsonText(message.content)}</pre>
+    <Reasoning value={message} />
     {Array.isArray(message.tool_calls) && <pre>{jsonText(message.tool_calls)}</pre>}
     {message.name != null && <small>{String(message.name)}</small>}
   </div>;
+}
+/** Providers put native thought fields at different depths in their raw response. */
+export function reasoningTexts(value: unknown, depth = 0): string[] {
+  if (depth > 8 || !value || typeof value !== "object") return [];
+  if (Array.isArray(value)) return value.flatMap((v) => reasoningTexts(v, depth + 1));
+  return Object.entries(value).flatMap(([key, child]) => {
+    if (["reasoning_content", "thinking", "reason"].includes(key) && child != null)
+      return [jsonText(child)];
+    return reasoningTexts(child, depth + 1);
+  });
+}
+function Reasoning({ value }: { value: unknown }) {
+  const thoughts = [...new Set(reasoningTexts(value))];
+  return thoughts.length ? <section className="agent-reasoning" aria-label="模型原生推理"><h3>模型原生推理 / 思考</h3>
+    {thoughts.map((text, n) => <pre key={n}>{text}</pre>)}</section> : null;
 }
 function Conversation({ item }: { item: AgentLog }) {
   return <div className="agent-conversation">
@@ -26,15 +42,16 @@ function Conversation({ item }: { item: AgentLog }) {
         && <p className="muted">此事件未记录消息正文，详情见原始 JSON。</p>}
     </section>
     <section aria-label="输出"><h3>输出 / Tool Calls / Text</h3>
+      <Reasoning value={item.response} />
       {item.response.text != null && <Bubble value={{ role: "assistant", content: item.response.text }} />}
       {item.response.tool_calls.map((call, index) => <div className="agent-tool" key={index}>
-        <b>{String(call.name ?? "tool")}</b><pre>{jsonText(call.arguments)}</pre>
+        <b>{String(call.name ?? "tool")}</b><pre>{JSON.stringify(call).length < 120 ? jsonText(call).replace(/\n\s*/g, " ") : jsonText(call)}</pre>
       </div>)}
       {item.kind === "BidRequestStarted" && <p>请求已开始，等待完整审计记录。</p>}
     </section>
   </div>;
 }
-function Entry({ item }: { item: AgentLog }) {
+function Entry({ item, seatLabel }: { item: AgentLog; seatLabel?: string }) {
   const [raw, setRaw] = useState(false);
   const [copied, setCopied] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -45,7 +62,7 @@ function Entry({ item }: { item: AgentLog }) {
   const kind = item.kind === "call" ? "LLM 调用" : item.kind === "BidToolCalled" ? "工具执行" : "请求开始";
   return <details className={`agent-entry${item.error ? " agent-entry-error" : ""}`}
     onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary><strong>{item.phase === "bid" ? "叫抢" : "出牌"} · {item.seat}号位 · {item.agent_id}</strong>
+    <summary><strong>{item.phase === "bid" ? "叫抢" : "出牌"} · {seatLabel ?? `${item.seat}号位`} · {item.agent_id}</strong>
       <span>{kind} · 决策 / 回合 {item.turn_id} · {item.model_id ?? "模型未记录"}</span>
       <time>{item.ts}</time>
       <span>{item.latency_ms ?? "—"} ms · 输入 {item.input_tokens ?? "—"} / 输出 {item.output_tokens ?? "—"} tokens · {costText(item.cost_usd)}</span>

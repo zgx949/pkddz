@@ -4,16 +4,18 @@ import { HappyDock } from "./happy/HappyLayout";
 import type { ArenaController, ArenaSnapshot } from "./controller";
 import { ALL_DEEPSEEK, MIXED, SEAT_NAMES, type Players, type SeatKind } from "./types";
 import { ROSTER, isConfigured, isGateway, isModel } from "./roster";
+import { useModelLabel } from "./ProviderSettings";
 
 const choices: { value: SeatKind; label: string }[] = [
   ...Object.entries(ROSTER).map(([value, label]) => ({ value: value as SeatKind, label })),
 ];
 function ChoiceOptions({ snapshot }: { snapshot: ArenaSnapshot }) {
+  const modelLabel = useModelLabel();
   return (
     <>
-      {choices.map(({ value, label }) => (
+      {choices.map(({ value }) => (
         <option key={value} value={value} disabled={!isConfigured(snapshot.status, value)}>
-          {label}
+          {modelLabel(value)}
         </option>
       ))}
     </>

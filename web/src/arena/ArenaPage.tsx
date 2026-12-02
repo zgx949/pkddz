@@ -19,8 +19,12 @@ import "./transport.css";
 import { happyTimeline, liftAt, sourceTime } from "./happy/timing";
 import { buildHudFacts } from "./hud-facts";
 import { evaluate } from "../timeline/evaluate";
+import { ProviderCatalog, useModelLabel } from "./ProviderSettings";
+import { useGameModels } from "./use-game-models";
+import { isModel } from "./roster";
 
 function ArenaHome({ api }: { api?: ArenaApi }) {
+  const modelLabel = useModelLabel();
   const { snapshot, controller } = useArena(api);
   const timeline = useMemo(() => happyTimeline(snapshot.live?.timeline ?? null), [snapshot.live?.timeline]);
   const { view, playback } = usePlayback(timeline,
@@ -33,18 +37,30 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
       state: evaluate(view.timeline, lift.at) }, snapshot.live).lastMoveCardIds } : null;
   const audible = connected && !snapshot.live?.error
     && !["paused", "stopped"].includes(snapshot.live?.status ?? "stopped");
-  const audio = useArenaAudio(view, playback, audible);
+  const serviceStatus = snapshot.live?.status ?? snapshot.status?.status;
+  const audio = useArenaAudio(view, playback, audible, { lobbyMusic: ["paused", "stopped", "error"].includes(serviceStatus ?? "") });
   const [players, setPlayers] = useState<Players>(() => [...MIXED]);
   const game = snapshot.live?.game_id ?? snapshot.status?.active_game_id ?? null;
+  const actualModels = useGameModels(game, serviceStatus === "running");
+  const lineup = view.timeline ? (snapshot.status?.players ?? players).map((kind, seat) =>
+    `${view.timeline?.seats[seat]?.display_name ?? ROSTER[kind]}${isModel(kind) ? ` · ${actualModels[seat] ?? "实际模型待日志确认"}` : ""}`).join(" / ")
+    : players.map(modelLabel).join(" / ");
   return <DramaProvider live={snapshot.live}>
     <HappyLayout mode="classic" game={game} connected={connected} audio={audio}
-      active={["running", "paused", "error"].includes(snapshot.live?.status ?? snapshot.status?.status ?? "idle")}
+      active={serviceStatus === "running"}
       limited={snapshot.status?.budget_limit_enabled !== false}
-      lineup={view.timeline?.seats.map((seat) => seat.display_name).join(" / ") ?? players.map((kind) => ROSTER[kind]).join(" / ")}
+      lineup={lineup}
       seatNames={view.timeline?.seats.map((seat) => seat.display_name) ?? players.map((kind) => ROSTER[kind])}
       score={String(view.state?.overlay.scores[0] ?? 0)}
       scores={view.state?.overlay.scores}
-      attention={Boolean(snapshot.error || snapshot.status?.spending_blocked)}
+      fault={snapshot.live?.error || snapshot.error || snapshot.status?.error || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "")}
+      budgetLocked={snapshot.status?.spending_blocked}
+      attention={Boolean(snapshot.status?.spending_blocked)}
+      stop={game && ["running", "paused", "error"].includes(serviceStatus ?? "") ? () => void controller.control("stop") : undefined}
+      busy={snapshot.busy || snapshot.uncertainCreate || snapshot.connection !== "ready"}
+      providersSaved={controller.reconnect}
+      reconnect={controller.reconnect}
+      reconnectBusy={snapshot.busy}
       settings={<>
         <SetupControls players={players} change={setPlayers} snapshot={snapshot} controller={controller} />
         <ServiceControls snapshot={snapshot} controller={controller} />
@@ -63,5 +79,5 @@ export function ArenaPage({ api }: { api?: ArenaApi }) {
   const { search } = window.location;
   if (new URLSearchParams(search).get("arena") === "stage")
     return <ArenaStageView search={search} api={api} />;
-  return <ArenaHome api={api} />;
+  return <ProviderCatalog><ArenaHome api={api} /></ProviderCatalog>;
 }

@@ -39,7 +39,7 @@ export function ShowmatchInfo({ snapshot, controller }: {
       <br />共享预留 {usd(live.reserved_usd)} · 已支出 {usd(live.spent_usd)}</p>}
     {live && <p>本局选手：{live.roster.map((seat) =>
       `${seat.display_name} · ${seat.model_id ?? "本地 Bot"}`).join(" / ")}</p>}
-    {config && <p>DeepSeek 默认模型：{config.model_id}</p>}
+    {config && <p>DeepSeek 服务模型：{config.model_id}</p>}
     <p>每席可独立选择模型或本地 Bot；上方选手设置用于下一局。</p>
     {config && limited && <p>每局上限 ${config.game_cap_usd}
       · 总上限 ${config.total_cap_usd}</p>}

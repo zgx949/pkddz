@@ -27,9 +27,11 @@ export function arenaAudioFrame(view: ArenaPlaybackState, ready: boolean): Audio
 
 /** Unlock sees a nonplaying frame; layout synchronization then releases audio. */
 export function useArenaAudio(view: ArenaPlaybackState, playback: ArenaPlayback,
-  audible: boolean, options: AudioOptions = {}) {
+  audible: boolean, options: AudioOptions & { lobbyMusic?: boolean } = {}) {
   const [synchronized, setSynchronized] = useState(false);
-  const audio = useStageAudio(arenaAudioFrame(view, audible && synchronized), options);
+  const frame = arenaAudioFrame(view, audible && synchronized);
+  const audio = useStageAudio(options.lobbyMusic ? { ...frame, playing: false,
+    music: { track: "lobby", playing: true, timeMs: 0, rate: 1, gameId: "lobby", seekId: "lobby" } } : frame, options);
   useLayoutEffect(() => {
     const enabled = audio.snapshot.mode === "enabled";
     playback.audioSync(enabled);

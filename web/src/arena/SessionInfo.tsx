@@ -106,7 +106,7 @@ function ConnectionStatus({ snapshot, controller }: Omit<SessionProps, "state">)
         )}
       </div>
       <p className="arena-model">
-        DeepSeek 默认模型：{status?.model_id || "尚未提供"}
+        DeepSeek 服务模型：{status?.model_id || "尚未提供"}
         <span>{configured}</span>
       </p>
       {status?.active_game_id && <p>

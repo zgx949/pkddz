@@ -79,7 +79,7 @@ it("labels the DeepSeek default separately from the actual classic players", () 
   const snapshot = { ...controller.getSnapshot(), connection: "ready" as const,
     status: status({ active_game_id: "arena-models", players: ["openai", "claude", "gemini"] }) };
   render(<SessionInfo snapshot={snapshot} controller={controller} state={null} />);
-  expect(screen.getByText(/DeepSeek 默认模型：service-model-id/)).toBeTruthy();
+  expect(screen.getByText(/DeepSeek 服务模型：service-model-id/)).toBeTruthy();
   expect(screen.getByText("本局选手：Codex / OpenAI / Claude / Gemini")).toBeTruthy();
   expect(screen.getByText(/每席可独立选择模型或本地 Bot/)).toBeTruthy();
 });
@@ -90,6 +90,6 @@ it("shows the happy-call-rob actual model IDs without calling them all DeepSeek"
   render(<ShowmatchInfo snapshot={{ service: null, config: status(), live: current,
     game: current.game_id, connection: "ready", busy: false, uncertain: false, error: "" }} />);
   expect(screen.getByText(/本局选手：Codex \/ OpenAI · gpt-6-luna/)).toBeTruthy();
-  expect(screen.getByText(/DeepSeek 默认模型：service-model-id/)).toBeTruthy();
+  expect(screen.getByText(/DeepSeek 服务模型：service-model-id/)).toBeTruthy();
   expect(screen.queryByText(/^服务模型/)).toBeNull();
 });

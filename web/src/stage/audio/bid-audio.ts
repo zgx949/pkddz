@@ -4,6 +4,7 @@ import { bidCues } from "./bid-cues";
 import { BidVoices } from "./bid-voices";
 import type { AudioRuntime } from "./types";
 export interface ShowmatchAudioFrame {
+  music?: import("./bgm/types").MusicFrame;
   state: ShowmatchState | null;
   playing: boolean;
   rate: number;

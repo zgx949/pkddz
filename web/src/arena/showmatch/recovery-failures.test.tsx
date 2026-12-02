@@ -33,6 +33,7 @@ it.each(["停止本场", "保守核销并解封"])(
     const { service } = lockedService();
     vi.mocked(service.control).mockRejectedValueOnce(new ShowmatchError("stop pending", 503));
     render(<ShowmatchPage api={service} />);
+    fireEvent.click(screen.getByRole("button", { name: "☷ 选手与设置" }));
     await waitFor(() => expect(button("停止本场").disabled).toBe(false));
     fireEvent.click(button("停止本场"));
     await waitFor(() => expect(service.control).toHaveBeenCalledOnce());
@@ -56,6 +57,7 @@ it.each(["stop", "reconcile"])(
     if (stage === "stop") vi.mocked(service.control).mockRejectedValue(new Error("stop failed"));
     else vi.mocked(service.reconcile).mockRejectedValue(new Error("ledger failed"));
     render(<ShowmatchPage api={service} />);
+    fireEvent.click(screen.getByRole("button", { name: "☷ 选手与设置" }));
     await waitFor(() => expect(button("保守核销并解封").disabled).toBe(false));
     fireEvent.click(button("保守核销并解封"));
     await waitFor(() => expect(screen.getByText(/解封尚未完成/)).toBeTruthy());

@@ -2,6 +2,7 @@
 import type { CSSProperties } from "react";
 import { cardFaces, faceLabel, readHand, selectedCards, type CardFace } from "./card-model";
 import type { LiftSelection } from "./spectator";
+import { handFan } from "./hand-fan";
 
 function Card({ face, index, spread, selected }: {
   face: CardFace; index: number; spread: number; selected: boolean;
@@ -31,7 +32,7 @@ export function Cards({ text, ids, empty = "空手", spread = 1, hidden = false,
   </div>;
   const faces = cardFaces(text, ids);
   const selected = new Set(selection ? selectedCards(faces, selection.text, selection.ids) : []);
-  return <div className="hud-cards" style={{ "--hand-count": text.length } as CSSProperties} role="img" aria-label={`手牌：${readHand(text)}`}>
+  return <div className="hud-cards" style={{ "--hand-count": text.length, "--hand-step": `${handFan(text.length).step}px` } as CSSProperties} role="img" aria-label={`手牌：${readHand(text)}`}>
     {faces.map((face, index) =>
       <Card key={face.id ?? `${index}-${face.rank}`} face={face} index={index}
         spread={spread} selected={selected.has(index)} />)}

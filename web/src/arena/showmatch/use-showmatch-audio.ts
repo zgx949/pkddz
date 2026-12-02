@@ -20,10 +20,11 @@ export function showmatchAudioFrame(view: ShowmatchPlaybackState,
   rate: view.rate, seekId: view.seekCommandId };
 }
 export function useShowmatchAudio(view: ShowmatchPlaybackState, audible: boolean,
-  options: AudioOptions & { voiceProfiles?: readonly string[] } = {}) {
+  options: AudioOptions & { voiceProfiles?: readonly string[]; lobbyMusic?: boolean } = {}) {
   const owner = useRef<ShowmatchAudio | null>(null);
   const music = useMusicControl(owner);
-  const frame = { ...showmatchAudioFrame(view, audible), voiceProfiles: options.voiceProfiles };
+  const frame: ShowmatchAudioFrame = { ...showmatchAudioFrame(view, audible && !options.lobbyMusic), voiceProfiles: options.voiceProfiles,
+    ...(options.lobbyMusic ? { music: { track: "lobby", playing: true, timeMs: 0, rate: 1, gameId: "lobby", seekId: "lobby" } as const } : {}) };
   const latest = useRef(frame); latest.current = frame;
   const initial = useRef(options);
   const [snapshot, setSnapshot] = useState<AudioSnapshot>(MUTED_AUDIO);
