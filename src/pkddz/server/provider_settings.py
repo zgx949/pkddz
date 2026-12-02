@@ -152,15 +152,9 @@ class ProviderSettings:
 
     def public(self) -> JsonObject:
         """白名单构造响应，绝不 dump 内部对象或凭据配置路径。"""
-        value = redact_dialogue(
-            ProviderViews.model_validate(
-                {"providers": [self._public(self.current[kind]) for kind in KINDS]}
-            ).model_dump(mode="json"),
-            self.secrets(),
-        )
-        if not isinstance(value, dict):
-            raise ValueError("供应商配置展示不可用")
-        return value
+        return ProviderViews.model_validate(
+            {"providers": [self._public(self.current[kind]) for kind in KINDS]}
+        ).model_dump(mode="json")
 
     def _public(self, item: ProviderSelection) -> JsonObject:
         mode = "unpriced"
@@ -170,12 +164,16 @@ class ProviderSettings:
             "kind": item.kind,
             "label": _LABELS[item.kind],
             "protocol": _PROTOCOLS[item.kind],
-            "model_id": item.model_id,
-            "base_url": item.base_url,
+            "model_id": self._public_value(item.model_id),
+            "base_url": self._public_value(item.base_url),
             "configured": item.api_key is not None,
             "suggested_models": list(_SUGGESTED[item.kind]),
             "pricing_mode": mode,
         }
+
+    def _public_value(self, value: str) -> str:
+        """仅脱敏用户可变值，固定字段名和协议常量不参与凭据替换。"""
+        return str(redact_dialogue(value, self.secrets()))
 
     def secrets(self) -> tuple[str, ...]:
         """仅供同进程审计脱敏，不返回公开 HTTP。"""

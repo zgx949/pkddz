@@ -6,7 +6,7 @@ import stat
 import pytest
 from tests.server.arena_support import KEY, FakeDeepSeek, arena_bundle, client
 
-from pkddz.server.provider_models import ProviderUpdates
+from pkddz.server.provider_models import ProviderUpdates, ProviderViews
 from pkddz.server.provider_settings import ProviderSettings
 
 URL = "/api/arena/providers"
@@ -194,3 +194,42 @@ async def test_provider_endpoints_reject_cross_site(
             assert NEW_KEY not in response.text
     finally:
         await bundle.close()
+
+
+@pytest.mark.parametrize(
+    "marker", ["model_id", "providers", "deepseek", "priced", "base_url"]
+)
+async def test_credential_collisions_preserve_post_and_get_contract(
+    tmp_path, monkeypatch, marker
+):
+    bundle, _ = await arena_bundle(tmp_path, monkeypatch, fake=FakeDeepSeek())
+    try:
+        async with client(bundle) as http:
+            original = ProviderViews.model_validate((await http.get(URL)).json())
+            expected = [_fixed_provider(item) for item in original.providers]
+            expected[0]["pricing_mode"] = "unpriced"
+            posted = await http.post(
+                URL, json=update(model_id=f"unit/{marker}-model", api_key=marker)
+            )
+            assert_collision_response(posted, expected, marker)
+            assert_collision_response(await http.get(URL), expected, marker)
+    finally:
+        await bundle.close()
+
+
+def _fixed_provider(item):
+    return item.model_dump(exclude={"model_id", "base_url"})
+
+
+def assert_collision_response(response, expected, marker):
+    assert response.status_code == 200
+    document = response.json()
+    assert list(document) == ["providers"]
+    parsed = ProviderViews.model_validate(document)
+    assert [_fixed_provider(item) for item in parsed.providers] == expected
+    assert "[REDACTED]" in parsed.providers[0].model_id
+    assert all(
+        marker not in item.model_id and marker not in item.base_url
+        for item in parsed.providers
+    )
+    assert "api_key" not in response.text
