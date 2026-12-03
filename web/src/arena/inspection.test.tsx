@@ -97,7 +97,10 @@ it("renders all current provider models, Base URLs, key state and model IDs in a
 });
 it.each([false, true])("submits arbitrary custom model and URL, optional key %s, clears key after save and updates model labels", async (withKey) => {
   const api = offlineInspection();
-  api.saveProviders = vi.fn(async (inputs: ProviderInput[]) => inputs.map((input, n) => ({ ...exampleProviders[n]!, model_id: input.model_id, base_url: input.base_url })));
+  api.saveProviders = vi.fn(async (inputs: ProviderInput[]) => exampleProviders.map((p) => {
+    const input = inputs.find((item) => item.kind === p.kind);
+    return input ? { ...p, model_id: input.model_id, base_url: input.base_url } : p;
+  }));
   render(<ProviderCatalog api={api}><ProviderSettings /><SetupControls players={["openai", "openai", "openai"]} change={() => {}}
     snapshot={{ status: status(), connection: "ready", busy: false } as never} controller={{} as never} /></ProviderCatalog>);
   await screen.findByLabelText("Codex / OpenAI模型名称");
@@ -108,8 +111,7 @@ it.each([false, true])("submits arbitrary custom model and URL, optional key %s,
   await screen.findByText("已保存，将于下一局生效");
   expect(api.saveProviders).toHaveBeenCalledTimes(1);
   const inputs = vi.mocked(api.saveProviders).mock.calls[0]![0];
-  expect(inputs[1]).toEqual({ kind: "openai", model_id: "my-custom-model", base_url: "https://gateway.example/v1", ...(withKey ? { api_key: "test-replacement" } : {}) });
-  expect(inputs[0]).not.toHaveProperty("api_key");
+  expect(inputs).toEqual([{ kind: "openai", model_id: "my-custom-model", base_url: "https://gateway.example/v1", ...(withKey ? { api_key: "test-replacement" } : {}) }]);
   expect(screen.getByLabelText("Codex / OpenAI替换 API Key")).toHaveProperty("value", "");
   expect(screen.getByLabelText("地主选手").textContent).toContain("my-custom-model");
 });
@@ -121,6 +123,7 @@ it("shows Chinese 422 errors, preserves editable drafts, omits key on blank retr
   });
   render(<ProviderCatalog api={createInspectionApi(fetcher)}><ProviderSettings /></ProviderCatalog>);
   await screen.findByLabelText("DeepSeek模型名称");
+  fireEvent.change(screen.getByLabelText("DeepSeek模型名称"), { target: { value: "invalid-model" } });
   fireEvent.click(screen.getByText("保存模型与接口配置"));
   await screen.findByRole("alert"); expect(screen.getByRole("alert").textContent).toContain("配置校验失败");
   expect(document.body.textContent).not.toContain("private-key");

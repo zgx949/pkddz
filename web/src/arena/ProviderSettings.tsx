@@ -41,15 +41,22 @@ export function ProviderSettings({ saved }: { saved?: () => void }) {
     setDrafts((previous) => previous.map((p) => p.kind === kind ? { ...p, [field]: value } : p));
     setNotice("");
   }
+  function edited(p: Provider) {
+    const original = providers.find((item) => item.kind === p.kind);
+    return !!keys[p.kind]?.trim() || p.model_id.trim() !== original?.model_id.trim()
+      || p.base_url.trim() !== original?.base_url.trim();
+  }
   async function save() {
     if (busy) return;
     setNotice(""); setError("");
-    if (drafts.some((p) => !p.model_id.trim() || !validBaseUrl(p.base_url.trim()))) {
+    const changes = drafts.filter(edited);
+    if (!changes.length) { setNotice("配置未改变"); return; }
+    if (changes.some((p) => !p.model_id.trim() || !validBaseUrl(p.base_url.trim()))) {
       setError("请输入模型名称；API 地址须为 https:// 或 http://127.0.0.1、http://localhost，不能含账号密码、查询参数或片段。"); return;
     }
     const abort = new AbortController(); pending.current = abort; setBusy(true);
     try {
-      const result = await api.saveProviders(drafts.map((p) => ({ kind: p.kind,
+      const result = await api.saveProviders(changes.map((p) => ({ kind: p.kind,
         model_id: p.model_id.trim(), base_url: p.base_url.trim(),
         ...(keys[p.kind]?.trim() ? { api_key: keys[p.kind]!.trim() } : {}) })), abort.signal);
       if (abort.signal.aborted) return;
@@ -68,7 +75,7 @@ export function ProviderSettings({ saved }: { saved?: () => void }) {
       <div className="provider-suggestions">{p.suggested_models.map((model) => <button key={model} type="button"
         onClick={() => change(p.kind, "model_id", model)}>{model}</button>)}</div>
       <label>API 接口地址（Base URL）<input aria-label={`${p.label} Base URL`} value={p.base_url} type="url"
-        onChange={(e) => change(p.kind, "base_url", e.target.value)} aria-invalid={!validBaseUrl(p.base_url)} /></label>
+        onChange={(e) => change(p.kind, "base_url", e.target.value)} aria-invalid={edited(p) && !validBaseUrl(p.base_url.trim())} /></label>
       <label>替换 API Key（可选）<input aria-label={`${p.label}替换 API Key`} type="password" autoComplete="new-password"
         placeholder="留空则沿用当前已配置 Key" value={keys[p.kind] ?? ""}
         onChange={(e) => setKeys((previous) => ({ ...previous, [p.kind]: e.target.value }))} /></label>

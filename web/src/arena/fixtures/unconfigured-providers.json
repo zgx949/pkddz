@@ -1,0 +1,60 @@
+{
+  "providers": [
+    {
+      "kind": "deepseek",
+      "label": "DeepSeek",
+      "protocol": "chat_completions",
+      "model_id": "deepseek-flash",
+      "base_url": "https://api.deepseek.com",
+      "configured": true,
+      "suggested_models": [
+        "deepseek-flash",
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "pricing_mode": "priced"
+    },
+    {
+      "kind": "openai",
+      "label": "Codex / OpenAI",
+      "protocol": "responses",
+      "model_id": "gpt-6-luna",
+      "base_url": "",
+      "configured": false,
+      "suggested_models": [
+        "gpt-6-luna",
+        "gpt-5.4",
+        "gpt-5.4-mini"
+      ],
+      "pricing_mode": "unpriced"
+    },
+    {
+      "kind": "claude",
+      "label": "Claude",
+      "protocol": "messages",
+      "model_id": "claude-haiku-5-5",
+      "base_url": "",
+      "configured": false,
+      "suggested_models": [
+        "claude-haiku-5-5",
+        "claude-sonnet-4-5",
+        "claude-opus-4-5"
+      ],
+      "pricing_mode": "unpriced"
+    },
+    {
+      "kind": "gemini",
+      "label": "Gemini",
+      "protocol": "generate_content",
+      "model_id": "gemini-3.1-flash-lite-preview",
+      "base_url": "",
+      "configured": false,
+      "suggested_models": [
+        "gemini-3.1-flash-lite-preview",
+        "gemini-2.5-flash",
+        "gemini-2.5-pro"
+      ],
+      "pricing_mode": "unpriced"
+    }
+  ]
+}
