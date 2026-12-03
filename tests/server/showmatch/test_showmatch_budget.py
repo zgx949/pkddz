@@ -14,6 +14,7 @@ from tests.server.showmatch.showmatch_support import (
     wait_bid,
 )
 
+from pkddz.agents.audit.agent_messages import TOOL_REMINDER
 from pkddz.engine.bidding import bid_events
 from pkddz.server.director.referee_models import RefereeError
 from pkddz.server.showmatch import showmatch_audit
@@ -116,11 +117,16 @@ async def test_settled_audit_failure_blocks_and_retains_pending(tmp_path, monkey
         await bundle.close()
 
 
+async def text_without_tool(request, _observation):
+    # Empty content is a provider fault; valid text reaches the one-shot reminder.
+    return response(request, json.loads(request.content), None, text="我再想一想。")
+
+
 async def test_reminder_schema_fault_audit_before_fallback_and_same_game_id(
     tmp_path, monkeypatch
 ):
     model = ScriptedSDK()
-    model.script.extend([None, ("submit_bid", {"action": "invalid"})])
+    model.script.extend([text_without_tool, ("submit_bid", {"action": "invalid"})])
     gate = HTTPGate()
     bundle, _ = await bundle_at(tmp_path, monkeypatch, model=model)
     try:
@@ -134,6 +140,9 @@ async def test_reminder_schema_fault_audit_before_fallback_and_same_game_id(
         audits = [r for r in records if r.type == "BidCallAudited"]
         tools = [r for r in records if r.type == "BidToolCalled"]
         assert len(starts) == len(audits) and len(starts) >= 4
+        reminder = json.loads(model.requests[1].content)["messages"][-1]
+        assert reminder == {"role": "user", "content": TOOL_REMINDER}
+        assert model.observations[0] == model.observations[1]
         assert (
             starts[0].seq < audits[0].seq < starts[1].seq < audits[1].seq < tools[0].seq
         )

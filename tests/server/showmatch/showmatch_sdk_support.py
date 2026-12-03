@@ -104,7 +104,7 @@ def latest_observation(messages):
     raise AssertionError("HTTP没有真实本人观测")
 
 
-def response(request, body, tool, *, usage=True):
+def response(request, body, tool, *, usage=True, text=""):
     calls = []
     if tool is not None:
         name, arguments = tool
@@ -127,7 +127,7 @@ def response(request, body, tool, *, usage=True):
             {
                 "index": 0,
                 "finish_reason": reason,
-                "message": {"role": "assistant", "content": "", "tool_calls": calls},
+                "message": {"role": "assistant", "content": text, "tool_calls": calls},
             }
         ],
     }
