@@ -1,5 +1,5 @@
 /** Pure 20ms envelope sampling; URL loading belongs to the media boundary. */
-import { TimelineEvaluationError } from "./validation";
+import { TimelineEvaluationError } from "./state";
 
 export const ENVELOPE_SAMPLE_MS = 20;
 

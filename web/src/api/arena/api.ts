@@ -1,5 +1,5 @@
 import type { ArenaCreate, ShowmatchRoles } from "../../shared/types";
-import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "../../controls/settings/role-plan";
+import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "../../arena/session/types";
 /** Same-origin Arena transport: no addresses, keys, SDKs or automatic writes. */
 import { ArenaError, decodeLive, decodeStatus, isPlayers } from "../../arena/session/decode";
 import type { ArenaApi, Players } from "../../arena/session/types";

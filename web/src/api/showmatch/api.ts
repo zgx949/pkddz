@@ -1,7 +1,7 @@
 /** Same-origin calls only; writes are manual and never retried by transport. */
 import type { ShowmatchCreate, ShowmatchLive, ShowmatchServiceStatus,
   ShowmatchStatus } from "../../shared/types";
-import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "../../controls/settings/role-plan";
+import { ROLE_CREATE_ERROR, ROLE_INPUT_HELP, validRoles } from "../../arena/session/types";
 import { createArenaApi } from "../arena/api";
 import type { ArenaStatus, BudgetInput, Control } from "../../arena/session/types";
 import { isGameId } from "../../arena/session/game-id";

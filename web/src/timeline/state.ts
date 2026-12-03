@@ -78,3 +78,11 @@ export function immutableCopy<T>(value: T): T {
   }
   return value;
 }
+
+/** Invalid clocks/intervals fail before state is produced. */
+export class TimelineEvaluationError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "TimelineEvaluationError";
+  }
+}

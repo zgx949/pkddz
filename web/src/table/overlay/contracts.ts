@@ -2,13 +2,9 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import schema from "../../shared/contracts.schema.json";
 import type { Timeline, WsMessage } from "../../shared/types";
-import { evaluate } from "../../timeline/evaluate";
-import { isFiniteJson } from "../frame/json-data";
-import { validPresentation } from "./presentation";
 
 const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: true });
 ajv.addSchema(schema, "stage-contracts");
-const timelineShape = ajv.compile<Timeline>({ $ref: "stage-contracts#/$defs/Timeline" });
 const messageShape = ajv.compile<WsMessage>({ $ref: "stage-contracts#/$defs/WsMessage" });
 export type StageMessage = Exclude<WsMessage, { type: "event" }>;
 export interface TimelineIdentity { game_id: string; timeline_rev: number }
@@ -30,11 +26,4 @@ export function decodeStageMessage(data: unknown): StageMessage | null {
   } catch { return null; }
 }
 
-/** Validate pure JSON, schema and Q017 before any caching or evaluation. */
-export function isStageTimeline(value: unknown): value is Timeline {
-  try {
-    if (!isFiniteJson(value) || !timelineShape(value) || !validPresentation(value)) return false;
-    evaluate(value, 0);
-    return true;
-  } catch { return false; }
-}
+export { isStageTimeline } from "../../timeline/validation";

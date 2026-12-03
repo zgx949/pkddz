@@ -1,89 +1,99 @@
-/** Temporal checks for generated Timeline values; this is not a wire decoder. */
-import type { Clip, OverlayClip, Timeline } from "../shared/types";
+/** Pure JSON, wire-shape and presentation checks before evaluation. */
+import Ajv2020 from "ajv/dist/2020.js";
+import schema from "../shared/contracts.schema.json";
+import type { OverlayPayload, Timeline } from "../shared/types";
+import { evaluate } from "./evaluate";
 
-/** Invalid clocks/intervals fail before state is produced. */
-export class TimelineEvaluationError extends RangeError {
-  constructor(message: string) {
-    super(message);
-    this.name = "TimelineEvaluationError";
+export { compareClips, validatedTime } from "./evaluate";
+export { TimelineEvaluationError } from "./state";
+
+const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: true });
+ajv.addSchema(schema, "stage-contracts");
+const timelineShape = ajv.compile<Timeline>({ $ref: "stage-contracts#/$defs/Timeline" });
+
+/** Structured-clone input must contain only finite, own JSON data, without coercion. */
+function dataChildren(value: object): unknown[] | null {
+  const array = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  if (array && prototype !== Array.prototype) return null;
+  if (!array && prototype !== null && prototype !== Object.prototype) return null;
+  const keys = Reflect.ownKeys(value);
+  if (array && keys.length !== value.length + 1) return null;
+  const children: unknown[] = [];
+  for (const key of keys) {
+    if (array && key === "length") continue;
+    if (typeof key !== "string") return null;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !("value" in descriptor)) return null;
+    if (array && (!/^(0|[1-9][0-9]*)$/.test(key)
+      || Number(key) >= value.length)) return null;
+    children.push(descriptor.value);
   }
+  return children;
 }
 
-function timestamp(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new TimelineEvaluationError(`${label} must be a nonnegative safe integer`);
-  }
+function visit(value: unknown, ancestors: Set<object>): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "object" || ancestors.has(value)) return false;
+  const children = dataChildren(value);
+  if (children === null) return false;
+  ancestors.add(value);
+  const valid = children.every((child) => visit(child, ancestors));
+  ancestors.delete(value);
+  return valid;
 }
 
-function finiteData(value: unknown): void {
-  if (typeof value === "number" && !Number.isFinite(value)) {
-    throw new TimelineEvaluationError("Timeline numbers must be finite");
-  }
-  if (value !== null && typeof value === "object") {
-    Object.values(value).forEach(finiteData);
-  }
+/** No stringify/toJSON/getter calls: reject invalid objects instead of changing data. */
+export function isFiniteJson(value: unknown): boolean {
+  try { return visit(value, new Set()); } catch { return false; }
 }
 
-/** Stable order does not depend on source array order or locale. IDs must be unique. */
-export function compareClips(left: Clip, right: Clip): number {
-  const difference = left.start_ms - right.start_ms || left.event_seq - right.event_seq;
-  if (difference !== 0) return difference;
-  if (left.id < right.id) return -1;
-  if (left.id > right.id) return 1;
-  return 0;
+function validScores(payload: OverlayPayload): boolean {
+  const [landlord, first, second] = payload.scores;
+  if (payload.status !== "FINISHED" && payload.status !== "FORFEITED") {
+    return landlord === 0 && first === 0 && second === 0;
+  }
+  // Q017 formal results have only these two tuples, independent of animations.
+  return (landlord === 2 && first === -1 && second === -1)
+    || (landlord === -2 && first === 1 && second === 1);
 }
 
-function validateClip(clip: Clip, duration: number, ids: Set<string>): void {
-  timestamp(clip.start_ms, `${clip.id}.start_ms`);
-  timestamp(clip.duration_ms, `${clip.id}.duration_ms`);
-  timestamp(clip.event_seq, `${clip.id}.event_seq`);
-  const end = clip.start_ms + clip.duration_ms;
-  if (!Number.isSafeInteger(end) || end > duration) {
-    throw new TimelineEvaluationError(`${clip.id} exceeds the timeline`);
+function validSnapshot(payload: OverlayPayload): boolean {
+  if (payload.landlord_seat !== 0 || !validScores(payload)) return false;
+  if ((payload.turn_id === null) !== (payload.seat === null)) return false;
+  if (!["PLAYING", "SUSPENDED"].includes(payload.status)
+    && payload.turn_id !== null) return false;
+  if (payload.status === "SUSPENDED" && payload.turn_id === null) return false;
+  const counts = Object.values(payload.cards_left);
+  if (Object.entries(payload.hands).some(([seat, hand]) =>
+    hand.length !== payload.cards_left[seat as "0" | "1" | "2"])) return false;
+  if (payload.status === "CREATED") {
+    return counts.every((count) => count === 0) && payload.last_move === null;
   }
-  if (ids.has(clip.id)) {
-    throw new TimelineEvaluationError(`Duplicate clip ID: ${clip.id}`);
+  if (payload.status === "DEALT") {
+    return payload.cards_left["0"] === 20 && payload.cards_left["1"] === 17
+      && payload.cards_left["2"] === 17 && payload.last_move === null;
   }
-  ids.add(clip.id);
-  if (clip.track === "camera") timestamp(clip.payload.transition_ms, "transition_ms");
+  if (payload.status === "FINISHED") {
+    const last = payload.last_move;
+    return last !== null && payload.cards_left[last.seat] === 0;
+  }
+  // PLAYING may already have an empty winning hand before GameFinished arrives.
+  return true;
 }
 
-function validateOverlays(overlays: OverlayClip[], duration: number): void {
-  if (!overlays.length || (duration === 0 && overlays.length !== 1)) {
-    throw new TimelineEvaluationError("Timeline must contain its initial overlay");
-  }
-  let cursor = 0;
-  let previousStart = -1;
-  for (const clip of overlays) {
-    if (clip.start_ms !== cursor || clip.start_ms <= previousStart) {
-      throw new TimelineEvaluationError(
-        "Overlay coverage must be continuous and ordered",
-      );
-    }
-    cursor = clip.start_ms + clip.duration_ms;
-    previousStart = clip.start_ms;
-  }
-  if (cursor !== duration) {
-    throw new TimelineEvaluationError("Overlay coverage must reach the final endpoint");
-  }
+export function validPresentation(value: Timeline): boolean {
+  if (new Set(value.seats.map((seat) => seat.seat)).size !== 3) return false;
+  return value.clips.every((clip) => clip.track !== "overlay"
+    || validSnapshot(clip.payload));
 }
 
-/** Reject invalid clocks; accept fractional seek times and clamp finite overshoot. */
-export function validatedTime(timeline: Timeline, time: number): number {
-  if (!Number.isFinite(time)) {
-    throw new TimelineEvaluationError("Seek time must be finite");
-  }
-  timestamp(timeline.duration_ms, "duration_ms");
-  finiteData(timeline);
-  const ids = new Set<string>();
-  timeline.clips.forEach((clip) => validateClip(clip, timeline.duration_ms, ids));
-  const overlays = timeline.clips.filter((clip) => clip.track === "overlay");
-  validateOverlays(overlays, timeline.duration_ms);
-  timeline.markers.forEach((marker) => {
-    timestamp(marker.t_ms, "marker.t_ms");
-    if (marker.t_ms > timeline.duration_ms) {
-      throw new TimelineEvaluationError("Marker exceeds the timeline");
-    }
-  });
-  return Math.max(0, Math.min(time, timeline.duration_ms));
+/** Validate pure JSON, schema and Q017 before any caching or evaluation. */
+export function isStageTimeline(value: unknown): value is Timeline {
+  try {
+    if (!isFiniteJson(value) || !timelineShape(value) || !validPresentation(value)) return false;
+    evaluate(value, 0);
+    return true;
+  } catch { return false; }
 }
