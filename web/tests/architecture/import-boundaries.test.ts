@@ -13,9 +13,10 @@ function sources(directory: string): string[] {
   }).sort();
 }
 const forms = [
-  (path: string) => `import { value } from "${path}";`,
-  (path: string) => `export { value } from "${path}";`,
-  (path: string) => `const value = import("${path}");`,
+  (path: string) => `import { value } from ${JSON.stringify(path)};`,
+  (path: string) => `export { value } from ${JSON.stringify(path)};`,
+  (path: string) => `const value = import(${JSON.stringify(path)});`,
+  (path: string) => `const value = import(\`${path.replaceAll("\\", "\\\\")}\`);`,
 ];
 const forbidden = [
   ...["pages", "arena", "showmatch", "controls", "table", "audit", "director", "audio", "stage", "api", "timeline"]
@@ -34,7 +35,7 @@ describe("frontend import boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it.each(forbidden)("rejects %s -> %s in all three import forms", (from, to) => {
+  it.each(forbidden)("rejects %s -> %s in all supported import forms", (from, to) => {
     for (const form of forms) {
       expect(boundaryViolations(`src/${from}/module.ts`, form(`../${to}/module`))).toHaveLength(1);
     }
@@ -50,7 +51,7 @@ describe("frontend import boundaries", () => {
   it.each([
     ["pages", "arena"], ["arena", "api"], ["api", "shared"],
     ["timeline", "shared"], ["shared", "shared"],
-  ])("allows %s -> %s in all three import forms", (from, to) => {
+  ])("allows %s -> %s in all supported import forms", (from, to) => {
     for (const form of forms) {
       expect(boundaryViolations(`src/${from}/module.ts`, form(`../${to}/value`))).toEqual([]);
     }
@@ -64,6 +65,64 @@ describe("frontend import boundaries", () => {
   it("normalizes paths and Vite queries before checking boundaries", () => {
     expect(boundaryViolations("src/shared/value.ts", 'import("/src/table/cards/Cards?url");')).toHaveLength(1);
     expect(boundaryViolations("src/api/arena/api.ts", 'export * from "../../arena/../pages/App";')).toHaveLength(1);
+  });
+
+  it.each([
+    "/tests/sample.ts",
+    "/fixtures/sample.ts",
+    "/src/shared/../pages/App.tsx",
+    "/src/./pages/App.tsx",
+    "/src/../tests/sample.ts",
+    "/src/../fixtures/sample.ts",
+    "//tests//nested/../sample.ts?url#hash",
+    "/other/../../fixtures/sample.ts",
+    "/../../tests/sample.ts",
+    "../../../../tests/sample.ts",
+    "\\tests\\sample.ts",
+    "\\src\\shared\\..\\pages\\App.tsx",
+    "..\\..\\tests\\sample.ts",
+    ".\\..\\..\\fixtures\\sample.ts",
+    "/src/shared/../pages/App.tsx?raw#hash",
+    "/src/../tests/sample.ts#fragment",
+  ])("rejects forbidden normalized local path %s in every import form", (path) => {
+    for (const form of forms) {
+      expect(boundaryViolations("src/shared/value.ts", form(path))).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ["src/api/arena/api.ts", "/src/shared/../controls/settings/ProviderSettings.tsx"],
+    ["src/timeline/value.ts", "/src/shared/../api/arena/api.ts"],
+    ["src/audio/controller.ts", "/src/shared/../pages/App.tsx"],
+  ])("checks the real target layer of %s -> %s", (importer, path) => {
+    for (const form of forms) {
+      expect(boundaryViolations(importer, form(path))).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    "/src/./shared/types.ts",
+    "/src/shared/../shared/types.ts?raw#schema",
+    "//src//shared///types.ts",
+    "/src/pages/../shared/types.ts",
+    "\\src\\.\\shared\\types.ts",
+    "..\\shared\\types.ts",
+    "../shared/types.ts",
+    "/nested/../src/./shared/types.ts",
+    "/assets/sample.png?url",
+    "typescript",
+    "@scope/package",
+  ])("allows legal normalized or external path %s in every import form", (path) => {
+    for (const form of forms) {
+      expect(boundaryViolations("src/shared/value.ts", form(path))).toEqual([]);
+    }
+  });
+
+  it("reports web-relative canonical targets after slash and dot normalization", () => {
+    expect(boundaryViolations("src/shared/value.ts", forms[2]!("//src//shared/../pages/./App.tsx?raw#hash")))
+      .toEqual(["src/shared/value.ts -> //src//shared/../pages/./App.tsx?raw#hash (src/pages/App.tsx)"]);
+    expect(boundaryViolations("src\\shared\\value.ts", forms[0]!("..\\pages\\App.tsx")))
+      .toEqual(["src\\shared\\value.ts -> ..\\pages\\App.tsx (src/pages/App.tsx)"]);
   });
 
   it("ignores comments, ordinary strings and external modules", () => {
