@@ -1,17 +1,18 @@
 /** Real tsc/Ajv regressions for the two compiler-only projection fixes. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
+import { tmpdir } from "node:os";
 import ts from "typescript";
 import Ajv2020 from "ajv/dist/2020.js";
 import { forTypeCompiler } from "./schema-projection.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const output = resolve(process.argv[2]);
+const output = process.argv[2] ? resolve(process.argv[2]) : await mkdtemp(join(tmpdir(), "pkddz-projections-"));
 await mkdir(output, { recursive: true });
-const fixtures = join(root, "src/shared/typechecks");
+const fixtures = join(root, "tests/contracts/typechecks");
 const original = await readFile(join(root, "src/shared/types.ts"), "utf8");
 const names = [
   "original-five",

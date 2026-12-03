@@ -26,7 +26,7 @@ def provider_update(kind):
 def test_frontend_fixture_is_the_real_unconfigured_gateway_projection(tmp_path):
     fixture = (
         Path(__file__).resolve().parents[3]
-        / "web/src/arena/fixtures/unconfigured-providers.json"
+        / "web/tests/arena/fixtures/unconfigured-providers.json"
     )
     config = ArenaConfig(ledger_path=tmp_path / "ledger.json")
     assert json.loads(fixture.read_text()) == ProviderSettings(config, KEY).public()

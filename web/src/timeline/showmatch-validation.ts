@@ -3,8 +3,8 @@ import Ajv2020 from "ajv/dist/2020.js";
 import schema from "../shared/contracts.schema.json";
 import type { ShowmatchBidOverlay, ShowmatchBidSegment,
   ShowmatchTimeline } from "../shared/types";
-import { isFiniteJson } from "../stage/overlay/json-data";
-import { isStageTimeline } from "../stage/overlay/contracts";
+import { isFiniteJson } from "../table/frame/json-data";
+import { isStageTimeline } from "../table/overlay/contracts";
 const ajv = new Ajv2020({ strict: false, strictNumbers: true, ownProperties: true });
 ajv.addSchema(schema, "showmatch-timeline");
 const shape = ajv.compile<ShowmatchTimeline>({

@@ -104,7 +104,7 @@ class Harness:
 @pytest.fixture
 def timeline():
     source = (
-        Path(__file__).parents[3] / "web/src/timeline/fixtures/backend-samples.json"
+        Path(__file__).parents[3] / "web/tests/timeline/fixtures/backend-samples.json"
     )
     value = json.loads(source.read_text())["zero_created"]["timeline"]
     value["duration_ms"] = 100

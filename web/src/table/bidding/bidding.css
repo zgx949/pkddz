@@ -1,0 +1,47 @@
+/* Painted bounds include the tails; all motion is explicit presentation time. */
+@import "../frame/overlay.css";
+.bid-multiplier {
+  position: absolute;
+  left: 490px;
+  top: 48px;
+  width: 210px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  color: #f8d68d;
+  border: 1px solid #c99a4e;
+  border-radius: 12px;
+  background: #2f2a19ed;
+  font-size: 21px;
+}
+.bid-multiplier strong { font-size: 32px; }
+.bid-bubble {
+  position: absolute;
+  left: 120px;
+  top: 626px;
+  width: 320px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #d4b675;
+  border-radius: 18px;
+  background: #173a2ff5;
+  color: #d4d7b7;
+  font-size: 31px;
+  opacity: .6;
+}
+.bid-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -12px;
+  left: 35px;
+  border-top: 10px solid #d4b675;
+  border-right: 12px solid transparent;
+}
+.bid-bubble-2 { left: 1480px; }
+.bid-bubble-0 { left: 760px; top: 686px; width: 400px; height: 52px; }
+.bid-bubble[data-active="true"] { opacity: 1; background: #70501df5; color: #fff4cb; }
+.bid-subtitles p { display: flex; justify-content: center; gap: 16px; }
+.bid-subtitles p span { max-width: 480px; overflow: hidden; text-overflow: ellipsis; }
+.bidding-overlay .hud-round h1 { font-size: 31px; }

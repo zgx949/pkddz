@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./routes/App";
+import { App } from "./pages/App";
 import "./styles.css";
 
 const root = document.getElementById("root");
