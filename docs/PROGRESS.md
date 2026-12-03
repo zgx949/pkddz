@@ -92,3 +92,4 @@
 - 2026-12-03：Item #105 引入 pydantic-ai-slim 统一重构 4 家供应商调用层，重构净减 6255 行冗余代码，透出脱敏真实 error.message，新增单回合合法故障保底；已通过 4 家实网探活、5918 项原有回归、P2 超时定向复验与独立审核，并以 ff-only 合入 main；本次未启动或重启 8427。
 - 2026-12-03：Item #106 Unpriced 在预算限制明确关闭时宽容采纳缺 usage 的合法响应（含 Anthropic 流式完整性与未知费用证据），running 态单回合保底改为轻量可关闭日志提示；已通过独立复核 Zero Blocker、P2 定向复验与前后端门禁，并以 ff-only 合入 main；本次未刷新 .local/pkddz，未启动或重启 8427。
 - 2026-12-03：Item #107 Stage A 清理与隐私脱敏、网关 origin 兼容及部分供应商保存修复已通过独立审核 Zero Blocker 与前后端、隔离启动器门禁，并以 ff-only 合入 main。
+- 2026-12-03：Item #107 Stage B1 后端领域分块与架构守护升级已完成独立审核 Zero Blocker，通过离线核心回归、隔离启动器、静态类型与前端契约及测试门禁，并以 ff-only 合入 main。
