@@ -31,21 +31,24 @@ export function moduleSpecifiers(source: string): string[] {
   return specifiers;
 }
 
-/** Paths are web-relative; package imports are external and no aliases are configured. */
+/** Local imports stay inside src; filesystem forms are rejected before normalization. */
 export function boundaryViolations(importer: string, source: string): string[] {
   const importerPath = posix.normalize(importer.replaceAll("\\", "/")).replace(/^\/+/, "");
   const from = importerPath.split("/")[1] ?? "";
   return moduleSpecifiers(source).flatMap((specifier) => {
+    if (/^file:/i.test(specifier) || /^[A-Za-z]:[\\/]/.test(specifier) || specifier.startsWith("\\")) {
+      return [`${importer} -> ${specifier} (filesystem import)`];
+    }
     const clean = specifier.split(/[?#]/)[0]!.replaceAll("\\", "/");
+    const rootRelative = clean.startsWith("/");
     let target: string;
     if (clean.startsWith(".")) target = posix.normalize(posix.join(posix.dirname(importerPath), clean));
-    else if (clean.startsWith("/")) target = posix.normalize(clean).slice(1);
+    else if (rootRelative) target = posix.normalize(clean).slice(1);
     else return [];
-    const [root, to] = target.split("/");
-    const escaped = root === "..";
-    const testImport = root === "tests" || root === "fixtures";
+    const [root, to, leaf] = target.split("/");
+    const outsideSource = root !== "src" || (rootRelative && !leaf);
     const forbiddenLayer = root === "src" && to !== undefined
       && (forbidden[from]?.includes(to) || (lowerLayers.has(from) && to === "pages"));
-    return escaped || testImport || forbiddenLayer ? [`${importer} -> ${specifier} (${target})`] : [];
+    return outsideSource || forbiddenLayer ? [`${importer} -> ${specifier} (${target})`] : [];
   });
 }

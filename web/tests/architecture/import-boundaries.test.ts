@@ -101,17 +101,59 @@ describe("frontend import boundaries", () => {
   });
 
   it.each([
+    "/@fs//abs/repo/web/tests/sample.ts?raw#hash",
+    "/@fs//abs/repo/web/fixtures/preview.tsx",
+    "/@fs//abs/repo/web/src/pages/App.tsx",
+    "/@fs/abs/repo/web/src/shared/types.ts",
+    "/abs/repo/web/tests/sample.ts",
+    "/abs/repo/web/fixtures/preview.tsx",
+    "/abs/repo/web/src/pages/App.tsx",
+    "file:///abs/repo/web/tests/sample.ts",
+    "FILE:///abs/repo/web/fixtures/preview.tsx",
+    "FiLe:/abs/repo/web/src/pages/App.tsx",
+    "file:../shared/types.ts",
+    "file:\\abs\\repo\\web\\src\\shared\\types.ts",
+    "C:\\abs\\repo\\web\\tests\\sample.ts",
+    "D:/abs/repo/web/fixtures/preview.tsx",
+    "e:/abs/repo/web/src/shared/types.ts",
+    "\\\\abs\\repo\\web\\tests\\sample.ts",
+    "\\src\\.\\shared\\types.ts",
+    "/assets/sample.png?url",
+    "/",
+    "/src",
+    "/src/shared",
+    "/src/styles.css",
+    "/src/shared/../",
+    "../../../outside.ts",
+    "../../assets/sample.png",
+    "../../src/../data/input.json",
+    "/other/../@fs//abs/repo/web/tests/sample.ts",
+    "///abs//repo/web/./tests/sample.ts",
+    "/src/../../abs/repo/web/src/shared/types.ts",
+  ])("rejects filesystem or non-src local path %s in every import form", (path) => {
+    for (const importer of ["src/shared/value.ts", "src/pages/App.tsx", "src/main.tsx"]) {
+      for (const form of forms) {
+        expect(boundaryViolations(importer, form(path))).toHaveLength(1);
+      }
+    }
+  });
+
+  it.each([
     "/src/./shared/types.ts",
     "/src/shared/../shared/types.ts?raw#schema",
     "//src//shared///types.ts",
     "/src/pages/../shared/types.ts",
-    "\\src\\.\\shared\\types.ts",
+    "/src\\.\\shared\\types.ts",
     "..\\shared\\types.ts",
     "../shared/types.ts",
+    "../styles.css",
     "/nested/../src/./shared/types.ts",
-    "/assets/sample.png?url",
+    "/src/assets/sample.png?url",
     "typescript",
     "@scope/package",
+    "react",
+    "@react-three/fiber",
+    "three/examples/jsm/loaders/GLTFLoader.js",
   ])("allows legal normalized or external path %s in every import form", (path) => {
     for (const form of forms) {
       expect(boundaryViolations("src/shared/value.ts", form(path))).toEqual([]);
