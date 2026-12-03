@@ -24,7 +24,23 @@ def create_http_client() -> httpx.AsyncClient:
         timeout=httpx.Timeout(60.0, connect=10.0, write=10.0, pool=10.0),
         follow_redirects=False,
         trust_env=False,
+        event_hooks={"request": [_cap_request_timeout]},
     )
+
+
+async def _cap_request_timeout(request: httpx.Request) -> None:
+    """约束 SDK 每请求覆盖值；调用方更短的超时仍优先。"""
+    timeout = request.extensions.setdefault("timeout", {})
+    for phase, limit in {
+        "connect": 10.0,
+        "read": 60.0,
+        "write": 10.0,
+        "pool": 10.0,
+    }.items():
+        current = timeout.get(phase)
+        if current is None:
+            current = limit
+        timeout[phase] = min(current, limit)
 
 
 def create_model(config: SDKConfig, protocol: str, client: httpx.AsyncClient) -> Model:

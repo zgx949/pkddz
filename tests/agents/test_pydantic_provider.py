@@ -200,6 +200,61 @@ async def test_owned_http_client_rejects_environment_proxy_and_redirects(monkeyp
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
+async def test_owned_client_caps_final_native_request_timeouts(protocol):
+    adapter = GatewayAdapter(protocol)
+    http = create_http_client()
+    await http._transport.aclose()
+    http._transport = httpx2.MockTransport(adapter.handle)
+    provider = PydanticProvider(adapter.config, protocol, http)
+    adapter.script.append((200, reply(protocol)))
+    try:
+        await provider.complete(adapter.request())
+        assert len(adapter.requests) == 1
+        assert adapter.requests[0].extensions["timeout"] == {
+            "connect": 10.0,
+            "read": 60.0,
+            "write": 10.0,
+            "pool": 10.0,
+        }
+    finally:
+        await provider.aclose()
+        await adapter.provider.aclose()
+
+
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [
+        (120.0, {"connect": 10.0, "read": 60.0, "write": 10.0, "pool": 10.0}),
+        (None, {"connect": 10.0, "read": 60.0, "write": 10.0, "pool": 10.0}),
+        (0.5, {"connect": 0.5, "read": 0.5, "write": 0.5, "pool": 0.5}),
+        (
+            httpx2.Timeout(3, connect=2, write=1, pool=0),
+            {"connect": 2, "read": 3, "write": 1, "pool": 0},
+        ),
+        (
+            httpx2.Timeout(100, connect=2, write=None, pool=4),
+            {"connect": 2, "read": 60.0, "write": 10.0, "pool": 4},
+        ),
+    ],
+)
+async def test_owned_client_preserves_shorter_explicit_request_timeouts(
+    timeout, expected
+):
+    async def handle(request):
+        assert request.extensions["timeout"] == expected
+        return httpx2.Response(200, request=request)
+
+    http = create_http_client()
+    await http._transport.aclose()
+    http._transport = httpx2.MockTransport(handle)
+    try:
+        response = await http.get("https://timeout.unit.example", timeout=timeout)
+        assert response.status_code == 200
+    finally:
+        await http.aclose()
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 async def test_malformed_native_tool_arguments_are_sanitized_format_faults(protocol):
     adapter = GatewayAdapter(protocol)
     document = reply(protocol)
