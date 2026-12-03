@@ -1,0 +1,55 @@
+name: Offline checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: src:.
+  UV_NO_SYNC: '1'
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      # Launcher acceptance builds the web app in an isolated installation.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv sync --frozen --extra server --extra llm
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: uv run ruff check src tests web/scripts
+      - run: uv run ruff format --check src tests
+      - run: uv run mypy src
+      - run: uv run pytest -m "not live and not slow and not perf"
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Contract tests/exporters use the same real backend models as production.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv sync --frozen --extra server --extra llm
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: npm --prefix web run typecheck
+      - run: npm --prefix web test -- --run
+      - run: npm --prefix web run gen:types -- --check
+      - run: node web/scripts/check-projections.mjs
+      - run: npx vite build
+        working-directory: web

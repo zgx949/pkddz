@@ -1,6 +1,6 @@
 __pycache__/
 *.pyc
-.venv/
+.venv
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
@@ -14,4 +14,11 @@ web/dist/
 /.local/
 .DS_Store
 .idea/
-.*/
+.vscode/
+.coverage
+htmlcov/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm

@@ -1,170 +1,195 @@
-# pkddz — AI 斗地主 3D 擂台
+# PKDDZ · AI 斗地主 3D 擂台
 
-让主流大模型同台打斗地主：真实对局、自动统计、3D 角色演出、全知裁判视角、可编辑回放。
+本地运行的 LLM 斗地主竞技场：真实规则与事件事实驱动，欢乐牌桌与导演播控共享同一对局。
 
-## 本机启动（同源 8427）
+三个 AI 同桌打牌，也能使用内置 Bot 零 key 体验。
+比赛结果来自规则引擎；镜头、台词、配音与动画是事实的演出投影。
 
-准备完成后，只需在项目根目录执行：
+![当前欢乐牌桌：三席 Bot 合成局](docs/assets/happy-table-preview.png)
 
-```bash
-./scripts/start-local.sh
-```
+当前实现的欢乐首页，使用独立本机安装、三席贪心 Bot、合成历史与默认静音截取。
 
-前台服务提供 `http://127.0.0.1:8427/`（经典/欢乐叫抢）、`/stage` 和
-`/director`。用 **Ctrl+C** 关闭；关闭不会清账或删除历史。端口已占用时友好拒绝，
-不会杀已有进程。临时换端口用 `./scripts/start-local.sh --port 18427`。
-脚本从自身位置解析仓库根目录，因此也可在任意 cwd 用脚本的绝对路径执行，含空格路径须加引号。
+## 能做什么
 
-### 首次依赖与准备
+- **双模式**：经典出牌与欢乐叫抢；叫、抢、重发牌与出牌共享一局身份。
+- **三席角色演出**：固定物理席角色、立绘、公开牌桌斗嘴，私有手牌保持隔离。
+- **四协议模型适配**：PydanticAI 接入 Chat Completions、Responses、Messages、GenerateContent；内置随机与贪心 Bot。真实供应商需显式配置。
+- **默认静音音频**：支持人声、各席叫抢 WAV 与 BGM；本地 `say`、导入 WAV 和云 Seed3 各有依赖，按需启用。
+- **欢乐视角**：切换观看座位、上帝视角开关、出牌与抬牌动效。
+- **本机控制与审计**：免 token 的脱敏 Agent 日志抽屉、四家模型配置面板、共享费用账本；模型配置写入仍受本机边界保护。
+- **演出与播控**：只读大屏、导演编辑与同步、专业 3D 舞台、确定性时间轴回放。真实 VRM、录制与离线视频输出另需可选资源和工具。
 
-需要 Python ≥3.12、uv、Node `^20.19.0 || ^22.12.0 || >=24.0.0` 与 npm。
-在**此检出目录**先安装一次依赖（这一步可能联网）：
+## 三步快速启动
+
+需要 Python **≥3.12**、[uv](https://docs.astral.sh/uv/)、npm，以及 Node
+**20.19+（20.x）、22.12+（22.x）或 24+**。在克隆后的仓库根执行：
+
+**1. 安装依赖**（首次安装可能联网；不会调用模型或 TTS）
 
 ```bash
 uv sync --extra server --extra llm
-(cd web && npm ci)
+npm --prefix web ci
 ```
 
-已有旧预览历史者先看下面的迁移步骤，**不要用 `--new` 代替迁移**。
-确定要创建全新空历史时执行：
+**2. 创建空安装并检查**
 
 ```bash
-./scripts/prepare-local.sh --new
-./scripts/start-local.sh --check
+./scripts/prepare-local.sh --new && ./scripts/start-local.sh --check
+```
+
+`--new` 仅用于全新空历史，目标已存在会拒绝。
+已有本机安装请运行 `./scripts/prepare-local.sh`，**勿加 `--new`**。
+旧预览迁移见 [本机安装指南](docs/guides/local-installation.md)。
+
+**3. 启动并在页面开局**
+
+```bash
 ./scripts/start-local.sh
 ```
 
-`--new` 一次性生成 `.local/pkddz/serve.json`、空数据库和随机裁判 token；目标已存在就拒绝，
-不会覆盖已有数据。之后 `./scripts/prepare-local.sh` 只准备构建并校验已有配置，
-`./scripts/start-local.sh --check` 只检查配置、文件、依赖身份与构建状态，
-不监听、不请求上游、不合成语音、不恢复或创建对局。实际启动也不带 `--start-games`，
-只有用户在页面中显式开局后才可能调用已配置的付费模型/Seed3。
+打开终端输出的本机地址（默认 `http://127.0.0.1:8427/`），选择三席 Bot 后点击开局。
+默认不自动开局；未配置真实供应商时只显示可用 Bot。
+按 **Ctrl+C** 关闭当前服务，历史与账本保留。
+端口占用时会拒绝启动；独立安装可用 `--port 18427` 指定其他端口。
 
-普通重启不执行 `uv sync`、`npm ci` 或联网更新。前端构建从当前 `web/` 输入计算内容指纹，
-缺失或输入变化时执行本地 `npm run build`（含 TypeScript 检查），不会假设旧 `web/dist`
-是最新的。手动准备构建用 `./scripts/build-local.sh`；依赖版本变动后先重新执行上述安装命令。
+`--check` 只检查配置、依赖、资源与构建状态，不监听或请求上游。
+准备和普通启动会按源码指纹构建前端，输出进入该安装的私有 `web-dist/`。
+普通重启不会运行依赖安装或联网升级。
 
-### 本机配置和凭据
+## 路由与入口
 
-提交内的 [配置模板](config/local.example.json) 与 [变量名说明](config/providers.env.example)
-没有 Key/token。实际配置及所有运行数据默认固定在被 Git 忽略的 `.local/pkddz/`：
+| 地址 | 用途 | 写入边界 |
+| --- | --- | --- |
+| `/` | 欢乐布局的经典出牌与本机控制 | 用户显式开局 |
+| `/?mode=happy-call-rob` | 欢乐叫抢 → 出牌 | 同一局、同一账本 |
+| `/?arena=stage` | 经典对局只读大屏 | 隐藏开局控制 |
+| `/director` | 导演选局、编辑、预览与发布 | 裁判 token 认证 |
+| `/stage` | 专业舞台与同步播出 | loopback 匿名只读 |
 
-| 路径 | 用途 |
-|---|---|
-| `serve.json` | 按实际 `ServeManifest` schema 校验的私有配置；相对路径以它所在目录为基点 |
-| `credentials/` | 0700；`referee.token`、`providers.env`、可选 `gateway.env` 文件为 0600 |
-| `data/facts.sqlite` | 持久事实库，运行时 WAL/SHM 与 runner lock 同目录 |
-| `data/arena-ledger.json` | 原有费用账本与锁，不重置；预算限制保持 off，两个导演赛道共用原语义 |
-| `data/showmatch-journals/` | 欢乐叫抢归档与 Agent journal |
-| `data/audio/`、`data/overrides/` | 持久音频缓存与导演覆盖 |
-| `web-dist/`、`frontend.sha256` | 当前源代码的生产构建及其内容指纹 |
+欢乐叫抢也可组合 `?mode=happy-call-rob&arena=stage` 进入只读大屏。
+导演认证从本机 `credentials/referee.token` 文件读取；不要把 token 加到 URL。
+手工预览与合成场景见 [前端 fixture 指南](web/fixtures/README.md)。
 
-新安装未配置 DeepSeek/网关时，只提供 Bot，页面不会伪装模型已接通。
-Seed3 未配置时明确禁用云语音；模板使用空 `wav_import`，现有动态 Arena 在 macOS 上
-沿用本地 `say`，其他平台应显式配置可用的 TTS。启动检查只报告配置状态，未做真实连通性探测。
-网关保留 `openai`、`claude`、`gemini` 三家入口，模型与网关费用语义由现有服务决定。
+## 我要改什么 → 去哪里
 
-已有受限凭据可直接引用，无需重复粘贴。仅全新初始化时可选：
+后端路径以下均相对于 `src/pkddz/`；测试从仓库根运行。
 
-```bash
-./scripts/prepare-local.sh --new \
-  --providers-env /absolute/path/to/providers.env \
-  --gateway-env /absolute/path/to/gateway.env
+| 修改目标 | 主要落点 | 对应测试入口 |
+| --- | --- | --- |
+| 牌型、合法动作、计分 | `core/` | `tests/core/`、`tests/oracle/` |
+| 回合、预算、事件、叫抢 | `engine/play/`、`engine/bidding/` | `tests/engine/` |
+| 模型协议、提示词、工具安全 | `agents/llm/`、`agents/prompts/`、`agents/tooling/`、`agents/runtime/` | `tests/agents/` |
+| 建局、共享预算与角色 | `server/arena/`、`server/showmatch/live/`、`server/budget/`、`server/roles/` | `tests/server/arena/`、`tests/server/showmatch/` |
+| 供应商与本机设置 | `server/providers/` | `tests/server/providers/` |
+| 欢乐布局、牌与叫抢动画 | `web/src/table/{happy,cards,bidding}/` | `web/tests/table/`、`web/tests/showmatch/` |
+| 角色与 3D 舞台 | `web/src/stage/{characters,render,environment}/` | `web/tests/stage/` |
+| 语音、叫抢声音与音乐 | `tts/providers/`、`web/src/audio/` | `tests/tts/`、`web/tests/audio/` |
+| 导演与审计 | `server/director/`、`server/audit/`、`web/src/director/`、`web/src/audit/` | `tests/server/director/`、`web/tests/director/`、`web/tests/arena/` |
+| 契约与生成类型 | `docs/schemas/`、`web/scripts/`、`web/src/shared/` | `web/tests/contracts/`、`gen:types -- --check` |
+
+```mermaid
+flowchart LR
+  UI[欢乐牌桌 / 导演 / 舞台] --> API[server 组装与权限]
+  API --> DRIVER[agents / tournament 驱动]
+  DRIVER --> ENGINE[engine 回合与预算]
+  ENGINE --> CORE[core 纯规则]
+  ENGINE --> STORE[(store 事实与审计)]
+  STORE --> SHOW[show 演出编译 + tts]
+  SHOW --> UI
 ```
 
-这里第一个文件须为 0600，可含 `DEEPSEEK_API_KEY`、`VOLCENGINE_TTS_API_KEY`；第二个须为
-0700 目录中的 0600 文件，可含 `SUB2API_BASE_URL`、`SUB2API_CODEX_API_KEY`、
-`SUB2API_CLAUDE_API_KEY`、`SUB2API_GEMINI_API_KEY`。以上路径仅为示例，脚本不会打印内容或
-把值放进命令行。网关 origin 从同一份私有文件的 `SUB2API_BASE_URL` 读取并与其中的 key
-绑定，例如 `https://gateway.example`；仅接受 HTTPS 根 origin（路径为空或 `/`），
-禁止用户名、密码、query、fragment 和 HTTP。无显式网关配置时为未配置状态，
-不读取环境或搜索文件。旧 `{"env_file":"..."}` 格式无需迁移；改供应商目标或模型须提供
-该目标的新 key，空 key 仅在目标与模型均未变化时保留原凭据。
-如显式选中的文件不存在或权限不符，检查给出指引并拒绝启动。
+图表示主数据流。完整依赖允许集、调用链与不变量见 [架构](docs/ARCHITECTURE.md)。
 
-已有安装修改 `.local/pkddz/serve.json`：`arena.env_file` 指向 DeepSeek 文件，
-`arena.gateway.env_file` 指向网关文件；启用 Seed3 时将 `tts` 设为
-`{"mode":"volcengine_seed3","env_file":"credentials/providers.env"}`，实际 Key 仅写入私有文件。
-不要把 Key 写入 JSON、命令行、tracked 模板或提交。裁判页认证读取本机
-`credentials/referee.token`（必要时在本机编辑器打开），脚本不输出 token。
+## 配置与费用
 
-可用绝对路径环境变量 `PKDDZ_LOCAL_DIR` 为另一独立安装指定私有目录，父目录须为 0700；
-每次命令都须使用同一个值。路径先解析父链接与 `..`；仓内仅允许被忽略的 `.local/`
-子树，其他仓内路径在写文件前拒绝，仓外仍可用。默认无此变量即可。
-本机启动器固定要求配置的 `web_dist` 解析后等于该安装的 `home/web-dist`，不接受另指旧包。
-凭据检查只读私有文件，不修改环境；自定义 Key 变量名可用，但 PATH、PYTHON/NODE/NPM、
-动态加载器、shell 等执行控制变量/命名空间不能用作凭据选择，构建与 exec 保留调用者原环境。
-正常持久启动不依赖 `/tmp`，若配置的最终解析目标还指向 `/tmp` 或 `/private/tmp`
-（包括父目录别名）会拒绝，要求先迁移；迁移会把此类临时凭据复制进永久 home。
+内置 Bot 不需要 key。真实模型和云语音只在显式配置、选择并执行相应操作时启用。
+配置模板 [local.example.json](config/local.example.json) 与
+[providers.env.example](config/providers.env.example) 只说明字段与变量名。
 
-### 从旧预览一次性迁移（停止态、显式操作）
+实际安装默认在被 Git 忽略的 `.local/pkddz/`：
 
-旧数据库、账本、journal 和音频缓存都是历史。迁移前先由其拥有者关闭旧服务、调度器与所有
-写入者，确认进程已退出且端口释放，再执行以下命令。**本候选实现阶段只用 fixture 演练，
-没有迁移或停止正在运行的真实服务。最终本机迁移须在审查及集成授权后执行。**
+| 相对安装路径 | 内容 |
+| --- | --- |
+| `serve.json` | 私有运行配置，相对路径以该文件目录为基点 |
+| `credentials/` | 受限权限的裁判 token、供应商与网关文件 |
+| `data/facts.sqlite` | SQLite 事实、调用审计与 WAL |
+| `data/arena-ledger.json` | 跨经典/叫抢共享费用账本 |
+| `data/showmatch-journals/` | 叫抢与角色历史 sidecar |
+| `data/audio/`、`data/overrides/` | 音频缓存与导演覆盖 |
+| `web-dist/`、`frontend.sha256` | 私有构建与源码指纹 |
 
-在同一个终端设置旧配置及旧 referee token **文件路径**（不是 token 值）；下面第一行是
-本机已知旧预览配置，第二行须替换为旧服务实际使用的私有 token 文件路径：
+目录权限为 0700，凭据文件为 0600。key 写入私有文件，不写入 JSON、命令行或提交。
+`PKDDZ_LOCAL_DIR` 可显式选择另一独立安装；仓内仅允许忽略的 `.local/` 子树。
+长期安装不能落在临时目录；测试使用隔离 fixture。
 
-```bash
-PREVIEW_MANIFEST=/tmp/pkddz-preview/serve-preview.json
-PREVIEW_TOKEN_FILE=/absolute/path/to/old/referee.token
-./scripts/prepare-local.sh \
-  --from-preview "$PREVIEW_MANIFEST" \
-  --source-stopped \
-  --referee-token-file "$PREVIEW_TOKEN_FILE"
-./scripts/start-local.sh --check
-./scripts/start-local.sh
+网关文件将目标与 key 绑定，示例目标为：
+
+```dotenv
+SUB2API_BASE_URL=https://gateway.example
 ```
 
-`--source-stopped` 是操作者对所有写入者已停止的声明；脚本还核验已存在的 runner/账本锁，
-并持有 SQLite `BEGIN IMMEDIATE` 排除写者，整个快照期间保持这些锁。数据库用 SQLite
-**backup API**（包含 WAL 中已提交内容）复制并做 `integrity_check`，绝不裸拷贝活跃 SQLite。
-原账本、journal、缓存和覆盖文件保留内容复制，所有云模型/TTS 参数及预算配置保持来源值；
-两条赛道 `arena`、`arena-showmatch-v1` 都保留。相对路径先按旧 manifest 解析，再改写为新持久路径；
-旧 dist 不复制，始终从当前源码构建。临时凭据和显式录音复制进新私有目录，已有永久受限凭据
-保持固定引用，裁判身份保留。软链接、特殊文件、缺失账本或仍被占用的来源拒绝迁移。
+这里只接受 HTTPS 根 origin，不接受账号、密码、查询串、fragment 或额外路径。
+无显式文件时不读取环境或搜索凭据。旧 `env_file` 格式保持兼容。
+更换供应商目标或模型必须提供该目标的新 key；同目标同模型的空 key 才表示保留原值。
 
-迁移在 `.local/` 下的隔离 staging 完成全部构建与校验后才发布；失败清理本次 staging，
-不改写来源历史。目标存在时始终拒绝再次初始化，不做覆盖、自动续迁或自动清账。
-成功后重复运行 `prepare-local.sh`、`--check` 和普通启动均复用同一份历史；保留旧预览目录
-作为人工回退依据，不让新旧服务同时消费同一局。启动检查和迁移检查都不会发起收费请求。
+DeepSeek、OpenAI、Claude、Gemini 的配置面板展示实际生效模型与参数。
+可配置不等于已连通，启动检查不做真实 API 探测。
+未知 usage/未定价调用明确显示未知费用；不会记成零。
+预算开启时拒绝不可估价请求；已知定价按最坏情况预留，再按真实 usage 结算。
+预算关闭也保留真实审计及费用未知态。
 
-聚焦验证（合成凭据/临时 fixture，HTTP 测试自动选择独占端口并关闭自己的服务）：
+音频有三个独立来源：
 
-```bash
-.venv/bin/python -m pytest tests/test_local_startup.py tests/test_local_startup_http.py
-.venv/bin/ruff check scripts tests/test_local_startup*.py
-```
+- **导入 WAV**：离线文件，无云调用；新安装模板的录音列表为空。
+- **macOS `say`**：本地进程，需系统命令及可用声音；其他平台需配置替代方案。
+- **Seed3**：显式配置后才启用的收费云 TTS；默认离线测试使用 mock。
 
-## 文档
+叫抢 WAV 和 BGM 属浏览器本地播放资源，解除静音仍受浏览器自动播放策略约束。
 
-| 文档 | 内容 |
-|---|---|
-| [01 架构评审](docs/01-architecture-review.md) | 对原方案的评审结论与修订项 R1–R7 |
-| [02 需求规格](docs/02-requirements.md) | 功能/非功能需求与验收标准 |
-| [03 架构设计](docs/03-architecture.md) | 分层、目录、事件溯源、数据模型、时序 |
-| [04 实施计划](docs/04-implementation-plan.md) | 任务 T-00 ~ T-37 与协作规则 |
-| [05 接口契约](docs/05-interfaces.md) | 事件、工具、HTTP/WS、时间轴、配置格式 |
-| [06 编码规范](docs/06-coding-standards.md) | 设计原则、分包与跨包调用、lint 与自定义规则（强制执行） |
-| [PROGRESS](docs/PROGRESS.md) / [QUESTIONS](docs/QUESTIONS.md) | 进度记录 / 待裁决问题 |
-
-## 开发
+## 开发与离线验证
 
 ```bash
-uv sync                 # 安装依赖（含 dev 组）
-uv run pytest           # 默认跳过 live / slow / perf
-uv run ruff format --check
-uv run ruff check
+uv run pytest -m "not live and not slow and not perf"
+uv run pytest tests/test_layering.py tests/test_code_rules.py tests/test_backend_layout.py
+uv run ruff check src tests web/scripts
+uv run ruff format --check src tests
 uv run mypy src
-uv run pkddz --help
+
+npm --prefix web run typecheck
+npm --prefix web test -- --run
+npm --prefix web run gen:types -- --check
+node web/scripts/check-projections.mjs
+npm --prefix web run build
 ```
 
-可选依赖：`uv sync --extra server --extra llm`。网络慢时加 `UV_HTTP_TIMEOUT=300`。
+默认套件排除真实 API、长随机压力与性能测试；不会发送收费请求。
+CI 会安装依赖，再执行离线测试、架构守护、类型检查、契约漂移检查和构建。
+`gen:types` 需要完整 Python 环境；三份生成契约应一起核对，冻结 schema 不可随意修改。
+只读 CLI 帮助可用 `uv run pkddz --help`。
+前端开发、目录边界与预览入口见 [web/README.md](web/README.md)。
 
-## 约定
+## 隐私与安全
 
-- 依赖方向：`core ← engine ← {tournament, agents, show, stats} ← server`，由 `tests/test_layering.py` 强制。
-- 编码规范见 `docs/06-coding-standards.md`；禁止嵌套循环、三目表达式、深层嵌套、超长函数/文件、跨包私有导入与循环依赖，由 `tests/test_code_rules.py` 强制。
-- 密钥只放 `.env`（已被 gitignore），日志与导出统一脱敏。
-- 编码 agent 一次只做一个任务，规则见 `docs/04-implementation-plan.md` §1。
+服务面向本机 loopback；不要直接暴露公网。
+本机模型设置仍可能改变后续费用，写入要求同源本机请求。
+裁判写入使用独立 token，公开日志接口仅返回经过脱敏的投影。
+token/key 不进入 URL、页面持久状态、日志或导出。
+启动不会恢复或自动创建对局；开启真实模型需由用户显式选席开局。
+报告问题前删除 key、token、私人路径、网关地址与私有 manifest 内容。
+漏洞反馈方式见 [SECURITY.md](SECURITY.md)。
+
+## 文档与贡献
+
+- [架构与不可破坏约束](docs/ARCHITECTURE.md)
+- [全部文档导航](docs/README.md)：现行规范在 `reference/`，操作指南在 `guides/`
+- [贡献指南](CONTRIBUTING.md)：环境、40/400 行规则、契约与 PR 检查
+- [现行技术裁决](docs/reference/decisions.md)、[历史进度](docs/PROGRESS.md)、[问题记录](docs/QUESTIONS.md)
+
+## 许可与公开发布边界
+
+本项目自有代码采用 [MIT](LICENSE)，Copyright (c) 2026 PKDDZ Contributors。
+`tests/oracle/vendor/` 遵循上游 **Apache-2.0**，保留其原许可与来源记录。
+第三方依赖和素材遵循各自许可，详见 [assets/CREDITS.md](assets/CREDITS.md)。
+两首爱给网 BGM MP3 **本机保留，公开发布前待补授权或改用 CC0/本机可选音乐**；
+当前保留原文件及 SHA-256，MIT 不赋予其再分发权。
+[公开发布清单](docs/guides/release.md) 将音乐授权、素材核验和历史隐私扫描列为发布前待办。

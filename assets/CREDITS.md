@@ -1,4 +1,7 @@
-# T-32 procedural stage credits
+# 素材与第三方许可
+
+本项目自有代码采用 [MIT](../LICENSE)，版权为 Copyright (c) 2026 PKDDZ Contributors。
+MIT 不替代下列第三方快照、依赖或录音的原有许可；公开发布见 [发布清单](../docs/guides/release.md)。
 
 The three seated placeholder characters, studio, table and effects are original
 programmatic geometry created for this project. No external character, VRoid
@@ -46,6 +49,14 @@ history remains in Git history.
 
 ## Background music
 
+两首爱给网 BGM MP3：**本机保留，公开发布前待补授权或改用 CC0/本机可选音乐**。
+不将未知许可录音自动宣告为 MIT，授权决策前保留原文件与以下 SHA-256。
+
+| 原文件（`web/src/stage/audio/assets/`） | SHA-256 |
+| --- | --- |
+| `bgm-game.mp3` | `acba671cb36af085fe62b6341f109a1abab50f61a58b7973105bf027db94e159` |
+| `bgm-lobby.mp3` | `2b9ad93993fcb66a4c829df440bfb5b0c413b3410107f20dcf3fe8a7703f32c4` |
+
 `web/src/stage/audio/assets/bgm-lobby.mp3` and `bgm-game.mp3` are retained
 unchanged for local operation. The existing [music credit](../web/src/stage/audio/assets/BGM-CREDIT.md)
 identifies 爱给网 as the source. Before public redistribution, obtain evidence
@@ -55,6 +66,6 @@ does not grant rights to redistribute these recordings.
 
 ## Oracle vendor snapshot
 
-`tests/oracle/vendor/` follows its upstream Apache license, independently of
+`tests/oracle/vendor/` follows its upstream Apache-2.0 license, independently of
 the license for this project's own code. Keep the upstream [LICENSE](../tests/oracle/vendor/LICENSE),
 provenance manifest, and notices with the snapshot.

@@ -19,7 +19,7 @@ OVERLAY_EXAMPLE_COUNT = 2
 
 
 def _overlay_examples() -> list[object]:
-    document = (ROOT / "docs/05-interfaces.md").read_text(encoding="utf-8")
+    document = (ROOT / "docs/reference/interfaces.md").read_text(encoding="utf-8")
     blocks = re.findall(r"```json\n(.*?)\n```", document, flags=re.DOTALL)
     selected = [block for block in blocks if '"g_overlay_' in block]
     if len(selected) != OVERLAY_EXAMPLE_COUNT:

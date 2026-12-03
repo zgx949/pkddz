@@ -1,4 +1,4 @@
-"""自定义代码规则检查器（docs/06-coding-standards.md §2.3、§3）。
+"""自定义代码规则检查器（docs/reference/coding-standards.md §2.3、§3）。
 
 ruff 覆盖不到的规则在这里用 AST 实现，对 src/ 与 tests/ 全量执行：
 

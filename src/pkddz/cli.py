@@ -1,6 +1,6 @@
 """命令行入口：pkddz dealset / run / stats / export / serve。
 
-各子命令在对应任务中实现（见 docs/04-implementation-plan.md）。
+命令覆盖规则、统计、赛事与可选演出工具，开发指南见 CONTRIBUTING.md。
 """
 
 from __future__ import annotations

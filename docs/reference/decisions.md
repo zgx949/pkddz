@@ -2,7 +2,7 @@
 
 本页从六份 Q-017～Q-023 冻结裁决及 Item #96、#97、#102 等历史报告提炼现行约束。
 历史验收过程、测试数量、原始截图与故障记录见 Git 历史；它们不代表当前提交重新验收。
-技术字段以 [接口规范](../05-interfaces.md)、[需求及 FR/AC 编号](../02-requirements.md)
+技术字段以 [接口规范](interfaces.md)、[需求及 FR/AC 编号](requirements.md)
 和冻结 [wire v0.6 schema](../schemas/wire-v0.6.schema.json) 为准。本文不另造契约版本。
 Q 编号保留用于追踪；原内部会话、个人路径及部署收据不作为公开文档入口。
 
@@ -86,7 +86,7 @@ KnownInputFailureError 映射固定 PLAYER_FAILURE，无新 attempt/事件/二�
 ## Q-023 与工程规则
 
 Q-023 仅记录 `cli.py` 的 `stats` 声明行原有 PLR0913 例外：Typer 七声明立即封装
-StatsRequest。它不授权其它函数或全局配置放宽；[编码规范](../06-coding-standards.md)
+StatsRequest。它不授权其它函数或全局配置放宽；[编码规范](coding-standards.md)
 的函数/文件边界、一级依赖公开接口与固定上游快照例外保持。历史过程报告里的源码批准
 与实跑结果各有归属，不能以文档批准冒充业务或 FR/AC 全体验收。
 
@@ -143,7 +143,7 @@ T-32 的 VRM 为 opt-in，catalog 默认空，真实素材及 retargeted clips �
 音频默认静音，用户解锁；bid/play 共用 StageAudio 单 Context，保留 duck、终点播放、
 去重、取消、缓存和资源释放。音频失败不阻塞事实驱动，不擅自生成云声音。
 
-T-33 录制校验与 T-37 有限基础离线渲染保留公开 opt-in 入口及 [OBS 指南](../obs-setup.md)。
+T-33 录制校验与 T-37 有限基础离线渲染保留公开 opt-in 入口及 [OBS 指南](../guides/obs.md)。
 30fps CFR/终点政策和显式音轨/有限取消保证不扩大为整局录制完成；跨回跳栅格开放边界
 仍存在。真实 OBS、整局成片、3D/VRM/长局性能、真实语音同步及 AC-12/M5 不因历史
 源码验收或本次清理自动达成。AC-03 的 UD-001、AC-08 与 AC-09 等历史验收结论

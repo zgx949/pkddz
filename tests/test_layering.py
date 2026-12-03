@@ -1,4 +1,4 @@
-"""分层约束：子包之间只允许按 docs/06-coding-standards.md §2.2 的方向依赖。
+"""分层约束：子包之间只允许按 docs/reference/coding-standards.md §2.2 的方向依赖。
 
 用 AST 扫描每个子包的 import，禁止反向依赖和同层互相依赖。
 """

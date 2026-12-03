@@ -54,7 +54,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 # ---------------------------------------------------------------------------
-# ruff：规则依据 docs/06-coding-standards.md，修改需架构师批准
+# ruff：规则依据 docs/reference/coding-standards.md，修改需架构师批准
 # ---------------------------------------------------------------------------
 [tool.ruff]
 line-length = 88

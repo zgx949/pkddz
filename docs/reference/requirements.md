@@ -1,6 +1,6 @@
 # 02 需求规格（基线 v0.1）
 
-> 依据：Codex 原方案 + `01-architecture-review.md` 中 R1–R7 的修订。
+> 依据：Codex 原方案 + [设计沿革](design-history.md) 中的收敛结论。
 > 编号规则：`FR-模块-序号` 为功能需求，`NFR-序号` 为非功能需求。优先级：P0 > P1 > P2 > P3（对应实施阶段）。
 
 ---
@@ -89,7 +89,7 @@
 
 ### 3.5 选手接入（agents）— P1
 
-- **FR-AGT-01** 统一工具定义：`get_rules`、`get_observation`、`list_legal_actions`、`get_card_counter`、`submit_action`（契约见 `05-interfaces.md`）。
+- **FR-AGT-01** 统一工具定义：`get_rules`、`get_observation`、`list_legal_actions`、`get_card_counter`、`submit_action`（契约见 `interfaces.md`）。
 - **FR-AGT-02** 一份工具定义自动转换为 OpenAI、Anthropic、Gemini 的原生 function calling 格式以及 MCP 工具格式。
 - **FR-AGT-03** 每个回合的第一条消息包含完整观测信息；只靠这条消息也能直接提交动作。
 - **FR-AGT-04** 会话：每局一个独立会话，局内保留该选手自己的对话历史；局与局之间不共享。

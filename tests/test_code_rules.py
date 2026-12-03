@@ -1,4 +1,4 @@
-"""自定义代码规则的测试入口（docs/06-coding-standards.md §2.3、§3）。
+"""自定义代码规则的测试入口（docs/reference/coding-standards.md §2.3、§3）。
 
 检查逻辑在 tests/code_rules_checker.py，本文件只做两件事：
 1. 全仓扫描：src/ 与 tests/ 必须零违规，豁免数量受限；

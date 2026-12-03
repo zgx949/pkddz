@@ -23,26 +23,14 @@
 
 ### 2.1 分包职责
 
-| 包 | 唯一职责 | 允许 IO |
-|---|---|---|
-| `core` | 斗地主规则：牌、牌型、压制、出牌生成、计分 | 否 |
-| `store` | SQLite 持久化与导出 | 是（磁盘） |
-| `engine` | 单局状态机、事件、回合、预算、判罚、观测 | 否（时钟注入） |
-| `stats` | 榜单与置信区间 | 否 |
-| `agents` | 选手：工具层、bot、LLM 适配器、MCP | 是（网络） |
-| `tournament` | 牌组集、轮座、调度 | 是 |
-| `tts` | 语音合成提供方 | 是 |
-| `show` | 事件 → 时间轴 | 否 |
-| `server` | HTTP / WS 组装层，不含业务逻辑 | 是 |
+模块地图与 IO 边界统一维护在 [ARCHITECTURE](../ARCHITECTURE.md#一页模块地图)。
+纯领域计算与 IO 边界分离，时钟、网络和存储通过显式参数注入。
 
 ### 2.2 依赖方向（`layering`）
 
-```
-core ← store ← engine ← {stats, agents, show} ← tournament ← server
-                          tts ← show
-```
-
-- 只允许向左（下层）依赖，禁止反向、禁止同层互相依赖（`agents` 与 `show` 互不依赖）。
+- 一级依赖的精确允许集统一维护在 [架构依赖表](../ARCHITECTURE.md#一级依赖允许集)，
+  与 `tests/test_layering.py::ALLOWED` 逐项一致；不允许表外依赖或反向依赖。
+- `agents` 与 `show` 互不依赖，不能从简化箭头链推导额外权限。
 - **包内也禁止循环 import**：模块级 import 图必须是 DAG（`rules`）。
 
 ### 2.3 跨包调用（`rules` + `ruff TID`）
