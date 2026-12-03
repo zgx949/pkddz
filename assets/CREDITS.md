@@ -23,33 +23,38 @@ Package integrity hashes and transitive versions are retained in
 React and ReactDOM remain at the existing 18.3.1 versions. Fiber 8 is paired with
 React 18 as documented at https://r3f.docs.pmnd.rs/getting-started/installation.
 
-## Owner-approved chibi v2 artwork (2026-11-29)
+## Final chibi artwork (Items 68 / 77)
 
-The T-32 text above records the original procedural baseline. This revision adds
-five local 512×512 RGBA transparent character images under
-`web/src/stage/scene/assets/chibi/`, rendered as 2.5D WebGL standees on a 3D table.
+All five 512×512 RGBA transparent PNGs are original AI-generated artwork made
+for this repository, supplied and approved by the owner. DeepSeek and OpenAI
+were supplied as the original chibi character images (2026-11-29); Claude,
+Gemini and Bot were supplied as the final chibi artwork replacement (2026-11-30).
+Each approved source was copied unchanged and its bytes verified against the
+owner-supplied original. Personal source directories are omitted from this
+public provenance record. No third-party character artwork was scraped or
+incorporated; the names describe appearances and do not imply SDK integration.
+The three superseded vector placeholders have been removed; their production
+history remains in Git history.
 
-- `deepseek.png` and `openai.png` are original AI-generated transparent artwork
-  created for this repository, supplied by the owner and approved unchanged.
-- `claude.png`, `gemini.png`, and `bot.png` are original vector-rendered placeholders
-  created for this repository. Their editable sources are in `src/*.svg`; these
-  three await replacement by final original artwork with the same dimensions and
-  registration.
-- No third-party character artwork was scraped, downloaded, or incorporated.
-  These are visual appearances and do not represent integration with OpenAI,
-  Claude, Gemini, or other model SDKs.
+| Final asset under `web/src/stage/scene/assets/chibi/` | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `deepseek.png` | 278503 | `5b8d5fe781c695330196686a47975e79f7c68df80bf3a7c6d86521395f48d2b6` |
+| `openai.png` | 255265 | `e33f6ae360e641798e42d92f48339936933e1e960734a3b5e16c999656e5760f` |
+| `claude.png` | 182577 | `2e70e62bcc9783969b31af8b40143bce05e770c32ced253b312f7f23ffccfff4` |
+| `gemini.png` | 249378 | `961fb9c98986cd5aa4b944fa6a52cae513eff8fae2dc78aab052cdbea25df401` |
+| `bot.png` | 201021 | `b65b5c6420cd9d0f7b528c627e263ead59286906aef78f20dc876e262d49b776` |
 
-Asset hashes, source paths, deterministic rasterization commands, tool and font
-conditions, and the remaining three placeholder images are documented in
-`docs/reports/visual-mascots.md`.
+## Background music
 
-## Owner-approved final chibi artwork replacement (2026-11-30)
+`web/src/stage/audio/assets/bgm-lobby.mp3` and `bgm-game.mp3` are retained
+unchanged for local operation. The existing [music credit](../web/src/stage/audio/assets/BGM-CREDIT.md)
+identifies 爱给网 as the source. Before public redistribution, obtain evidence
+of redistribution permission from 爱给网 or replace these tracks with CC0 audio
+or optional local audio selected by the user. The project's own code license
+does not grant rights to redistribute these recordings.
 
-The owner-approved `claude.png`, `gemini.png`, and `bot.png` now replace the
-three vector-rendered placeholders with final original AI-generated 512×512 RGBA
-transparent character artwork. Together with the unchanged `deepseek.png` and
-`openai.png`, all five characters now have final artwork.
-The existing `src/*.svg` files remain unchanged as historical placeholder archives.
-These visual appearances do not represent integration with any model SDK.
-Exact PNG SHA256 values and validation records are appended to
-`docs/reports/visual-mascots.md`; the earlier sections retain their historical status.
+## Oracle vendor snapshot
+
+`tests/oracle/vendor/` follows its upstream Apache license, independently of
+the license for this project's own code. Keep the upstream [LICENSE](../tests/oracle/vendor/LICENSE),
+provenance manifest, and notices with the snapshot.

@@ -208,8 +208,8 @@ player_token：`secrets.token_urlsafe(32)`，库中只存 SHA-256；与 (game_id
 | GET | `/media/audio/{hash}.wav` | 缓存音频（舞台可匿名访问，仅限本机） |
 | GET | `/media/audio/{hash}.env.json` | 缓存音频20ms包络JSON（舞台可匿名访问，仅限本机） |
 
-**Q-021 覆盖发布 503 与隔离边界（v0.7）：** Gemini `msg_6c308312ae8f`
-（答 `msg_e3fe52da6651`）仅批准以下覆盖发布故障语义。维持 HTTP 503 与 `{detail: str}`
+**Q-021 覆盖发布 503 与隔离边界（v0.7）：** Gemini `内部验收记录`
+（答 `内部验收记录`）仅批准以下覆盖发布故障语义。维持 HTTP 503 与 `{detail: str}`
 响应形状，仅增加唯一静态 detail 值，不加状态字段，不泄漏密钥或本机路径。
 
 普通覆盖发布故障响应：
@@ -277,8 +277,8 @@ E 情形只保证**当前运行时可见旧版本，不承诺断电/崩溃后的
 ```
 - 服务端 → 导演台：`{"type": "event", "game_id", "event": {...}}`（实时对局时推送新事件）。
 
-**Q-019 握手、来源与权限（v0.6）：** 依据 Gemini `msg_eeacda60113e`
-（答 `msg_d603d01541b7`），不新增认证消息类型，全部在握手和连接角色层处理。
+**Q-019 握手、来源与权限（v0.6）：** 依据 Gemini `内部验收记录`
+（答 `内部验收记录`），不新增认证消息类型，全部在握手和连接角色层处理。
 
 1. URL 必须显式带唯一 query 参数 `role=director` 或 `role=stage`；缺省、重复或非法值
    拒绝握手，不猜角色。token 禁止放入 URL query，避免进入访问日志/浏览器历史。
@@ -326,8 +326,8 @@ CameraPreset 见 §5。机器入口为 `wire-v0.6.schema.json#/$defs/WsMessage`�
 
 ## 5. 时间轴（show/）
 
-**Q-020 完整字段契约与唯一机器源（v0.6）：** Gemini `msg_eeacda60113e`
-（答 `msg_d603d01541b7`）批准的权威文件为 `docs/schemas/wire-v0.6.schema.json`，
+**Q-020 完整字段契约与唯一机器源（v0.6）：** Gemini `内部验收记录`
+（答 `内部验收记录`）批准的权威文件为 `docs/schemas/wire-v0.6.schema.json`，
 Draft 2020-12，`$id=urn:pkddz:wire:v0.6`；六个命名入口为 `$defs/Timeline`、`Clip`、
 `Marker`、`OverrideFile`、`WsMessage`、`OverlayPayload`。根 oneOf 也接受这六类对象。
 T-28 须在该文件实际落 main 后，连同只读导出的真实 Event 和 RefereeView 确定性生成类型，
@@ -414,7 +414,7 @@ JSON Schema 不能替代全部模型语义。
 - `overlay` 片段的 payload 是该时刻的完整牌桌快照，供 `evaluate` 纯函数求值。
 
 **overlay payload（v0.4，Q-017）：** 依据 Gemini 架构师裁决
-`msg_57070fea478a`（答复请求 `msg_902d753afafc`）A，固定以下 **8 个字段，禁止额外字段**；
+`内部验收记录`（答复请求 `内部验收记录`）A，固定以下 **8 个字段，禁止额外字段**；
 不包含具体 card IDs、`deal_id`/seed、裁判配置或 `history`。
 
 | 字段 | JSON 类型 | 语义与空值规则 |

@@ -1,4 +1,4 @@
-/** Gemini msg_6bcad8f0652c: private same-origin Timeline bootstrap only. */
+/** Gemini 内部验收记录: private same-origin Timeline bootstrap only. */
 import type { Timeline } from "../shared/types";
 import { decodeTimeline } from "./contracts";
 

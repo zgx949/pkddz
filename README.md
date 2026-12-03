@@ -68,13 +68,13 @@ Seed3 未配置时明确禁用云语音；模板使用空 `wav_import`，现有�
 
 ```bash
 ./scripts/prepare-local.sh --new \
-  --providers-env /Users/lefthand/pkddz/.env \
-  --gateway-env /Users/lefthand/.orca/pkddz-sub2api-r0m4al0v/credentials.env
+  --providers-env /absolute/path/to/providers.env \
+  --gateway-env /absolute/path/to/gateway.env
 ```
 
 这里第一个文件须为 0600，可含 `DEEPSEEK_API_KEY`、`VOLCENGINE_TTS_API_KEY`；第二个须为
 0700 目录中的 0600 文件，可含 `SUB2API_BASE_URL`、`SUB2API_CODEX_API_KEY`、
-`SUB2API_CLAUDE_API_KEY`、`SUB2API_GEMINI_API_KEY`。这两个已有路径已核对，脚本不会打印内容或
+`SUB2API_CLAUDE_API_KEY`、`SUB2API_GEMINI_API_KEY`。以上路径仅为示例，脚本不会打印内容或
 把值放进命令行。网关 origin 沿用服务已批准的 `https://www.heilovehei.com`。
 如显式选中的文件不存在或权限不符，检查给出指引并拒绝启动。
 
@@ -103,7 +103,7 @@ Seed3 未配置时明确禁用云语音；模板使用空 `wav_import`，现有�
 本机已知旧预览配置，第二行须替换为旧服务实际使用的私有 token 文件路径：
 
 ```bash
-PREVIEW_MANIFEST=/tmp/pkddz-preview-deploy-20261130/serve-preview-v2-s3.json
+PREVIEW_MANIFEST=/tmp/pkddz-preview/serve-preview.json
 PREVIEW_TOKEN_FILE=/absolute/path/to/old/referee.token
 ./scripts/prepare-local.sh \
   --from-preview "$PREVIEW_MANIFEST" \

@@ -6,5 +6,5 @@
   "project_actions": ["PASS"],
   "reason": "官方按三组飞机带单生成四组裸飞机；Q-004 A优先解释为四组裸飞机，与上手牌型/长度不同。四个冻结配置开关均不能表达此优先级。",
   "status": "approved_q011_canonical_difference",
-  "authorization": "主人在 item11 e153 选择保留 Q-004、明确差异；协调者 msg_b0d4ea860fd9 转达严格逐项证明要求。"
+  "authorization": "主人在 item11 e153 选择保留 Q-004、明确差异；协调者 内部验收记录 转达严格逐项证明要求。"
 }

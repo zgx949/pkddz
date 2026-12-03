@@ -1,4 +1,4 @@
-/** Gemini msg_6bcad8f0652c: same-origin opener transfers Timeline, never credentials. */
+/** Gemini 内部验收记录: same-origin opener transfers Timeline, never credentials. */
 import type { Timeline } from "../../shared/types";
 import { immutableCopy } from "../../timeline/state";
 import { isFiniteJson } from "./json-data";

@@ -67,10 +67,3 @@ def public_labels(database: Path, game_id: str) -> list[JsonValue] | None:
     if snapshot is not None:
         return [label.model_dump(mode="json") for label in snapshot.labels()]
     return None
-
-
-def physical_presentations(
-    database: Path, game_id: str, seats: Sequence[SeatPresentation]
-) -> tuple[SeatPresentation, ...]:
-    """Apply physical-seat labels before the showmatch compiler rotates play seats."""
-    return role_presentations(read_snapshot(database, game_id), seats)

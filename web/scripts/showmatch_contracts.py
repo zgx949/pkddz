@@ -4,13 +4,13 @@ from typing import get_type_hints
 
 from pydantic import TypeAdapter
 
+from pkddz.server.arena_api import ArenaCreate
+from pkddz.server.seat_roles import RoleOptions
 from pkddz.server.showmatch_models import (
     ShowmatchCreate,
     ShowmatchLive,
     ShowmatchStatus,
 )
-from pkddz.server.arena_api import ArenaCreate
-from pkddz.server.seat_roles import RoleOptions
 from pkddz.show import ShowmatchTimeline, Timeline
 from pkddz.show.showmatch_models import PlaySegment
 

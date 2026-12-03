@@ -5,13 +5,6 @@
 .arena-heading {
   padding: 16px 0;
 }
-.arena-watch {
-  background: #091711;
-}
-.arena-watch .arena-table {
-  max-width: calc((100vh - 375px) * 1.77777778);
-  margin-inline: auto;
-}
 .arena-controls {
   gap: 8px;
 }
