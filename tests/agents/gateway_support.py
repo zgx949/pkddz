@@ -209,14 +209,7 @@ def native_response(protocol, request, status, body):
     events.extend(_content_events(body))
     events.extend(
         [
-            (
-                "message_delta",
-                {
-                    "type": "message_delta",
-                    "delta": {"stop_reason": "tool_use"},
-                    "usage": body["usage"],
-                },
-            ),
+            ("message_delta", message_delta(body)),
             ("message_stop", {"type": "message_stop"}),
         ]
     )
@@ -230,6 +223,14 @@ def native_response(protocol, request, status, body):
         headers={"content-type": "text/event-stream"},
         request=request,
     )
+
+
+def message_delta(body):
+    """Keep missing/null usage intact in synthetic native SSE, as on the wire."""
+    event = {"type": "message_delta", "delta": {"stop_reason": "tool_use"}}
+    if "usage" in body:
+        event["usage"] = body["usage"]
+    return event
 
 
 def _content_events(body):

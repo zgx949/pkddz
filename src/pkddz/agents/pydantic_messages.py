@@ -135,7 +135,10 @@ def _tokens(response: ModelResponse, *, allow_missing_usage: bool) -> Usage | No
     usage = response.usage
     missing = (
         usage.unmeasured_requests
-        or not usage.has_values()
+        or (
+            not usage.has_values()
+            and (response.metadata or {}).get("pkddz_usage_complete") is not True
+        )
         or any(
             type(value) is not int
             for value in (usage.input_tokens, usage.output_tokens)

@@ -7,7 +7,10 @@ import httpx2
 import pytest
 from tests.agents.base_fixtures import PRICE
 from tests.agents.gateway_support import GatewayAdapter
-from tests.agents.test_pydantic_missing_usage import missing_usage
+from tests.agents.test_pydantic_missing_usage import (
+    messages_usage_response,
+    missing_usage,
+)
 from tests.server.arena_support import client
 from tests.server.gateway_support import gateway_bundle
 from tests.server.showmatch_support import start
@@ -21,21 +24,24 @@ from pkddz.server.arena_provider import BudgetedProvider
 from pkddz.store import read_llm_calls
 
 
-async def test_missing_gemini_usage_executes_both_stages_and_keeps_unknown_evidence(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("kind", ["gemini", "claude"])
+async def test_missing_usage_executes_both_stages_and_keeps_unknown_evidence(
+    tmp_path, monkeypatch, kind
 ):
     bundle, model, _deepseek = await gateway_bundle(tmp_path, monkeypatch)
     original = model.handle
 
     async def without_usage(request):
         response = await original(request)
+        if kind == "claude":
+            return messages_usage_response(request, response, "missing")
         document = response.json()
         document.pop("usageMetadata", None)
         return httpx2.Response(200, request=request, json=document)
 
     monkeypatch.setattr(model, "handle", without_usage)
     try:
-        result = await start(bundle, players=("gemini", "greedy_bot", "random_bot"))
+        result = await start(bundle, players=(kind, "greedy_bot", "random_bot"))
         game = await finish_gateway(bundle, result.game_id)
         assert game.status() == "finished" and game.error is None
         async with client(bundle) as http:
@@ -77,10 +83,15 @@ def check_unknown_calls(bundle, game_id, page):
     )
 
 
-@pytest.mark.parametrize("variant", ["missing", "input-null", "output-missing"])
-async def test_priced_missing_usage_retains_strict_reservation(tmp_path, variant):
+@pytest.mark.parametrize("protocol", ["chat_completions", "messages"])
+@pytest.mark.parametrize(
+    "variant", ["missing", "null", "empty", "input-null", "output-missing"]
+)
+async def test_priced_missing_usage_retains_strict_reservation(
+    tmp_path, protocol, variant
+):
     ledger = ArenaLedger(ArenaConfig(ledger_path=tmp_path / "ledger"))
-    adapter = GatewayAdapter("chat_completions")
+    adapter = GatewayAdapter(protocol)
     config = replace(adapter.config, price=PRICE, budget_limit_enabled=lambda: True)
     native = PydanticProvider(config, adapter.protocol, adapter.http)
     adapter.script.append((200, missing_usage(adapter.protocol, variant)))

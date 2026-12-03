@@ -5,7 +5,6 @@ from typing import cast
 import httpx2 as httpx
 from google.genai.types import HttpRetryOptions
 from pydantic_ai.models import Model
-from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -13,6 +12,7 @@ from pydantic_ai.settings import ModelSettings
 
 from pkddz.agents.agent_messages import object_copy
 from pkddz.agents.provider_target import provider_origin
+from pkddz.agents.pydantic_anthropic_usage import UsageAnthropicModel
 from pkddz.agents.pydantic_usage import (
     UsageChatModel,
     UsageGoogleModel,
@@ -55,7 +55,7 @@ def create_model(config: SDKConfig, protocol: str, client: httpx.AsyncClient) ->
     if protocol == "messages":
         anthropic = AnthropicProvider(base_url=url, api_key=key, http_client=client)
         anthropic.client.max_retries = 0
-        return AnthropicModel(name, provider=anthropic)
+        return UsageAnthropicModel(name, provider=anthropic)
     if protocol == "generateContent":
         google = GoogleProvider(
             base_url=url,
