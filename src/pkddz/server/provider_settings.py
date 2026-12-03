@@ -7,7 +7,7 @@ from uuid import uuid4
 from pydantic import SecretStr
 
 from pkddz.server.arena_config import ArenaConfig
-from pkddz.server.gateway_config import MODELS, ORIGIN, GatewayCredentials
+from pkddz.server.gateway_config import MODELS, GatewayCredentials
 from pkddz.server.provider_models import (
     KINDS,
     ProviderKind,
@@ -71,7 +71,7 @@ class ProviderSettings:
         )
         for kind in KINDS[1:]:
             self.current[kind] = ProviderSelection(
-                kind, MODELS[kind], ORIGIN, credentials.keys.get(kind)
+                kind, MODELS[kind], credentials.origin or "", credentials.keys.get(kind)
             )
         self.saved = read_settings(self.path)
         self.saved_keys = read_settings(self.keys_path)
@@ -115,7 +115,9 @@ class ProviderSettings:
             and _official_deepseek(update.base_url)
             and update.model_id == self.config.model_id
         )
-        key = previous.api_key
+        key = None
+        if (update.model_id, update.base_url) == (previous.model_id, previous.base_url):
+            key = previous.api_key
         if update.api_key is not None and update.api_key.get_secret_value():
             key = update.api_key
         return ProviderSelection(

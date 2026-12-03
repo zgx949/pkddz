@@ -56,7 +56,9 @@ async def test_failed_configuration_commit_never_binds_new_key_to_old_origin(
     settings = bundle.arena.provider_settings
     settings.update(
         ProviderUpdates.model_validate(
-            update(model_id="old-model", base_url="https://old.unit.example")
+            update(
+                model_id="old-model", base_url="https://old.unit.example", api_key=KEY
+            )
         )
     )
     original = provider_settings.write_settings

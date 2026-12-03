@@ -15,7 +15,6 @@ from pkddz.agents import (
 from pkddz.server.arena_cost import ArenaLedger
 from pkddz.server.gateway_config import (
     MODELS,
-    ORIGIN,
     PROTOCOLS,
     VARIABLES,
     GatewayConfig,
@@ -71,14 +70,16 @@ class GatewayModels:
     ) -> sdk.SDKConfig:
         """同物理选手不同阶段各有独立会话，密钥只绑定该家原生协议。"""
         key = self.credentials.keys.get(kind)
-        model, origin = MODELS[kind], ORIGIN
+        model, origin = MODELS[kind], self.credentials.origin
         if selection is not None:
+            if selection.kind != kind:
+                raise ValueError("网关选手尚未配置")
             key, model, origin = (
                 selection.api_key,
                 selection.model_id,
                 selection.base_url,
             )
-        if key is None or identity.model_id != model:
+        if key is None or origin is None or identity.model_id != model:
             raise ValueError("网关选手尚未配置")
         gateway = sdk.GatewayProfile.model_validate(
             {

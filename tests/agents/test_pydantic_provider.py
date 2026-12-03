@@ -157,7 +157,7 @@ def _bad_shape(_messages, _info):
 
 def _routing(adapter, incoming, body):
     protocol = adapter.protocol
-    assert adapter.requests[-1].url.host == "www.heilovehei.com"
+    assert adapter.requests[-1].url.host == "gateway.example"
     if protocol == "generateContent":
         assert incoming.model_id in adapter.requests[-1].url.path
         assert body["generationConfig"]["thinkingConfig"] == {

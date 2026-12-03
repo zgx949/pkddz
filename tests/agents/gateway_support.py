@@ -41,7 +41,7 @@ class GatewayAdapter:
             tool_profile=profile,
             budget_limit_enabled=lambda: False,
             gateway=_profile(protocol),
-            base_url="https://www.heilovehei.com",
+            base_url="https://gateway.example",
             api_key=SecretStr(KEY),
         )
         self.http = httpx2.AsyncClient(
@@ -278,7 +278,7 @@ def _profile(protocol):
     if protocol == "chat_completions":
         return None
     return GatewayProfile(
-        base_url="https://www.heilovehei.com", protocol=protocol, api_key=SecretStr(KEY)
+        base_url="https://gateway.example", protocol=protocol, api_key=SecretStr(KEY)
     )
 
 

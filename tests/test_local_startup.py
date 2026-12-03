@@ -301,7 +301,7 @@ def test_all_five_providers_can_be_checked_without_requests_or_secret_output(
     )
     gateway = home / "credentials/gateway.env"
     gateway.write_text(
-        "SUB2API_BASE_URL=https://www.heilovehei.com\n"
+        "SUB2API_BASE_URL=https://gateway.example\n"
         "SUB2API_CODEX_API_KEY=synthetic-codex\n"
         "SUB2API_CLAUDE_API_KEY=synthetic-claude\n"
         "SUB2API_GEMINI_API_KEY=synthetic-gemini\n"

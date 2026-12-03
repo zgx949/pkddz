@@ -50,7 +50,7 @@ def test_missing_selected_key_is_unconfigured_without_ambient_fallback(
     tmp_path, monkeypatch
 ):
     path = private_gateway(tmp_path)
-    path.write_text("SUB2API_BASE_URL=https://www.heilovehei.com\n")
+    path.write_text("SUB2API_BASE_URL=https://gateway.example\n")
     monkeypatch.setenv("SUB2API_CODEX_API_KEY", "synthetic-ambient-forbidden")
     keys = GatewayCredentials(GatewayConfig(env_file=path))
     assert keys.keys == {} and GatewayCredentials(None).keys == {}
@@ -59,9 +59,9 @@ def test_missing_selected_key_is_unconfigured_without_ambient_fallback(
 @pytest.mark.parametrize(
     "origin",
     [
-        "https://api.openai.com",
-        "https://www.heilovehei.com/x",
-        "https://www.heilovehei.com#fragment",
+        "http://public.example",
+        "https://gateway.example/x",
+        "https://gateway.example#fragment",
     ],
 )
 def test_wrong_origin_cannot_bind_a_key(tmp_path, origin):

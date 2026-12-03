@@ -19,7 +19,7 @@ def private_gateway(root):
     directory.mkdir(mode=0o700)
     path = directory / "credentials.fixture"
     path.write_text(
-        "SUB2API_BASE_URL=https://www.heilovehei.com\n"
+        "SUB2API_BASE_URL=https://gateway.example\n"
         + "\n".join(
             "SUB2API_" + kind + "_API_KEY=" + KEY + "-" + kind
             for kind in ("CODEX", "CLAUDE", "GEMINI")
@@ -130,7 +130,7 @@ def check_auth(protocol, request):
         "messages": ("authorization", "CLAUDE"),
         "generateContent": ("x-goog-api-key", "GEMINI"),
     }[protocol]
-    assert request.url.host == "www.heilovehei.com"
+    assert request.url.host == "gateway.example"
     assert request.headers[header].endswith(KEY + "-" + suffix)
 
 

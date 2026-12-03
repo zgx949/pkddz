@@ -75,7 +75,11 @@ Seed3 未配置时明确禁用云语音；模板使用空 `wav_import`，现有�
 这里第一个文件须为 0600，可含 `DEEPSEEK_API_KEY`、`VOLCENGINE_TTS_API_KEY`；第二个须为
 0700 目录中的 0600 文件，可含 `SUB2API_BASE_URL`、`SUB2API_CODEX_API_KEY`、
 `SUB2API_CLAUDE_API_KEY`、`SUB2API_GEMINI_API_KEY`。以上路径仅为示例，脚本不会打印内容或
-把值放进命令行。网关 origin 沿用服务已批准的 `https://www.heilovehei.com`。
+把值放进命令行。网关 origin 从同一份私有文件的 `SUB2API_BASE_URL` 读取并与其中的 key
+绑定，例如 `https://gateway.example`；仅接受 HTTPS 根 origin（路径为空或 `/`），
+禁止用户名、密码、query、fragment 和 HTTP。无显式网关配置时为未配置状态，
+不读取环境或搜索文件。旧 `{"env_file":"..."}` 格式无需迁移；改供应商目标或模型须提供
+该目标的新 key，空 key 仅在目标与模型均未变化时保留原凭据。
 如显式选中的文件不存在或权限不符，检查给出指引并拒绝启动。
 
 已有安装修改 `.local/pkddz/serve.json`：`arena.env_file` 指向 DeepSeek 文件，

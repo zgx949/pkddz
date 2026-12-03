@@ -2,11 +2,14 @@
 
 import os
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationInfo, field_validator
 
+from pkddz.agents import provider_url
 from pkddz.store import JsonObject
 
 type GatewayKind = Literal["openai", "claude", "gemini"]
@@ -22,7 +25,6 @@ VARIABLES = {
     "claude": "SUB2API_CLAUDE_API_KEY",
     "gemini": "SUB2API_GEMINI_API_KEY",
 }
-ORIGIN = "https://www.heilovehei.com"
 _DIRECTORY_MODE = 0o700
 _FILE_MODE = 0o600
 
@@ -48,6 +50,11 @@ class GatewayConfig(BaseModel):
 
 
 def read_variable(path: Path, name: str) -> str | None:
+    """读取同一受限文件快照中的变量，不搜索其它来源。"""
+    return _read_variables(path).get(name)
+
+
+def _read_variables(path: Path) -> dict[str, str]:
     """NOFOLLOW/0600/单链接及0700父目录；异常只使用固定消息。"""
     try:
         if stat.S_IMODE(path.parent.stat().st_mode) != _DIRECTORY_MODE:
@@ -56,17 +63,11 @@ def read_variable(path: Path, name: str) -> str | None:
         with os.fdopen(descriptor, encoding="utf-8") as source:
             metadata = os.fstat(source.fileno())
             _permissions(metadata)
-            values = [_value(line, name) for line in source]
+            return _variables(source)
     except FileNotFoundError:
-        return None
+        return {}
     except (OSError, UnicodeError):
         raise ValueError("网关凭据文件不可用") from None
-    selected = [value for value in values if value is not None]
-    if len(selected) > 1:
-        raise ValueError("网关配置变量重复")
-    if not selected:
-        return None
-    return selected[0]
 
 
 def _permissions(metadata: os.stat_result) -> None:
@@ -78,18 +79,48 @@ def _permissions(metadata: os.stat_result) -> None:
         raise ValueError("网关凭据必须是0600常规单链接文件")
 
 
-def _value(line: str, name: str) -> str | None:
+def _variables(lines: Iterable[str]) -> dict[str, str]:
+    """一个文件描述符读取 origin 与 keys，空值也参与重复检查。"""
+    values: dict[str, str] = {}
+    for line in lines:
+        entry = _entry(line)
+        if entry is not None:
+            name, value = entry
+            if name in values:
+                raise ValueError("网关配置变量重复")
+            values[name] = value
+    return values
+
+
+def _entry(line: str) -> tuple[str, str] | None:
     key, separator, value = line.strip().partition("=")
-    if not separator or key.strip() != name:
+    if not separator or line.lstrip().startswith("#"):
         return None
     value = value.strip()
     if value.startswith(('"', "'")) and value[-1:] == value[:1]:
         value = value[1:-1]
-    if not value:
-        return None
     if any(character.isspace() for character in value):
         raise ValueError("网关配置变量无效")
-    return value
+    return key.strip(), value
+
+
+def _origin(value: str | None) -> str:
+    """私有文件仅接受 HTTPS 根 origin；包括回环在内均不允许 HTTP。"""
+    try:
+        provider_url(value or "")
+        url = urlsplit(value or "")
+        if url.scheme != "https" or url.path not in ("", "/"):
+            raise ValueError
+        if url.netloc.endswith(":"):
+            raise ValueError
+        host = str(url.hostname).encode("idna").decode("ascii")
+        if ":" in host:
+            host = "[" + host + "]"
+        if url.port not in (None, 443):
+            host += ":" + str(url.port)
+    except (ValueError, UnicodeError):
+        raise ValueError("网关origin必须为主人批准的地址") from None
+    return "https://" + host
 
 
 class GatewayCredentials:
@@ -98,14 +129,14 @@ class GatewayCredentials:
     def __init__(self, config: GatewayConfig | None) -> None:
         """仅显式清单启用才读取指定文件，不触碰其它凭据。"""
         self.keys: dict[str, SecretStr] = {}
+        self.origin: str | None = None
         if config is None:
             return
-        origin = read_variable(config.env_file, "SUB2API_BASE_URL")
-        if origin is None or origin.rstrip("/") != ORIGIN:
-            raise ValueError("网关origin必须为主人批准的地址")
+        values = _read_variables(config.env_file)
+        self.origin = _origin(values.get("SUB2API_BASE_URL"))
         for kind in GATEWAY_KINDS:
-            value = read_variable(config.env_file, VARIABLES[kind])
-            if value is not None:
+            value = values.get(VARIABLES[kind])
+            if value:
                 self.keys[kind] = SecretStr(value)
 
     def secrets(self) -> tuple[str, ...]:
