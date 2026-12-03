@@ -4,18 +4,26 @@ import os
 from pathlib import Path
 
 import pytest
-from tests.server.showmatch_support import BOTS, bundle_at, finish, start
+from tests.server.showmatch.showmatch_support import BOTS, bundle_at, finish, start
 from tests.show.showmatch_fixtures import BidTable
 
-from pkddz.server.showmatch_history import presentations, read_facts
-from pkddz.server.showmatch_models import BidOverlayView, ShowmatchLive, ShowmatchStatus
+from pkddz.server.showmatch.showmatch_history import presentations, read_facts
+from pkddz.server.showmatch.showmatch_models import (
+    BidOverlayView,
+    ShowmatchLive,
+    ShowmatchStatus,
+)
 from pkddz.show import (
     ShowmatchCompileInput,
     compile_showmatch_timeline,
     compile_timeline,
     to_physical_clip,
 )
-from pkddz.show.showmatch_models import BidOverlay, BidSegment, ShowmatchTimeline
+from pkddz.show.showmatch.showmatch_models import (
+    BidOverlay,
+    BidSegment,
+    ShowmatchTimeline,
+)
 
 
 async def test_typed_two_segment_json_and_original_canonical_bytes(

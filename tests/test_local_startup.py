@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from pkddz.server.seat_roles import default_roles, resolve_snapshot
-from pkddz.server.seat_roles_store import DIRECTORY, read_snapshot, write_snapshot
+from pkddz.server.roles.seat_roles import default_roles, resolve_snapshot
+from pkddz.server.roles.seat_roles_store import DIRECTORY, read_snapshot, write_snapshot
 from pkddz.store import open_database
 
 REPO = Path(__file__).resolve().parent.parent

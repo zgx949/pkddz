@@ -14,7 +14,7 @@ from event_fixtures import (
 )
 
 from pkddz.core import PatternKind, RulesConfig, legal_moves, parse
-from pkddz.engine.game_rules import (
+from pkddz.engine.play.game_rules import (
     IllegalActionError,
     check_follow,
     choose_cards,
@@ -25,7 +25,7 @@ from pkddz.engine.game_rules import (
     rules_for,
     wire_move,
 )
-from pkddz.engine.game_store import load_state, persist
+from pkddz.engine.play.game_store import load_state, persist
 from pkddz.engine.state import FoldError, fold
 from pkddz.store import (
     ActionRequest,

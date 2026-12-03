@@ -3,8 +3,8 @@ from pydantic import ValidationError
 from test_timeline import assert_media, event_hash
 from timeline_fixtures import FakeProvider, find, game, seats
 
-from pkddz.show._models import TimelineError
-from pkddz.show._plan import Overrides
+from pkddz.show.compile._models import TimelineError
+from pkddz.show.compile._plan import Overrides
 from pkddz.show.overrides import apply_overrides
 from pkddz.show.timeline import compile_timeline
 

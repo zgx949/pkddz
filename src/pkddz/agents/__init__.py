@@ -1,9 +1,6 @@
 """选手接入：统一工具层、测试 bot、LLM 适配器、MCP。"""
 
-from pkddz.agents import personas
-from pkddz.agents.agent_calls import ModelSettings
-from pkddz.agents.agent_clock import TurnRuntime, provider_deadline_expired
-from pkddz.agents.agent_cost import (
+from pkddz.agents.audit.agent_cost import (
     PricingError,
     TokenPrice,
     Unpriced,
@@ -11,9 +8,14 @@ from pkddz.agents.agent_cost import (
     load_prices,
     require_price,
 )
-from pkddz.agents.agent_fallback import LocalFallback
-from pkddz.agents.agent_logging import AuditConfig
-from pkddz.agents.agent_types import (
+from pkddz.agents.audit.agent_logging import AuditConfig
+from pkddz.agents.bots import BotClock, BotDriver, Decision, greedy_bot, random_bot
+from pkddz.agents.llm.provider_target import controls, model_identifier, provider_url
+from pkddz.agents.performance import banter, bot_banter, personas
+from pkddz.agents.runtime.agent_calls import ModelSettings
+from pkddz.agents.runtime.agent_clock import TurnRuntime, provider_deadline_expired
+from pkddz.agents.runtime.agent_fallback import LocalFallback
+from pkddz.agents.runtime.agent_types import (
     AgentIdentity,
     ModelCallError,
     ModelUsageError,
@@ -29,28 +31,26 @@ from pkddz.agents.agent_types import (
     ToolResult,
     UncertainExecutionError,
 )
-from pkddz.agents.base import (
+from pkddz.agents.runtime.base import (
     AgentFault,
     BaseAgent,
     DriverPolicy,
     RetryableProviderError,
     TurnOutcome,
 )
-from pkddz.agents.bots import BotClock, BotDriver, Decision, greedy_bot, random_bot
-from pkddz.agents.provider_target import controls, model_identifier, provider_url
-from pkddz.agents.schema_export import (
+from pkddz.agents.tooling.schema_export import (
     export_anthropic_tools,
     export_gemini_tools,
     export_mcp_tools,
     export_openai_tools,
     export_result_schemas,
 )
-from pkddz.agents.tool_boundary import (
+from pkddz.agents.tooling.tool_boundary import (
     LifecycleBinding,
     PlayerToolBoundary,
     ToolLifecycle,
 )
-from pkddz.agents.tools import (
+from pkddz.agents.tooling.tools import (
     TOOL_DEFINITIONS,
     GetCardCounterArgs,
     GetCardCounterResult,
@@ -138,9 +138,10 @@ __all__ = [
 ]
 
 
-from pkddz.agents import bid_bots, bid_models, bid_prompts, bid_schema, bid_tools
-from pkddz.agents.agent_logging import AuditSink
-from pkddz.agents.agent_submission import SubmissionBinding
+from pkddz.agents.audit.agent_logging import AuditSink
+from pkddz.agents.bidding import bid_models, bid_prompts, bid_schema, bid_tools
+from pkddz.agents.bots import bid_bots
+from pkddz.agents.runtime.agent_submission import SubmissionBinding
 
 __all__ += [
     "AuditSink",
@@ -154,3 +155,5 @@ __all__ += [
 __all__ += ["personas"]
 
 __all__ += ["controls", "model_identifier", "provider_url"]
+
+__all__ += ["banter", "bot_banter"]

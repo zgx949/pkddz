@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from pkddz.tts.base import SynthesisError
-from pkddz.tts.macos_say import run_say
+from pkddz.tts.providers.macos_say import run_say
 
 
 class FakeProcess:

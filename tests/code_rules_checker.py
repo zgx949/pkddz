@@ -230,21 +230,41 @@ def _package_of(path: Path) -> str:
     return parts[0]
 
 
-def private_import_violation(path: Path, node: ast.ImportFrom) -> Violation | None:
-    """跨包导入只能是 `from pkddz.<包> import 公开名`，否则返回违规。"""
-    parts = (node.module or "").split(".")
+def _private_target(
+    path: Path, node: ast.AST, module: str, *, has_private: bool = False
+) -> Violation | None:
+    parts = module.split(".")
     if parts[0] != "pkddz" or len(parts) < 2 or parts[1] == _package_of(path):
         return None
     is_deep = len(parts) > 2
-    has_private = any(alias.name.startswith("_") for alias in node.names)
     if not (is_deep or has_private):
         return None
     message = f"跨包请只导入 pkddz.{parts[1]} 在 __init__ 中公开的接口"
-    return Violation(path, node.lineno, "private_import", message)
+    return Violation(path, getattr(node, "lineno", 1), "private_import", message)
+
+
+def private_import_violation(
+    path: Path, node: ast.Import | ast.ImportFrom
+) -> Violation | None:
+    """两种 import 写法均只能跨包访问公开接口，逐一检查多目标导入。"""
+    if isinstance(node, ast.ImportFrom):
+        if node.level:
+            return None
+        return _private_target(
+            path,
+            node,
+            node.module or "",
+            has_private=any(alias.name.startswith("_") for alias in node.names),
+        )
+    for alias in node.names:
+        violation = _private_target(path, node, alias.name)
+        if violation is not None:
+            return violation
+    return None
 
 
 def _private_imports(path: Path, tree: ast.Module) -> list[Violation]:
-    nodes = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    nodes = [n for n in ast.walk(tree) if isinstance(n, IMPORT_NODES)]
     found = [private_import_violation(path, node) for node in nodes]
     return [v for v in found if v is not None]
 

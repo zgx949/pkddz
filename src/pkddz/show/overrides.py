@@ -3,8 +3,8 @@
 from collections.abc import Sequence
 
 from pkddz.engine import ActionPlayed, Event, TurnStarted
-from pkddz.show._models import SeatPresentation, Timeline, TimelineError
-from pkddz.show._plan import Overrides, TauntEdit, ThinkEdit, event_plans
+from pkddz.show.compile._models import SeatPresentation, Timeline, TimelineError
+from pkddz.show.compile._plan import Overrides, TauntEdit, ThinkEdit, event_plans
 from pkddz.show.timeline import CompileRequest, compile_request
 from pkddz.tts import TTSProvider
 

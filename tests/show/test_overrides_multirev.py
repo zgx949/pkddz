@@ -10,7 +10,7 @@ from timeline_fixtures import FakeProvider, find, game, seats
 from pkddz.engine import Event
 from pkddz.server import Overrides as RefereeOverrides
 from pkddz.server import RefereeError
-from pkddz.server.referee_timeline import RefereeTimeline
+from pkddz.server.director.referee_timeline import RefereeTimeline
 from pkddz.show import Overrides, TimelineError, apply_overrides, compile_timeline
 from pkddz.store import (
     GameRecord,

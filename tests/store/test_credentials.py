@@ -6,7 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from pkddz.store import StoreError, credentials
+from pkddz.store import StoreError
+from pkddz.store.security import credentials
 
 _HASH = "a" * 64
 _EXPIRY = datetime(2026, 11, 28, 1, tzinfo=UTC)

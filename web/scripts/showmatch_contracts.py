@@ -4,15 +4,15 @@ from typing import get_type_hints
 
 from pydantic import TypeAdapter
 
-from pkddz.server.arena_api import ArenaCreate
-from pkddz.server.seat_roles import RoleOptions
-from pkddz.server.showmatch_models import (
+from pkddz.server.arena.arena_api import ArenaCreate
+from pkddz.server.roles.seat_roles import RoleOptions
+from pkddz.server.showmatch.showmatch_models import (
     ShowmatchCreate,
     ShowmatchLive,
     ShowmatchStatus,
 )
 from pkddz.show import ShowmatchTimeline, Timeline
-from pkddz.show.showmatch_models import PlaySegment
+from pkddz.show.showmatch.showmatch_models import PlaySegment
 
 
 def showmatch_contracts() -> dict[str, object]:

@@ -16,9 +16,9 @@ from event_fixtures import (
 from game_fixtures import context, database, fault_context
 
 from pkddz.engine.events import Seat
-from pkddz.engine.game import GameEngine
-from pkddz.engine.game_context import GameBoundaryError, ToolCall
-from pkddz.engine.game_store import load_state
+from pkddz.engine.play.game import GameEngine
+from pkddz.engine.play.game_context import GameBoundaryError, ToolCall
+from pkddz.engine.play.game_store import load_state
 from pkddz.engine.state import GameStatus
 from pkddz.store import (
     ActionRequest,

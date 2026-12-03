@@ -7,7 +7,7 @@ from contextlib import closing
 import pytest
 from event_fixtures import initial_events
 from game_fixtures import context, database
-from tests.agents.tool_support import Accounts, Clock
+from tests.agents.tooling.tool_support import Accounts, Clock
 
 from pkddz.agents import PlayerTools
 from pkddz.engine import GameBoundaryError, GameEngine, Seat, ToolCall

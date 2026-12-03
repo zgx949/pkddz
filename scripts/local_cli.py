@@ -19,7 +19,7 @@ from local_config import check, new_configuration
 from local_files import local_home, private_directory
 from local_migrate import migrate
 
-from pkddz.server.serve_config import ServeManifest
+from pkddz.server.bootstrap.serve_config import ServeManifest
 
 MAX_PORT = 65535
 

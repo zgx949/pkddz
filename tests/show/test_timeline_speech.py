@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from pkddz.engine import ActionPlayed, ActionPlayedPayload, Seat, WireMove
-from pkddz.show._speech import resolve_speech
+from pkddz.show.compile._speech import resolve_speech
 from pkddz.tts import SpeechAudio, TTSError, WavImportProvider
 
 

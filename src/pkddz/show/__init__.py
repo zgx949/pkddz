@@ -1,14 +1,14 @@
 """演出层：事件编译为时间轴，导演覆盖。"""
 
-from pkddz.show._models import (
+from pkddz.show.compile._models import (
     Clip,
     Marker,
     SeatPresentation,
     Timeline,
     TimelineError,
 )
-from pkddz.show._plan import Overrides
-from pkddz.show._speech_plan import DEFAULT_VOICE_PROFILES
+from pkddz.show.compile._plan import Overrides
+from pkddz.show.compile._speech_plan import DEFAULT_VOICE_PROFILES
 from pkddz.show.drama import DramaCue, drama_cues, showmatch_drama_cues
 from pkddz.show.export import (
     AudioSource,
@@ -45,13 +45,13 @@ __all__ = [
 ]
 
 
-from pkddz.show.showmatch import compile_showmatch_timeline
-from pkddz.show.showmatch_models import (
+from pkddz.show.showmatch.showmatch import compile_showmatch_timeline
+from pkddz.show.showmatch.showmatch_models import (
     PlaySegment,
     ShowmatchCompileInput,
     ShowmatchTimeline,
 )
-from pkddz.show.showmatch_projection import to_physical_clip
+from pkddz.show.showmatch.showmatch_projection import to_physical_clip
 
 __all__ += [
     "ShowmatchCompileInput",

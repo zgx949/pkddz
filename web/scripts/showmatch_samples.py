@@ -4,10 +4,10 @@ import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pkddz.engine import bid_events, bid_game, bid_observation
-from pkddz.server.showmatch_models import ShowmatchLive, ShowmatchStatus
+from pkddz.engine.bidding import bid_events, bid_game, bid_observation
+from pkddz.server.showmatch.showmatch_models import ShowmatchLive, ShowmatchStatus
 from pkddz.show import ShowmatchCompileInput, compile_showmatch_timeline
-from pkddz.show.showmatch_bid import overlay
+from pkddz.show.showmatch.showmatch_bid import overlay
 from pkddz.store import showmatch
 from pkddz.tournament import canonical_bytes, create_dealset, dealset_id
 

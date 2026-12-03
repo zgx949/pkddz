@@ -4,7 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from pkddz.store import LlmCall, StoreError, showmatch_audit
+from pkddz.store import LlmCall, StoreError
+from pkddz.store.audit import showmatch_audit
 
 
 def unpriced_call():

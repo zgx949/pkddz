@@ -8,10 +8,10 @@ from itertools import chain
 import pytest
 from pydantic import ValidationError
 
-from pkddz.engine import bid_events as ev
-from pkddz.engine.bid_game import BidBoundary, create_bid_record
-from pkddz.engine.bid_reducer import apply_bid, fold_bid
-from pkddz.engine.bid_state import BidState, next_action
+from pkddz.engine.bidding import bid_events as ev
+from pkddz.engine.bidding.bid_game import BidBoundary, create_bid_record
+from pkddz.engine.bidding.bid_reducer import apply_bid, fold_bid
+from pkddz.engine.bidding.bid_state import BidState, next_action
 from pkddz.store import showmatch
 from pkddz.tournament import canonical_bytes, create_dealset, dealset_id
 

@@ -17,11 +17,11 @@ from local_files import (
     write_private,
 )
 
-from pkddz.server.arena_config import CredentialConfig
-from pkddz.server.gateway_config import GatewayCredentials
-from pkddz.server.referee_models import RefereeAuth
-from pkddz.server.serve_config import ServeManifest, load_manifest
-from pkddz.server.tts_config import TTSConfig
+from pkddz.server.arena.arena_config import CredentialConfig
+from pkddz.server.bootstrap.serve_config import ServeManifest, load_manifest
+from pkddz.server.bootstrap.tts_config import TTSConfig
+from pkddz.server.director.referee_models import RefereeAuth
+from pkddz.server.providers.gateway_config import GatewayCredentials
 from pkddz.tournament import open_track_database
 
 EXECUTION_VARIABLES = {

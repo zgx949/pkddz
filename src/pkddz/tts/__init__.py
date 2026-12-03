@@ -8,8 +8,9 @@ from pkddz.tts.base import (
     TTSError,
     TTSProvider,
 )
-from pkddz.tts.macos_say import MacOSSayProvider
-from pkddz.tts.seed3_provider import VolcengineSeed3Provider
+from pkddz.tts.providers.macos_say import MacOSSayProvider
+from pkddz.tts.providers.seed3_provider import VolcengineSeed3Provider
+from pkddz.tts.providers.wav_import import WavImportProvider
 from pkddz.tts.speech_request import (
     ExpressiveTTSProvider,
     SpeechRequest,
@@ -18,7 +19,6 @@ from pkddz.tts.speech_request import (
     supports_expression,
     synthesize_speech,
 )
-from pkddz.tts.wav_import import WavImportProvider
 
 __all__ = [
     "ExpressiveTTSProvider",

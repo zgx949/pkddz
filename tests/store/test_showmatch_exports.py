@@ -37,14 +37,18 @@ OLD_EXPORTS = (
     "update_game_cache",
 )
 NEW_EXPORTS = ("showmatch", "showmatch_audit")
+NEW_LEAVES = {
+    "showmatch": "pkddz.store.showmatch",
+    "showmatch_audit": "pkddz.store.audit.showmatch_audit",
+}
 READ_EXPORTS = ("LlmCallQuery", "read_llm_call_page", "redact_dialogue")
 OLD_LEAVES = (
     "pkddz.store.calls",
     "pkddz.store.db",
-    "pkddz.store.export_jsonl",
+    "pkddz.store.audit.export_jsonl",
     "pkddz.store.games",
     "pkddz.store.models",
-    "pkddz.store.redact",
+    "pkddz.store.security.redact",
     "pkddz.store.repo",
 )
 
@@ -64,7 +68,7 @@ def assert_original_object(name):
 
 @pytest.mark.parametrize("name", READ_EXPORTS)
 def test_readonly_monitor_exports_are_original_leaf_objects(name):
-    leaves = ("pkddz.store.calls", "pkddz.store.dialogue_redact")
+    leaves = ("pkddz.store.calls", "pkddz.store.security.dialogue_redact")
     assert any(
         getattr(store, name) is vars(sys.modules[leaf]).get(name) for leaf in leaves
     )
@@ -74,7 +78,7 @@ def test_readonly_monitor_exports_are_original_leaf_objects(name):
 def test_store_exports_real_submodules_without_flattening(name):
     module = getattr(store, name)
     assert isinstance(module, ModuleType)
-    assert module is sys.modules[f"pkddz.store.{name}"]
+    assert module is sys.modules[NEW_LEAVES[name]]
     added_names = set(module.__all__) - set(OLD_EXPORTS)
     assert not added_names.intersection(vars(store))
     assert not hasattr(store, "_AuditedPayload")

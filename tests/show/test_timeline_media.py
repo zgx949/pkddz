@@ -4,7 +4,7 @@ import wave
 import pytest
 from timeline_fixtures import ADAPTER, find, game, seats
 
-from pkddz.show._models import TimelineError
+from pkddz.show.compile._models import TimelineError
 from pkddz.show.timeline import compile_timeline
 from pkddz.tts import WavImportProvider
 

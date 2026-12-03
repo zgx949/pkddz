@@ -15,14 +15,14 @@ from local_files import (
     write_document,
 )
 
-from pkddz.server.seat_roles import RoleSnapshot
-from pkddz.server.seat_roles_store import (
+from pkddz.server.bootstrap.serve_config import ServeManifest
+from pkddz.server.roles.seat_roles import RoleSnapshot
+from pkddz.server.roles.seat_roles_store import (
     read_snapshot,
     role_directory,
     snapshot_names,
     write_snapshot,
 )
-from pkddz.server.serve_config import ServeManifest
 
 
 def copy_file(source: Path, target: Path) -> None:

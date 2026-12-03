@@ -13,19 +13,19 @@ from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_503_SERVICE_UNAVAILABLE
 from starlette.types import ASGIApp, Lifespan
 
 from pkddz.engine import FoldError, GameBoundaryError, ObservationError
-from pkddz.server.agent_logs import create_agent_logs_router
-from pkddz.server.referee_api import RefereeApi, create_referee_router
-from pkddz.server.referee_auth import RefereeAuthenticator
-from pkddz.server.referee_events import EventSource
-from pkddz.server.referee_models import (
+from pkddz.server.audit.agent_logs import create_agent_logs_router
+from pkddz.server.director.referee_api import RefereeApi, create_referee_router
+from pkddz.server.director.referee_auth import RefereeAuthenticator
+from pkddz.server.director.referee_events import EventSource
+from pkddz.server.director.referee_models import (
     LocalResources,
     OverrideUncertainError,
     RefereeAuth,
     RefereeError,
     RefereeResources,
 )
-from pkddz.server.referee_store import game_state, game_states
-from pkddz.server.ws import SyncHandshake, SyncHub, create_sync_router
+from pkddz.server.director.referee_store import game_state, game_states
+from pkddz.server.http.ws import SyncHandshake, SyncHub, create_sync_router
 from pkddz.store import StoreError
 
 _ERROR_TEXT = {

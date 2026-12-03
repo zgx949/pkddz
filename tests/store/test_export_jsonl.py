@@ -19,7 +19,7 @@ from pkddz.store import (
     read_game,
     transaction,
 )
-from pkddz.store.export_jsonl import build_metadata
+from pkddz.store.audit.export_jsonl import build_metadata
 
 
 def context():

@@ -13,18 +13,18 @@ from pkddz.engine import (
     apply,
     fold,
 )
-from pkddz.show._models import (
+from pkddz.show.compile._models import (
     Clip,
     Marker,
     SeatPresentation,
     Timeline,
     TimelineError,
 )
-from pkddz.show._overlay import SnapshotPoint, overlay_clips
-from pkddz.show._plan import EventPlan, compress_think
-from pkddz.show._render import RenderInput, clip, render
-from pkddz.show._snapshot import snapshot
-from pkddz.show._speech import resolve_speech, speech_request
+from pkddz.show.compile._overlay import SnapshotPoint, overlay_clips
+from pkddz.show.compile._plan import EventPlan, compress_think
+from pkddz.show.compile._render import RenderInput, clip, render
+from pkddz.show.compile._snapshot import snapshot
+from pkddz.show.compile._speech import resolve_speech, speech_request
 from pkddz.tts import TTSProvider
 
 

@@ -10,7 +10,7 @@ from pkddz.tts.base import (
     InvalidAudioError,
     SpeechAudio,
 )
-from pkddz.tts.wav_layout import validate_layout
+from pkddz.tts.providers.wav_layout import validate_layout
 
 SUPPORTED_WIDTHS = (1, 2, 3, 4)
 UNSIGNED_SAMPLE_MIDPOINT = 128

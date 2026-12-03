@@ -6,7 +6,7 @@ from tests.show.timeline_fixtures import FakeProvider, game, seats
 
 from pkddz.engine import WireMove
 from pkddz.show import compile_timeline
-from pkddz.show._speech_plan import (
+from pkddz.show.compile._speech_plan import (
     DEFAULT_VOICE_PROFILES,
     OFFICIAL_TAGS,
     card_callout,

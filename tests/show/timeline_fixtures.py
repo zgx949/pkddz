@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from pkddz.engine import Event, Seat, fold
-from pkddz.show._models import SeatPresentation
+from pkddz.show.compile._models import SeatPresentation
 from pkddz.tts import SpeechAudio
 
 ADAPTER = TypeAdapter(Event)

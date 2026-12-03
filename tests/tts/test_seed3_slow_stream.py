@@ -12,8 +12,8 @@ import pytest
 from tests.tts.seed3_support import FINAL, PCM, READY, audio_line
 
 from pkddz.tts import SpeechRequest, TTSError, VolcengineSeed3Provider
-from pkddz.tts.seed3_http import Seed3HTTP
-from pkddz.tts.seed3_transport import RequestControl, _Response
+from pkddz.tts.providers.seed3_http import Seed3HTTP
+from pkddz.tts.providers.seed3_transport import RequestControl, _Response
 
 
 class SlowServer(ThreadingHTTPServer):

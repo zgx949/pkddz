@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
-from tests.server.showmatch_support import BOTS, bundle_at, finish, start
+from tests.server.showmatch.showmatch_support import BOTS, bundle_at, finish, start
 
-from pkddz.server.showmatch_models import ShowmatchLive, ShowmatchStatus
+from pkddz.server.showmatch.showmatch_models import ShowmatchLive, ShowmatchStatus
 from pkddz.show import ShowmatchTimeline
 
 ROOT = Path(__file__).resolve().parents[2]

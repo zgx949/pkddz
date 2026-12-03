@@ -11,7 +11,7 @@ from timeline_fixtures import (
     start,
 )
 
-from pkddz.show._plan import Overrides
+from pkddz.show.compile._plan import Overrides
 from pkddz.show.overrides import apply_overrides
 from pkddz.show.timeline import compile_timeline
 

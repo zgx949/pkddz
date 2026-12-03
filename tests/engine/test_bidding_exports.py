@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 from types import ModuleType
 
 import pytest
@@ -73,21 +74,21 @@ NEW_EXPORTS = ("bid_events", "bid_game", "bid_observation", "bid_reducer", "bid_
 OLD_LEAVES = (
     "pkddz.engine.budget",
     "pkddz.engine.events",
-    "pkddz.engine.game",
-    "pkddz.engine.game_context",
+    "pkddz.engine.play.game",
+    "pkddz.engine.play.game_context",
     "pkddz.engine.observation",
     "pkddz.engine.state",
 )
 IMPORT_ORDERS = (
     "import pkddz.engine\nimport pkddz.store",
     "import pkddz.store\nimport pkddz.engine",
-    "import pkddz.engine.bid_events\nimport pkddz.store",
-    "import pkddz.engine.bid_state\nimport pkddz.store.showmatch_audit",
-    "import pkddz.engine.bid_observation\nimport pkddz.store.showmatch",
-    "import pkddz.engine.bid_reducer\nimport pkddz.store",
-    "import pkddz.engine.bid_game\nimport pkddz.store.showmatch_audit",
-    "import pkddz.store.showmatch\nimport pkddz.engine.bid_game",
-    "import pkddz.store.showmatch_audit\nimport pkddz.engine.bid_reducer",
+    "import pkddz.engine.bidding.bid_events\nimport pkddz.store",
+    "import pkddz.engine.bidding.bid_state\nimport pkddz.store.audit.showmatch_audit",
+    "import pkddz.engine.bidding.bid_observation\nimport pkddz.store.showmatch",
+    "import pkddz.engine.bidding.bid_reducer\nimport pkddz.store",
+    "import pkddz.engine.bidding.bid_game\nimport pkddz.store.audit.showmatch_audit",
+    "import pkddz.store.showmatch\nimport pkddz.engine.bidding.bid_game",
+    "import pkddz.store.audit.showmatch_audit\nimport pkddz.engine.bidding.bid_reducer",
 )
 COLD_GUARD = """
 import json
@@ -136,9 +137,12 @@ for root in (engine, store):
 for name in ('bid_events', 'bid_state', 'bid_observation', 'bid_reducer', 'bid_game'):
     module = getattr(engine, name)
     assert isinstance(module, ModuleType)
-    assert module is sys.modules['pkddz.engine.' + name]
-for name in ('showmatch', 'showmatch_audit'):
-    assert getattr(store, name) is sys.modules['pkddz.store.' + name]
+    assert module is sys.modules['pkddz.engine.bidding.' + name]
+for name, module_path in (
+    ('showmatch', 'pkddz.store.showmatch'),
+    ('showmatch_audit', 'pkddz.store.audit.showmatch_audit'),
+):
+    assert getattr(store, name) is sys.modules[module_path]
 assert all(module.ev is engine.bid_events for module in
            (engine.bid_state, engine.bid_observation, engine.bid_reducer,
             engine.bid_game))
@@ -173,7 +177,7 @@ def assert_original_object(name):
 def test_engine_exports_real_submodules_without_flattening(name):
     module = getattr(engine, name)
     assert isinstance(module, ModuleType)
-    assert module is sys.modules[f"pkddz.engine.{name}"]
+    assert module is sys.modules[f"pkddz.engine.bidding.{name}"]
     flattened = set(module.__all__) - set(OLD_EXPORTS) - set(NEW_EXPORTS)
     assert not flattened.intersection(vars(engine))
 
@@ -242,6 +246,9 @@ def test_cold_guard_rejects_business_mutations_before_io(tmp_path, operation):
 async def cold_import(directory, order):
     environment = dict(os.environ)
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment["PYTHONPATH"] = os.pathsep.join(
+        (str(Path(__file__).resolve().parents[2] / "src"), str(Path.cwd()))
+    )
     script = "\n".join((COLD_GUARD, order, COLD_CHECKS))
     process = await asyncio.create_subprocess_exec(
         sys.executable,

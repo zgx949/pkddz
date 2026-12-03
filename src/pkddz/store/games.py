@@ -7,8 +7,8 @@ from pydantic import TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import GameCache, GameRecord, Status, StoreError
-from pkddz.store.redact import validate_scalar_secrets
 from pkddz.store.repo import decode_object, encode_json
+from pkddz.store.security.redact import validate_scalar_secrets
 
 _SEAT_MAP = TypeAdapter(dict[str, str])
 

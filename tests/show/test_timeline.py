@@ -13,8 +13,8 @@ from timeline_fixtures import (
 )
 
 from pkddz.engine import FoldError
-from pkddz.show._models import TimelineError
-from pkddz.show._plan import compress_think
+from pkddz.show.compile._models import TimelineError
+from pkddz.show.compile._plan import compress_think
 from pkddz.show.timeline import compile_timeline
 from pkddz.tts import TTSError
 

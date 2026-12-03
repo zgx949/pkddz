@@ -9,10 +9,10 @@ from event_fixtures import initial_events
 from game_fixtures import context, database
 
 from pkddz.engine.events import ActionPlayed, ActionRejected, Seat, ToolCalled
-from pkddz.engine.game import GameEngine
-from pkddz.engine.game_context import GameBoundaryError, Presentation, ToolCall
-from pkddz.engine.game_store import load_state
 from pkddz.engine.observation import build_observation
+from pkddz.engine.play.game import GameEngine
+from pkddz.engine.play.game_context import GameBoundaryError, Presentation, ToolCall
+from pkddz.engine.play.game_store import load_state
 from pkddz.engine.state import GameStatus, fold
 from pkddz.store import read_action_request, read_events
 

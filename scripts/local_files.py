@@ -6,7 +6,7 @@ import os
 import stat
 from pathlib import Path
 
-from pkddz.server.serve_config import ServeManifest
+from pkddz.server.bootstrap.serve_config import ServeManifest
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_HOME = REPO / ".local" / "pkddz"

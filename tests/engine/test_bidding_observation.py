@@ -8,16 +8,17 @@ from test_bidding_game import context, locked, persist_play, read_play
 from test_bidding_state import STAMP, actions, boundary, header
 
 from pkddz.engine import GameEngine, GameStatus
-from pkddz.engine import bid_events as ev
-from pkddz.engine.bid_game import BidBatch, BidBoundary, create_bid_record
-from pkddz.engine.bid_observation import (
+from pkddz.engine.bidding import bid_events as ev
+from pkddz.engine.bidding.bid_game import BidBatch, BidBoundary, create_bid_record
+from pkddz.engine.bidding.bid_observation import (
     bid_observation,
     canonical_play,
     spectator_view,
     verify_play,
 )
-from pkddz.engine.bid_reducer import apply_bid, fold_bid
-from pkddz.store import LlmCall, open_database, read_game, showmatch, showmatch_audit
+from pkddz.engine.bidding.bid_reducer import apply_bid, fold_bid
+from pkddz.store import LlmCall, open_database, read_game, showmatch
+from pkddz.store.audit import showmatch_audit
 
 
 class Spy:

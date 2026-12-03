@@ -3,15 +3,16 @@
 import asyncio
 from itertools import count
 
-from tests.agents.tool_support import Clock
+from tests.agents.tooling.tool_support import Clock
 
-from pkddz.agents import DriverPolicy, RetryPolicy, bid_tools
-from pkddz.agents.agent_clock import TurnRuntime
-from pkddz.agents.agent_execution import ToolExecution, queue_tool
-from pkddz.agents.agent_retry import RetryRunner
-from pkddz.agents.agent_submission import BID_SUBMISSION
-from pkddz.agents.agent_types import ToolInvocation
-from pkddz.engine import bid_events, bid_game
+from pkddz.agents import DriverPolicy, RetryPolicy
+from pkddz.agents.bidding import bid_tools
+from pkddz.agents.runtime.agent_clock import TurnRuntime
+from pkddz.agents.runtime.agent_execution import ToolExecution, queue_tool
+from pkddz.agents.runtime.agent_retry import RetryRunner
+from pkddz.agents.runtime.agent_submission import BID_SUBMISSION
+from pkddz.agents.runtime.agent_types import ToolInvocation
+from pkddz.engine.bidding import bid_events, bid_game
 from pkddz.store import showmatch
 from pkddz.tournament import canonical_bytes, create_dealset, dealset_id
 

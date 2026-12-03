@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 from timeline_fixtures import FakeProvider, game, seats
 
-from pkddz.show._models import Clip, Marker, SeatPresentation, Timeline
+from pkddz.show.compile._models import Clip, Marker, SeatPresentation, Timeline
 from pkddz.show.timeline import compile_timeline
 
 

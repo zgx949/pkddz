@@ -9,9 +9,13 @@ from test_bidding_state import STAMP, actions, boundary, submit
 from pkddz.agents import BotClock, BotDriver, greedy_bot
 from pkddz.core import RANK_SYMBOLS, CardId, card_id_to_rank
 from pkddz.engine import Budget, Event, ExecutionContext, GameEngine, GameStatus
-from pkddz.engine import bid_events as ev
-from pkddz.engine.bid_observation import canonical_play, show_result, verify_play
-from pkddz.engine.bid_reducer import fold_bid
+from pkddz.engine.bidding import bid_events as ev
+from pkddz.engine.bidding.bid_observation import (
+    canonical_play,
+    show_result,
+    verify_play,
+)
+from pkddz.engine.bidding.bid_reducer import fold_bid
 from pkddz.store import (
     GameCache,
     append_events,

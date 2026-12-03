@@ -8,12 +8,12 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from pkddz.engine import Event, FoldError, GameState, fold
+from pkddz.server.director.referee_files import require_id
+from pkddz.server.director.referee_models import Overrides, RefereeError
+from pkddz.server.director.referee_store import _require_database
 from pkddz.server.media_registry import MediaRegistry
-from pkddz.server.referee_files import require_id
-from pkddz.server.referee_models import Overrides, RefereeError
-from pkddz.server.referee_store import _require_database
-from pkddz.server.seat_roles_service import apply_snapshot
-from pkddz.server.seat_roles_store import read_snapshot
+from pkddz.server.roles.seat_roles_service import apply_snapshot
+from pkddz.server.roles.seat_roles_store import read_snapshot
 from pkddz.show import Overrides as ShowOverrides
 from pkddz.show import SeatPresentation, Timeline, apply_overrides, compile_timeline
 from pkddz.store import JsonObject, StoreError, read_events, read_game

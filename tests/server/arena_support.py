@@ -4,14 +4,19 @@ import json
 from dataclasses import dataclass, field
 
 import httpx2
-from tests.agents.tool_support import Clock
-from tests.server.serve_support import REFEREE, fixture_manifest, write_manifest
+from tests.agents.tooling.tool_support import Clock
+from tests.server.bootstrap.serve_support import (
+    REFEREE,
+    fixture_manifest,
+    write_manifest,
+)
 
-from pkddz.agents import ProviderRequest, pydantic_models
+from pkddz.agents import ProviderRequest
+from pkddz.agents.llm import pydantic_models
 from pkddz.core import RulesConfig
-from pkddz.server.arena_provider import BotProvider
+from pkddz.server.bootstrap.serve_config import load_manifest
+from pkddz.server.providers.arena_provider import BotProvider
 from pkddz.server.serve import ServeDependencies, create_serve_app
-from pkddz.server.serve_config import load_manifest
 from pkddz.tts import WavImportProvider
 
 KEY = "synthetic-arena-mock-http-only"

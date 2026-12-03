@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from store_fixtures import call, event
 
 from pkddz.store import append_events, append_llm_call, open_database, read_llm_calls
-from pkddz.store.audit import read_audit_records
+from pkddz.store.audit.audit import read_audit_records
 
 
 def test_calls_survive_reopen_without_losing_usage_or_time(database, tmp_path):

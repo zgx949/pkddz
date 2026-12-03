@@ -19,14 +19,14 @@ from starlette.responses import JSONResponse
 from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_422_UNPROCESSABLE_CONTENT
 from starlette.types import Receive, Scope, Send
 
-from pkddz.agents.mcp_access import (
+from pkddz.agents.mcp.mcp_access import (
     FailureBoundary,
     PlayerAccess,
     PlayerAccessConfig,
     PlayerAccessError,
 )
-from pkddz.agents.mcp_transport import SafeMcpInput, SafeMcpSend, reject_headers
-from pkddz.agents.tools import TOOL_DEFINITIONS, ToolDefinition
+from pkddz.agents.mcp.mcp_transport import SafeMcpInput, SafeMcpSend, reject_headers
+from pkddz.agents.tooling.tools import TOOL_DEFINITIONS, ToolDefinition
 from pkddz.store import JsonObject
 
 __all__ = [

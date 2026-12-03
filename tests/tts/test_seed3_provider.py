@@ -17,7 +17,7 @@ from tests.tts.seed3_support import (
 )
 
 from pkddz.tts import SpeechRequest, TTSError, VoiceProfile, VolcengineSeed3Provider
-from pkddz.tts.seed3_http import MAX_AUDIO_BYTES, MAX_LINE_BYTES, Seed3HTTP
+from pkddz.tts.providers.seed3_http import MAX_AUDIO_BYTES, MAX_LINE_BYTES, Seed3HTTP
 from pkddz.tts.speech_request import speech_fingerprint, synthesize_speech
 
 KEY = "synthetic-seed3-not-a-real-key"

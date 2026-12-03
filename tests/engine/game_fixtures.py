@@ -5,7 +5,7 @@ from dataclasses import replace
 from event_fixtures import initial_events
 
 from pkddz.engine.events import Budget
-from pkddz.engine.game_context import ExecutionContext
+from pkddz.engine.play.game_context import ExecutionContext
 from pkddz.store import GameRecord, append_events, create_game, open_database
 
 

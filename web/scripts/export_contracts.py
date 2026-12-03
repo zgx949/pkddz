@@ -12,7 +12,7 @@ from showmatch_contracts import showmatch_contracts
 from showmatch_samples import showmatch_samples
 
 from pkddz.engine import Event, build_referee_view
-from pkddz.server.seat_roles import public_options
+from pkddz.server.roles.seat_roles import public_options
 
 ROOT = Path(__file__).resolve().parents[2]
 OVERLAY_EXAMPLE_COUNT = 2

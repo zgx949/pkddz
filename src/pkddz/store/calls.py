@@ -9,8 +9,8 @@ from pydantic import JsonValue, TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import LlmCall, StoreError, utc_timestamp
-from pkddz.store.redact import validate_scalar_secrets
 from pkddz.store.repo import encode_json
+from pkddz.store.security.redact import validate_scalar_secrets
 
 _JSON = TypeAdapter(JsonValue)
 _PAGE_MAX = 501

@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from pkddz.tts import MacOSSayProvider, SynthesisError, TTSError
-from pkddz.tts.macos_say import run_say
+from pkddz.tts.providers.macos_say import run_say
 
 
 @pytest.mark.parametrize(

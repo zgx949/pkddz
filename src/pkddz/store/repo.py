@@ -8,7 +8,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from pkddz.store.db import transaction
 from pkddz.store.models import ActionRequest, JsonObject, StoredEvent, StoreError
-from pkddz.store.redact import redact, validate_scalar_secrets
+from pkddz.store.security.redact import redact, validate_scalar_secrets
 
 _OBJECT = TypeAdapter(dict[str, JsonValue])
 

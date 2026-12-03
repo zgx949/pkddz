@@ -19,12 +19,7 @@ from fastapi import FastAPI
 from pydantic import JsonValue
 from starlette.types import Receive, Scope, Send
 
-from pkddz.agents import (
-    BaseAgent,
-    DriverPolicy,
-    PlayerBoundary,
-    mcp_server,
-)
+from pkddz.agents import BaseAgent, DriverPolicy, PlayerBoundary, mcp_server
 from pkddz.engine import (
     GameBoundaryError,
     GameState,
@@ -33,11 +28,25 @@ from pkddz.engine import (
     Seat,
 )
 from pkddz.server.app import AppExtensions, ServerConfig, create_app
-from pkddz.server.arena_session import ArenaSession
-from pkddz.server.arena_show import TimelineSpeech
-from pkddz.server.media_registry import MediaRegistry
-from pkddz.server.player_api import create_player_router
-from pkddz.server.referee_models import (
+from pkddz.server.arena.arena_session import ArenaSession
+from pkddz.server.arena.arena_show import TimelineSpeech
+from pkddz.server.bootstrap.serve_args import arguments as _arguments
+from pkddz.server.bootstrap.serve_args import token as _token
+from pkddz.server.bootstrap.serve_config import (
+    ServeManifest,
+    load_manifest,
+    validate_resources,
+)
+from pkddz.server.bootstrap.serve_lifespan import (
+    ServeLifespan,
+    ServeShutdownError,
+    ServeShutdownGate,
+    ServeUvicornServer,
+)
+from pkddz.server.bootstrap.serve_player import schema as _schema
+from pkddz.server.bootstrap.serve_player import security as _security
+from pkddz.server.bootstrap.serve_static import create_static_router
+from pkddz.server.director.referee_models import (
     LocalResources,
     RefereeAuth,
     RefereeError,
@@ -45,24 +54,14 @@ from pkddz.server.referee_models import (
     RefereeSnapshot,
     Track,
 )
-from pkddz.server.runtime_control import RuntimeController, StopWait
-from pkddz.server.runtime_driver import AgentFactory
-from pkddz.server.runtime_registry import GameRuntime, RuntimeRegistry
-from pkddz.server.seat_roles_service import apply_snapshot
-from pkddz.server.serve_args import arguments as _arguments
-from pkddz.server.serve_args import token as _token
-from pkddz.server.serve_config import ServeManifest, load_manifest, validate_resources
-from pkddz.server.serve_lifespan import (
-    ServeLifespan,
-    ServeShutdownError,
-    ServeShutdownGate,
-    ServeUvicornServer,
-)
-from pkddz.server.serve_player import schema as _schema
-from pkddz.server.serve_player import security as _security
-from pkddz.server.serve_static import create_static_router
+from pkddz.server.http.player_api import create_player_router
+from pkddz.server.media_registry import MediaRegistry
+from pkddz.server.roles.seat_roles_service import apply_snapshot
+from pkddz.server.runtime.runtime_control import RuntimeController, StopWait
+from pkddz.server.runtime.runtime_driver import AgentFactory
+from pkddz.server.runtime.runtime_registry import GameRuntime, RuntimeRegistry
 from pkddz.server.show_source import ShowTimelineSource
-from pkddz.server.showmatch_assembly import (
+from pkddz.server.showmatch.live.showmatch_assembly import (
     RuntimeDependencies,
     ShowmatchAssembly,
     close_hooks,
