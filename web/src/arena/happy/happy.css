@@ -6,6 +6,11 @@
 .happy-shell :is(button, a, select, input):focus-visible { outline: 3px solid #69d5ff; outline-offset: 3px; }
 .happy-hud { position: absolute; z-index: 5; inset: 15px 18px auto; display: flex; justify-content: space-between; align-items: start; pointer-events: none; gap: 16px; }
 .happy-hud > * { pointer-events: auto; }
+.happy-running-notice { position: absolute; z-index: 5; top: 64px; right: 18px; display: flex; align-items: center; max-width: calc(100% - 36px); border: 1px solid #dfebcb66; border-radius: 9px; padding: 4px 6px; background: #e4efd6cc; color: #30462b; font-size: 11px; animation: happy-notice-fade 4s ease-out forwards; }
+.happy-shell .happy-running-notice button { min-height: 24px; background: transparent; color: inherit; border: 0; box-shadow: none; padding: 2px 5px; font-size: inherit; }
+.happy-running-notice button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes happy-notice-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 750px) { .happy-running-notice { top: 82px; right: 7px; max-width: calc(100% - 14px); font-size: 10px; } }
 .happy-hud nav, .happy-tools { display: flex; align-items: center; gap: 7px; }
 .happy-hud a, .happy-hud button { display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; min-height: 38px; border-radius: 12px; background: #30251ccb; border: 1px solid #e8d2a553; font-size: 12px; box-shadow: inset 0 1px #fff2, 0 3px 9px #32211133; white-space: nowrap; }
 .happy-hud a[aria-current="page"] { color: #ffda83; border-color: #ffe29c; }

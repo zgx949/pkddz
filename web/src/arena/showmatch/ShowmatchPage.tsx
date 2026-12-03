@@ -24,6 +24,11 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
   const { snapshot, controller } = useShowmatch(api);
   const connected = snapshot.connection === "ready" && !snapshot.error;
   const serviceStatus = snapshot.live?.status ?? snapshot.service?.active?.status;
+  const gameFault = snapshot.live?.error
+    || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "");
+  // The showmatch controller also mirrors live.error into snapshot.error.
+  const requestFault = snapshot.controlError || (snapshot.connection !== "ready"
+    || snapshot.uncertain || snapshot.error !== snapshot.live?.error ? snapshot.error : "");
   const timeline = useMemo(() => happyShowmatch(snapshot.live?.timeline ?? null), [snapshot.live?.timeline]);
   const { view, playback } = useShowmatchPlayback(timeline,
     { createdGame: controller.createdGameId,
@@ -51,7 +56,8 @@ function ShowmatchHome({ api }: { api?: ShowmatchApi }) {
       scores={play?.state.overlay.scores}
       lineup={snapshot.live?.roster.map((seat) => `${seat.display_name}${seat.model_id ? ` · ${seat.model_id}` : ""}`).join(" / ") ?? players.map(modelLabel).join(" / ")}
       seatNames={state?.seats.map((seat) => seat.display_name) ?? players.map((kind) => ROSTER[kind])}
-      fault={snapshot.controlError || snapshot.live?.error || snapshot.error || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "")}
+      fault={requestFault || (serviceStatus !== "running" ? gameFault : "")}
+      notice={serviceStatus === "running" ? gameFault : ""}
       budgetLocked={snapshot.config?.spending_blocked}
       attention={Boolean(snapshot.config?.spending_blocked)}
       stop={snapshot.game === snapshot.service?.active?.game_id && ["running", "paused", "error"].includes(serviceStatus ?? "") ? () => void controller.control("stop") : undefined}

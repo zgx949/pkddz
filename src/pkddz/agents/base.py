@@ -11,7 +11,7 @@ from pydantic import JsonValue
 
 from pkddz.agents.agent_calls import ModelSettings, ProviderBindings, ProviderCalls
 from pkddz.agents.agent_clock import TurnRuntime
-from pkddz.agents.agent_cost import PricingError
+from pkddz.agents.agent_cost import PricingError, Unpriced
 from pkddz.agents.agent_errors import safe_boundary, safe_exception
 from pkddz.agents.agent_execution import (
     QueuedTool,
@@ -276,7 +276,7 @@ class BaseAgent:
             raise AgentFault("timeout")
 
     def _receive(self, turn: _Turn, response: ProviderResponse) -> None:
-        if response.usage is None:
+        if response.usage is None and not isinstance(self.audit.config.price, Unpriced):
             turn.accounting_error = PricingError("供应商未提供 usage，费用不完整")
             raise turn.accounting_error
         queued = self._queue_response(turn, response)

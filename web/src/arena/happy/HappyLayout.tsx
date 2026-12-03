@@ -26,13 +26,13 @@ export function HappyLayout(props: Parameters<typeof Layout>[0]) {
 }
 function Layout({ mode, game, connected, audio, children, settings,
   limited, lineup, seatNames, multiplier = 1, score = "0", scores, attention = false, active = false,
-  fault = "", budgetLocked = false, stop, busy = false, providersSaved, inspection, reconnect, reconnectBusy = false }: {
+  fault = "", notice = "", budgetLocked = false, stop, busy = false, providersSaved, inspection, reconnect, reconnectBusy = false }: {
   mode: "happy" | "classic"; game: string | null; connected: boolean;
   audio: AudioControl; children: ReactNode; settings: ReactNode;
   limited: boolean; lineup: string; multiplier?: number; score?: string; scores?: readonly number[];
   seatNames?: readonly string[];
   attention?: boolean; active?: boolean;
-  fault?: string; budgetLocked?: boolean; stop?: () => void; busy?: boolean; providersSaved?: () => void;
+  fault?: string; notice?: string; budgetLocked?: boolean; stop?: () => void; busy?: boolean; providersSaved?: () => void;
   inspection?: InspectionApi;
   reconnect?: () => void;
   reconnectBusy?: boolean;
@@ -67,7 +67,9 @@ function Layout({ mode, game, connected, audio, children, settings,
       </div>
     </header>
     <div className="happy-stage">{children}</div>
-    {(fault || attention) && !open && <section className="happy-fault" role="alert" aria-label="对局故障提示">
+    {active && notice && !fault && !attention && !budgetLocked && !open && <RunningNotice key={`${game}:${notice}`} message={notice}
+      logs={() => { setOpen(false); setAuditOpen(true); }} />}
+    {(fault || attention || budgetLocked) && !open && <section className="happy-fault" role="alert" aria-label="对局故障提示">
       <p>{`对局需要处理：${fault || "对局异常暂停，请查看日志或调整预算。"}`}</p>
       <div><button onClick={() => { setOpen(false); setAuditOpen(true); }}>查看报错日志</button>
         {stop && <button disabled={busy} onClick={stop}>停止对局</button>}
@@ -106,4 +108,17 @@ function Layout({ mode, game, connected, audio, children, settings,
         <button className="happy-chat" onClick={openSettings} aria-label="选人快捷入口">☻ 选人</button></div>
     </footer>
   </main></SettingsContext.Provider>;
+}
+
+function RunningNotice({ message, logs }: { message: string; logs: () => void }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return <aside className="happy-running-notice" role="status" aria-label="对局继续提示">
+    <button onClick={logs} title={message}>本回合已自动保底，对局继续中 · 点此看日志</button>
+    <button onClick={() => setVisible(false)} aria-label="关闭对局继续提示">✕</button>
+  </aside>;
 }

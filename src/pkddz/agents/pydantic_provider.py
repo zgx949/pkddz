@@ -105,7 +105,15 @@ class PydanticProvider:
             raise RuntimeError("尚未构造模型")
         response = await self._response(messages, settings, parameters)
         _checkpoint()
-        result = pydantic_messages.normalized(response, self.config.tool_profile)
+        limited = self.config.budget_limit_enabled
+        allow_missing_usage = (
+            isinstance(self.config.price, Unpriced)
+            and limited is not None
+            and not limited()
+        )
+        result = pydantic_messages.normalized(
+            response, self.config.tool_profile, allow_missing_usage=allow_missing_usage
+        )
         if not result.calls and request.messages[-1].get("content") == TOOL_REMINDER:
             raise ModelCallError(
                 "供应商响应格式错误或内容审核拒答：未返回工具调用", usage=result.usage

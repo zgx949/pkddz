@@ -38,6 +38,8 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
   const audible = connected && !snapshot.live?.error
     && !["paused", "stopped"].includes(snapshot.live?.status ?? "stopped");
   const serviceStatus = snapshot.live?.status ?? snapshot.status?.status;
+  const gameFault = snapshot.live?.error || snapshot.status?.error
+    || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "");
   const audio = useArenaAudio(view, playback, audible, { lobbyMusic: ["paused", "stopped", "error"].includes(serviceStatus ?? "") });
   const [players, setPlayers] = useState<Players>(() => [...MIXED]);
   const game = snapshot.live?.game_id ?? snapshot.status?.active_game_id ?? null;
@@ -53,7 +55,8 @@ function ArenaHome({ api }: { api?: ArenaApi }) {
       seatNames={view.timeline?.seats.map((seat) => seat.display_name) ?? players.map((kind) => ROSTER[kind])}
       score={String(view.state?.overlay.scores[0] ?? 0)}
       scores={view.state?.overlay.scores}
-      fault={snapshot.live?.error || snapshot.error || snapshot.status?.error || (serviceStatus === "error" ? "对局异常中断，请查看调用日志。" : "")}
+      fault={snapshot.error || (serviceStatus !== "running" ? gameFault : "")}
+      notice={serviceStatus === "running" ? gameFault : ""}
       budgetLocked={snapshot.status?.spending_blocked}
       attention={Boolean(snapshot.status?.spending_blocked)}
       stop={game && ["running", "paused", "error"].includes(serviceStatus ?? "") ? () => void controller.control("stop") : undefined}

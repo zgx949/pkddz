@@ -114,26 +114,46 @@ def _retained(part: object, ids: set[str]) -> bool:
     return not isinstance(part, ToolCallPart) or part.tool_call_id in ids
 
 
-def normalized(response: ModelResponse, profile: str) -> ProviderResponse:
+def normalized(
+    response: ModelResponse, profile: str, *, allow_missing_usage: bool = False
+) -> ProviderResponse:
     """保存 PydanticAI 原生 thinking/signature/provider_details 和缓存 usage。"""
-    if response.usage.unmeasured_requests or not response.usage.has_values():
-        raise ModelUsageError("供应商响应格式错误：缺少实际 usage")
-    usage = response.usage
-    tokens = Usage(
-        usage.input_tokens,
-        usage.output_tokens,
-        usage.details.get("prompt_cache_hit_tokens", usage.cache_read_tokens),
-    )
+    tokens = _tokens(response, allow_missing_usage=allow_missing_usage)
     calls = _calls(response, profile, tokens)
     text = "".join(
         part.content for part in response.parts if isinstance(part, TextPart)
     )
+    if not calls and not text.strip():
+        raise ModelCallError(
+            "供应商响应格式错误：未返回工具调用或有效文本", usage=tokens
+        )
     raw = _raw(response)
     return ProviderResponse(text, calls, tokens, raw)
 
 
+def _tokens(response: ModelResponse, *, allow_missing_usage: bool) -> Usage | None:
+    usage = response.usage
+    missing = (
+        usage.unmeasured_requests
+        or not usage.has_values()
+        or any(
+            type(value) is not int
+            for value in (usage.input_tokens, usage.output_tokens)
+        )
+    )
+    if missing:
+        if allow_missing_usage:
+            return None
+        raise ModelUsageError("供应商响应格式错误：缺少实际 usage")
+    return Usage(
+        usage.input_tokens,
+        usage.output_tokens,
+        usage.details.get("prompt_cache_hit_tokens", usage.cache_read_tokens),
+    )
+
+
 def _calls(
-    response: ModelResponse, profile: str, usage: Usage
+    response: ModelResponse, profile: str, usage: Usage | None
 ) -> tuple[ToolInvocation, ...]:
     try:
         return tuple(

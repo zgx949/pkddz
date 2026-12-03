@@ -6,8 +6,6 @@ import httpx2 as httpx
 from google.genai.types import HttpRetryOptions
 from pydantic_ai.models import Model
 from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.google import GoogleModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -15,6 +13,11 @@ from pydantic_ai.settings import ModelSettings
 
 from pkddz.agents.agent_messages import object_copy
 from pkddz.agents.provider_target import provider_origin
+from pkddz.agents.pydantic_usage import (
+    UsageChatModel,
+    UsageGoogleModel,
+    UsageResponsesModel,
+)
 from pkddz.agents.sdk_config import SDKConfig, credential, positive_int
 
 
@@ -60,13 +63,13 @@ def create_model(config: SDKConfig, protocol: str, client: httpx.AsyncClient) ->
             http_client=client,
             retry_options=HttpRetryOptions(attempts=1),
         )
-        return GoogleModel(name, provider=google)
+        return UsageGoogleModel(name, provider=google)
     url += "/v1"
     openai = OpenAIProvider(base_url=url, api_key=key, http_client=client)
     openai.client.max_retries = 0
     if protocol == "responses":
-        return OpenAIResponsesModel(name, provider=openai)
-    return OpenAIChatModel(name, provider=openai)
+        return UsageResponsesModel(name, provider=openai)
+    return UsageChatModel(name, provider=openai)
 
 
 def model_settings(config: SDKConfig, protocol: str) -> ModelSettings:
